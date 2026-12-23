@@ -1,0 +1,25 @@
+<!--
+The customers of one QuickBooks company as commands, and what has changed among
+them. Set the client id below to your own app's
+(`crates/quickbooks/README.md`), store its client secret as `QUICKBOOKS_APP`,
+then run it through this repo's binary:
+
+    just cli --entry=crates/quickbooks/examples/contacts.bsx accounts/login books
+    just cli --entry=crates/quickbooks/examples/contacts.bsx contacts/list
+    just cli --entry=crates/quickbooks/examples/contacts.bsx changes/poll
+
+It signs in to a sandbox. A real company needs `redirect` in place of
+`sandbox`. The session is kept as `BOOKS_QUICKBOOKS` in the secrets document
+beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<QuickBooksAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" client_secret="QUICKBOOKS_APP" secret="BOOKS_QUICKBOOKS" sandbox/>
+	<FsStore path="target/quickbooks" {(JsonTableStore, PackageTableStore)}>
+		<QuickBooks account=$entity:books verbs=["contacts", "contacts/create", "contacts/update"] watch=["contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>

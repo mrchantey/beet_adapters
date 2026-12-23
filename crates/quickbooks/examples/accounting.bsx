@@ -1,0 +1,25 @@
+<!--
+The books of one QuickBooks company as commands: what is owed, what was paid,
+and an invoice emailed to its customer. Set the client id below to your own
+app's (`crates/quickbooks/README.md`), store its client secret as
+`QUICKBOOKS_APP`, then run it through this repo's binary:
+
+    just cli --entry=crates/quickbooks/examples/accounting.bsx accounts/login books
+    just cli --entry=crates/quickbooks/examples/accounting.bsx accounting/invoices/receivable --open-only
+    just cli --entry=crates/quickbooks/examples/accounting.bsx accounting/invoice-pdf/receivable:<invoice id>
+    just cli --entry=crates/quickbooks/examples/accounting.bsx accounting/email-invoice/receivable:<invoice id>
+
+It signs in to a sandbox. A real company needs `redirect` in place of
+`sandbox`. The session is kept as `BOOKS_QUICKBOOKS` in the secrets document
+beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<QuickBooksAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" client_secret="QUICKBOOKS_APP" secret="BOOKS_QUICKBOOKS" sandbox/>
+	<FsStore path="target/quickbooks" {(JsonTableStore, PackageTableStore)}>
+		<QuickBooks account=$entity:books verbs=["accounting", "accounting/create-invoice", "accounting/record-payment", "accounting/email-invoice"]/>
+	</FsStore>
+</Router>
+</CliServer>
