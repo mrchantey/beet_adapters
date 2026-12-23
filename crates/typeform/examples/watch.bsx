@@ -1,0 +1,23 @@
+<!--
+What is submitted to one form at Typeform. Store the account's token
+(`crates/typeform/README.md`), put your own form's id below, the part of its
+address after `/to/`, then run it through this repo's binary:
+
+    just cli --entry=crates/typeform/examples/watch.bsx accounts/login studio
+    just cli --entry=crates/typeform/examples/watch.bsx changes/poll
+    just cli --entry=crates/typeform/examples/watch.bsx forms/response/u6nXL7/<response id>
+
+The token is kept as `STUDIO_TYPEFORM` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<TypeformAccount bx:ref="studio" name="studio" secret="STUDIO_TYPEFORM"/>
+	<FsStore path="target/typeform" {(JsonTableStore, PackageTableStore)}>
+		<Typeform account=$entity:studio verbs=["forms/response"]
+			watch=["form-responses"] forms=["u6nXL7"]/>
+	</FsStore>
+</Router>
+</CliServer>

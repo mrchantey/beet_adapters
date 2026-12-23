@@ -25,6 +25,8 @@ beet = { workspace = true, features = [
 	"fs",
 ] }
 beet_adapters_core = { workspace = true, features = ["testing"] }
+# signs what the mock posts
+base64 = { workspace = true }
 
 # the beet harness main is `beet::test_main!()` in `lib.rs`
 [lib]

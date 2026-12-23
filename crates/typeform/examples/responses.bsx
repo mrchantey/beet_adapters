@@ -1,0 +1,20 @@
+<!--
+The forms of one Typeform account as commands: what each asks, and what was
+answered. Store its token (`crates/typeform/README.md`), then run it through
+this repo's binary, a form's id being the part of its address after `/to/`:
+
+    just cli --entry=crates/typeform/examples/responses.bsx accounts/login studio
+    just cli --entry=crates/typeform/examples/responses.bsx forms/list
+    just cli --entry=crates/typeform/examples/responses.bsx forms/get/u6nXL7
+    just cli --entry=crates/typeform/examples/responses.bsx forms/responses/u6nXL7 --since=2026-12-01
+
+The token is kept as `STUDIO_TYPEFORM` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TypeformAccount bx:ref="studio" name="studio" secret="STUDIO_TYPEFORM"/>
+	<Typeform account=$entity:studio verbs=["forms"]/>
+</Router>
+</CliServer>
