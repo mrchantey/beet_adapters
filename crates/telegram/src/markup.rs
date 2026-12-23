@@ -116,7 +116,8 @@ impl TelegramMarkup {
 	///
 	/// "All other entities can't contain each other", by
 	/// <https://core.telegram.org/bots/api#formatting-options>, so code within
-	/// bold words is code between them, and within a link is words.
+	/// bold words is code between them, and within a link is words. Nor can
+	/// quotes be nested, so one within another is part of it.
 	pub fn write(markdown: &str) -> Self {
 		let PostMarkup { text, spans } = PostMarkup::parse(markdown);
 		let is_code = |mark: &PostMark| {
@@ -135,12 +136,18 @@ impl TelegramMarkup {
 			})
 		};
 		let mut entities = Vec::new();
+		// where the last quote ends, an outer one coming before those in it
+		let mut quoted = 0;
 		for span in &spans {
 			let (kind, url, language) = match &span.mark {
 				PostMark::Bold => ("bold", None, None),
 				PostMark::Italic => ("italic", None, None),
 				PostMark::Strike => ("strikethrough", None, None),
-				PostMark::Quote => ("blockquote", None, None),
+				PostMark::Quote if span.range.end <= quoted => continue,
+				PostMark::Quote => {
+					quoted = span.range.end;
+					("blockquote", None, None)
+				}
 				mark if is_code(mark) && within(span, &is_link) => continue,
 				PostMark::Code => ("code", None, None),
 				PostMark::CodeBlock { language } => {
@@ -348,6 +355,11 @@ mod test {
 			0,
 			4,
 		)]);
+		// a quote in a quote is one, and a later one its own
+		marks(">> a\n> b\n\n> c").xpect_eq(("a\nb\n\nc".into(), vec![
+			mark("blockquote", 0, 3),
+			mark("blockquote", 5, 1),
+		]));
 		// somebody is named by a link
 		let named = TelegramMarkup::write("[Ann](actor:telegram:1111111)");
 		named.entities[0]

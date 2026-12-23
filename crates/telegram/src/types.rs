@@ -331,7 +331,8 @@ impl TelegramMessage {
 	}
 
 	/// Whether somebody said something: not a service message, a sticker, nor
-	/// one the server numbers zero, which can be neither answered nor edited.
+	/// one numbered zero, ephemeral or not yet sent, which no verb can answer
+	/// or edit.
 	pub fn is_said(&self) -> bool {
 		self.message_id != 0
 			&& (self.marked().is_some()
@@ -383,6 +384,14 @@ impl RichWords {
 						Some(blocks) if name == "blocks" || name == "items" => {
 							Self::blocks(blocks, lines)
 						}
+						// a media block's caption is words and a credit, where
+						// every mark of a text names its type
+						Some(caption)
+							if name == "caption"
+								&& Self::is_caption(caption) =>
+						{
+							Self::blocks(caption, lines)
+						}
 						Some(words) => lines.push(Self::text(words)),
 						None => {}
 					}
@@ -390,6 +399,10 @@ impl RichWords {
 			}
 			_ => {}
 		}
+	}
+
+	fn is_caption(held: &Json) -> bool {
+		held.is_object() && held.get("type").is_none()
 	}
 
 	fn row(cells: &Json) -> String {
@@ -411,6 +424,8 @@ impl RichWords {
 			Json::Object(mark) => mark
 				.get("text")
 				.or_else(|| mark.get("expression"))
+				// a custom emoji is the emoji it stands for
+				.or_else(|| mark.get("alternative_text"))
 				.map(Self::text)
 				.unwrap_or_default(),
 			_ => String::new(),
@@ -540,5 +555,18 @@ mod test {
 		]}))
 		.as_str()
 		.xpect_eq("Beds\nWater both beds.\n1.\nbeets\nbed | days\nnorth | 3");
+		// an emoji of its own, and a picture's caption with its credit
+		RichWords::of(&json!({ "blocks": [
+			{ "type": "paragraph", "text": ["beets ", {
+				"type": "custom_emoji",
+				"custom_emoji_id": "5368324170671202286",
+				"alternative_text": "🌱",
+			}]},
+			{ "type": "photo", "photo": [], "caption": {
+				"text": "north bed", "credit": "Test",
+			}},
+		]}))
+		.as_str()
+		.xpect_eq("beets 🌱\nnorth bed\nTest");
 	}
 }

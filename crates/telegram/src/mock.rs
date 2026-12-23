@@ -175,6 +175,13 @@ impl TelegramMock {
 				return Err((400, "Bad Request: message is too long"));
 			}
 		}
+		// "blockquote and expandable_blockquote entities can't be nested", from
+		// https://core.telegram.org/bots/api#formatting-options
+		if Self::nests_quotes(&arguments["entities"])
+			|| Self::nests_quotes(&arguments["caption_entities"])
+		{
+			return Err((400, "Bad Request: can't parse entities"));
+		}
 		if arguments["chat_id"].is_null() {
 			return Err(Self::NOT_FOUND);
 		}
@@ -222,6 +229,26 @@ impl TelegramMock {
 			_ => return Err((404, "Not Found")),
 		}
 		message.xok()
+	}
+
+	/// Whether any two quotes of `entities` share a character.
+	fn nests_quotes(entities: &Json) -> bool {
+		let quotes = entities
+			.as_array()
+			.into_iter()
+			.flatten()
+			.filter(|entity| entity["type"] == "blockquote")
+			.map(|entity| {
+				let start = entity["offset"].as_u64().unwrap_or_default();
+				start..start + entity["length"].as_u64().unwrap_or_default()
+			})
+			.collect::<Vec<_>>();
+		quotes.iter().enumerate().any(|(i, quote)| {
+			quotes
+				.iter()
+				.skip(i + 1)
+				.any(|other| quote.start < other.end && other.start < quote.end)
+		})
 	}
 
 	/// What a method is called with, by json or by a form, a form's own file
@@ -952,6 +979,30 @@ async fn answers_and_revises() {
 			panic!("it moved: {refused}");
 		};
 		to.parts()[0].as_str().xpect_eq("-1009999");
+		OK
+	})
+	.await;
+}
+
+/// Telegram nests no quotes, so one within another is sent as one.
+#[beet::test]
+async fn a_quote_in_a_quote_is_sent() {
+	let mock = TelegramMock::default();
+	let bot = mock.clone();
+	run(mock, async move |scene| {
+		scene
+			.handle::<VendorThreads>()
+			.await?
+			.send(
+				TelegramMock::thread(),
+				vec![">> sow in May\n> they said".into()],
+				None,
+				CallToken::mint(),
+			)
+			.await?;
+		bot.acts()[0].1["entities"].xpect_eq(json!([
+			{ "type": "blockquote", "offset": 0, "length": 20 },
+		]));
 		OK
 	})
 	.await;
