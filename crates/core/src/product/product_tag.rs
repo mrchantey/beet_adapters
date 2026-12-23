@@ -8,6 +8,10 @@ use beet::prelude::*;
 pub trait ProductTag: Component + Clone + Reflect {
 	/// The feature's name, ie `gmail`.
 	const ID: &'static str;
+	/// How long the rows of this product may be kept, where that is not the 30
+	/// days of [`CallReceipts::KEPT`]: a receipt, a change parked or waiting,
+	/// and where a feed has read to. A vendor's terms may say less.
+	const KEPT: Option<Duration> = None;
 	fn source(&self) -> ProductSource;
 	/// The verbs to mount. Empty is every read of its contracts, `mail` is that
 	/// contract's reads and `mail/send` that verb. The product's own reads are

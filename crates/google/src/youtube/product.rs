@@ -34,6 +34,9 @@ impl YouTube {
 
 impl ProductTag for YouTube {
 	const ID: &'static str = "youtube";
+	/// The [Developer Policies](https://developers.google.com/youtube/terms/developer-policies),
+	/// III.E.4: "no longer than 30 calendar days".
+	const KEPT: Option<Duration> = Some(Duration::from_secs(30 * 24 * 60 * 60));
 	fn source(&self) -> ProductSource { ProductSource::Account(self.account) }
 	fn verbs(&self) -> &[SmolStr] { &self.verbs }
 

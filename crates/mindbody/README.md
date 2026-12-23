@@ -21,7 +21,7 @@ The login is traded for a token good for a day, which is held by the running pro
 ### Mindbody's terms
 
 - A developer has a thousand calls a day, and Mindbody charges for each past them.
-- Mindbody's terms let what it answers be kept for 48 hours and no longer. The feed keeps ids and digests alone, but the receipt of each `appointments/book` holds the booking it answered, its guest with it, for 30 days in the package's table. Clear those sooner if the terms bind you.
+- Its [Developer Agreement](https://developers.mindbodyonline.com/Resources/DeveloperAgreement) lets nothing it answers be kept past 48 hours, and nothing here is. The package's tables hold the id of what `appointments/book` booked, beside the token it was asked under, and the ids and digests of what is watched. Each goes within 48 hours, whether or not anything asks for it, and what a stopped runtime left goes as one next starts.
 
 ### What is never read
 
@@ -42,13 +42,15 @@ Of a client only their name, email address and phone number are parsed. Their bi
 
 - That a time is sold once. Mindbody is not known to refuse staff one already taken, so the day is read back after booking and any clash is named.
 - A note at a class: Mindbody has nowhere for one, so one given is refused before anything is booked.
-- A repeated `appointments/book` is answered from its receipt, since Mindbody takes no idempotency key. One whose reply was lost says so, and where to look.
+- A repeated `appointments/book` is answered from its receipt, since Mindbody takes no idempotency key. One whose reply was lost says so, and where to look. The receipt is gone within 48 hours, so **a token repeated after that books again**.
 
 ## Changes
 
 Mindbody says of no appointment when it changed, so `watch=["bookings"]` lists the appointments of the next 60 days and the classes of the next 14 and compares them with the last time, every half an hour or as `every` says. A booking further ahead is told as it comes within them, and one that is gone as a change, which then reads as none. Where one client leaves a class as another joins, both are told when that class next changes.
 
 To hear at once, serve `changes/hook/mindbody` at a public `https` address and run `changes/register`, which subscribes it, keeps the key Mindbody signs it with, and begins it. A delivery about another business is passed over.
+
+A change nobody has handled within 48 hours is let go of, one in `changes/failed` too. A feed not polled for so long has nothing left to compare with, so it says `lost` and begins again.
 
 ## Where it runs
 

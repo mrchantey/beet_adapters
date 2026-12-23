@@ -23,6 +23,7 @@ pub struct ProductMount {
 	/// Made as it is first asked for, one for all that ask.
 	tenant: OnceLock<TenantRef>,
 	every: Option<Duration>,
+	kept: Option<Duration>,
 	offers: Offers,
 }
 
@@ -219,7 +220,8 @@ impl ProductMount {
 	/// Offer a feed, polled only where `watch` names its resource.
 	pub fn feed(&mut self, feed: impl ChangeFeedProvider) {
 		let feed = ChangeFeed::new(self.tag.clone(), self.account_name(), feed)
-			.with_every(self.every);
+			.with_every(self.every)
+			.with_kept(self.kept);
 		self.offers.feeds.push(feed);
 	}
 
@@ -300,6 +302,7 @@ impl ProductMount {
 			declared_tenant: tag.tenant().map(SmolStr::new),
 			tenant: default(),
 			every: tag.every(),
+			kept: T::KEPT,
 			offers: default(),
 		};
 		tag.land(&mut mount)?;
@@ -347,7 +350,8 @@ impl ProductMount {
 			self.tag.clone(),
 			self.product,
 			self.account_name(),
-		);
+		)
+		.with_kept(self.kept.unwrap_or(CallReceipts::KEPT));
 		if let Some(tenant) = self.tenant.get() {
 			receipts = receipts.with_tenant(tenant.clone());
 		}
@@ -364,7 +368,8 @@ impl ProductMount {
 		}
 		tag.insert(ProductScopes(scopes));
 
-		// 3. its verbs, and whatever brings the changes watched
+		// 3. its verbs, whatever brings the changes watched, and the clearing of
+		// the rows all of them keep
 		for verb in &verbs {
 			verb.mount(world, product)?;
 		}
@@ -375,6 +380,7 @@ impl ProductMount {
 			offers.feeds,
 		);
 		self.land_changes(world, product, offers.sockets, offers.hooks, feeds);
+		KeptRows::keep(world, product);
 		OK
 	}
 
@@ -420,12 +426,15 @@ impl ProductMount {
 			if watch.contains(&resource)
 				&& !feeds.iter().any(|feed| feed.resource() == resource)
 			{
-				feeds.push(ChangeFeed::rows_alone(
-					self.tag.clone(),
-					self.account_name(),
-					self.product,
-					resource,
-				));
+				feeds.push(
+					ChangeFeed::rows_alone(
+						self.tag.clone(),
+						self.account_name(),
+						self.product,
+						resource,
+					)
+					.with_kept(self.kept),
+				);
 			}
 		}
 		feeds
@@ -754,6 +763,7 @@ mod test {
 				declared_tenant: None,
 				tenant: default(),
 				every: None,
+				kept: None,
 				offers: default(),
 			};
 			let declared = product(account, verbs, watch);
@@ -805,6 +815,7 @@ mod test {
 			declared_tenant: None,
 			tenant: default(),
 			every: None,
+			kept: None,
 			offers: default(),
 		};
 		let url = Url::parse("https://api.beet.example").unwrap();
