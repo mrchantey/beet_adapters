@@ -63,9 +63,20 @@ pub struct NewStay {
 	pub adults: u32,
 	pub children: u32,
 	pub guest: BookFor,
+	/// Where the guest lives, which some products book nobody without.
+	#[serde(default)]
+	pub home: Option<GuestHome>,
 	/// `None` for the product's own price.
 	pub total: Option<Money>,
 	pub notice: Option<Notice>,
+}
+
+/// As much of an address as a register of guests asks for.
+#[derive(Debug, Clone, PartialEq, Eq, Reflect, Serialize, Deserialize)]
+pub struct GuestHome {
+	/// Two letters by ISO 3166-1, ie `AU`.
+	pub country: SmolStr,
+	pub postcode: SmolStr,
 }
 
 contract_handle! {

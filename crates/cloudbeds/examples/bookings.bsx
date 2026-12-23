@@ -1,0 +1,23 @@
+<!--
+The reservations of one Cloudbeds property as commands, and what has changed
+among them. Store the property's API key (`crates/cloudbeds/README.md`), then
+run it through this repo's binary:
+
+    just cli --entry=crates/cloudbeds/examples/bookings.bsx accounts/login inn
+    just cli --entry=crates/cloudbeds/examples/bookings.bsx bookings/list --days=2026-12-24/2026-12-31
+    just cli --entry=crates/cloudbeds/examples/bookings.bsx bookings/get/<reservation id>
+    just cli --entry=crates/cloudbeds/examples/bookings.bsx changes/poll
+
+The key is kept as `INN_CLOUDBEDS` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<CloudbedsAccount bx:ref="inn" name="inn" secret="INN_CLOUDBEDS"/>
+	<FsStore path="target/cloudbeds" {(JsonTableStore, PackageTableStore)}>
+		<Cloudbeds account=$entity:inn verbs=["bookings", "bookings/reschedule", "bookings/cancel"] watch=["bookings"]/>
+	</FsStore>
+</Router>
+</CliServer>

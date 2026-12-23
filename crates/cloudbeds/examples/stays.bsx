@@ -1,0 +1,22 @@
+<!--
+The nights of one Cloudbeds property as commands: what is left of each room
+type, what a stay costs, and a stay booked. Store the property's API key
+(`crates/cloudbeds/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/cloudbeds/examples/stays.bsx accounts/login inn
+    just cli --entry=crates/cloudbeds/examples/stays.bsx stays/units
+    just cli --entry=crates/cloudbeds/examples/stays.bsx stays/nights/<room type id> --nights=2026-12-24/2026-12-31
+    just cli --entry=crates/cloudbeds/examples/stays.bsx stays/quote/<room type id> --nights=2026-12-24/2026-12-26
+
+The key is kept as `INN_CLOUDBEDS` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<CloudbedsAccount bx:ref="inn" name="inn" secret="INN_CLOUDBEDS"/>
+	<FsStore path="target/cloudbeds" {(JsonTableStore, PackageTableStore)}>
+		<Cloudbeds account=$entity:inn verbs=["stays", "stays/set-nights", "stays/book"]/>
+	</FsStore>
+</Router>
+</CliServer>

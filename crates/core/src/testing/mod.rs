@@ -23,6 +23,7 @@
 //! - [`ContractSuite`]: a contract's suite, written with [`ContractChecks`].
 //! - [`ChangeChecks`]: the same for a feed and a hook.
 mod accounting_suite;
+mod bookings_suite;
 mod change_checks;
 mod contacts_suite;
 mod contract_checks;
@@ -32,11 +33,13 @@ mod mock_scene;
 mod mock_secrets;
 mod mock_transport;
 mod newsletter_suite;
+mod stays_suite;
 mod task_suite;
 mod vendor_mock;
 mod vendor_threads_suite;
 
 pub use accounting_suite::*;
+pub use bookings_suite::*;
 pub use change_checks::*;
 pub use contacts_suite::*;
 pub use contract_checks::*;
@@ -46,6 +49,7 @@ pub use mock_scene::*;
 use mock_secrets::*;
 pub use mock_transport::*;
 pub use newsletter_suite::*;
+pub use stays_suite::*;
 pub use task_suite::*;
 pub use vendor_mock::*;
 pub use vendor_threads_suite::*;
