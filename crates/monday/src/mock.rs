@@ -32,6 +32,8 @@ const DONE: &str = "1";
 const STUCK: &str = "2";
 /// How many items make three pages.
 const MANY: usize = MondayClient::ITEMS as usize * 2 + 5;
+/// How many groups each board has.
+const GROUPS: usize = 2;
 /// The other board's own item.
 const AWAY: &str = "9001";
 /// The token, as [`MockTransport`] is given it.
@@ -58,6 +60,8 @@ struct MockAccount {
 struct MockItem {
 	id: SmolStr,
 	board: &'static str,
+	/// Its group's place on the board.
+	group: usize,
 	name: String,
 	is_active: bool,
 	/// The id of a label.
@@ -75,6 +79,7 @@ impl MockItem {
 		Self {
 			id: id.into(),
 			board,
+			group: 0,
 			name: name.into(),
 			is_active: true,
 			status: None,
@@ -456,7 +461,11 @@ impl MockAccount {
 			{
 				return Err(invalid("the order is of no column"));
 			}
-			items.sort_by_key(|item| core::cmp::Reverse(item.updated));
+			// "within each group", by
+			// https://developer.monday.com/api-reference/reference/items-page
+			items.sort_by_key(|item| {
+				(item.group, core::cmp::Reverse(item.updated))
+			});
 		}
 		items
 			.into_iter()
@@ -608,8 +617,28 @@ impl MockAccount {
 				page.allow(&["limit", "query_params"])?;
 				let ids =
 					self.query(&boards.text("ids"), &page.get("query_params"))?;
-				data["boards"][0]["items_page"] =
-					self.page(ids, page.get("limit"))?;
+				// by https://developer.monday.com/api-reference/reference/groups
+				if document.contains("groups {") {
+					let mut groups = Vec::new();
+					for group in 0..GROUPS {
+						let within = ids
+							.iter()
+							.filter(|id| {
+								self.index(id).is_some_and(|index| {
+									self.items[index].group == group
+								})
+							})
+							.cloned()
+							.collect();
+						let items_page =
+							self.page(within, page.get("limit"))?;
+						groups.push(json!({ "items_page": items_page }));
+					}
+					data["boards"][0]["groups"] = groups.into();
+				} else {
+					data["boards"][0]["items_page"] =
+						self.page(ids, page.get("limit"))?;
+				}
 			}
 		}
 		if let Some(page) = field("next_items_page") {
@@ -1156,6 +1185,28 @@ mod test {
 			.run(&watched(), async move |scene| {
 				let feed = scene.feed("tasks").await?;
 				ChangeChecks::new(&scene.mock).feed(&feed).await
+			})
+			.await
+			.unwrap();
+	}
+
+	/// monday sorts the items of each group apart, so one changed in a later
+	/// group is found however many stand still above it.
+	#[beet::test(timeout_ms = 30_000)]
+	async fn finds_a_change_in_a_later_group() {
+		let mock = MockMonday::default();
+		mock.account().items[MANY - 1].group = 1;
+		let account = mock.clone();
+		transport(&mock)
+			.run(&watched(), async move |scene| {
+				let feed = scene.feed("tasks").await?;
+				feed.pass().await?.landed.xpect_eq(0);
+				account
+					.account()
+					.write(MANY - 1, &json!(r#"{"name":"Changed"}"#))
+					.unwrap();
+				feed.pass().await?.landed.xpect_eq(1);
+				OK
 			})
 			.await
 			.unwrap();

@@ -39,7 +39,7 @@ A write asks first whether the task is on the board it was named by, since monda
 
 ## Changes
 
-`watch=["tasks"]` polls each board named in `boards`, by the ids `tasks/boards` lists, every ten minutes or as `every` says. A poll is one call, asking for the newest and going on only while what it reads is new.
+`watch=["tasks"]` polls each board named in `boards`, by the ids `tasks/boards` lists, every ten minutes or as `every` says. A poll is one call, asking for the newest of each group, since monday sorts within a group, and going on only while what it reads is new.
 
 A task archived or deleted is told of by nothing. `changes/resync` lists the board whole, and what is missing from it is gone.
 
@@ -65,7 +65,7 @@ By the [terms of service](https://monday.com/l/legal/tos/) and the [developer te
 ## What it does not promise
 
 - A `tasks/create` whose reply was lost is asked again under the same key, which monday keeps for half an hour, and happens once.
-- Where a task is made and its description is refused, asking again with the same token writes the description and makes no second task.
+- Where a task is made and its description is refused, asking again with the same token within that half hour writes the description and makes no second task.
 - monday tells when a task changed to the second, so two changes within one may be told of as one.
 - How much of a long description is answered at once is not documented, so the end of one may be missing.
 - The [version](https://developer.monday.com/api-reference/docs/api-versioning) asked for, `2026-10`, is monday's current one until the middle of January 2027 and is kept for a while after.
