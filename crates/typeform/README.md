@@ -21,15 +21,15 @@ The free plan includes the API, and collects ten responses a month.
 | `accounts/check` | `accounts:read` |
 | `forms/list`, `forms/get` | `forms:read` |
 | `forms/responses`, `forms/response`, `watch=["form-responses"]` | `forms:read` and `responses:read` |
-| `changes/register` | `webhooks:write` |
+| `changes/register` | `forms:read` and `webhooks:write` |
 
-An Enterprise account that keeps its responses in the EU names where, `host="api.eu.typeform.com"` or `host="api.typeform.eu"`. Typeform answers at any other address that a form has no responses, so the form's own record of where they are is read first and one kept elsewhere is an error saying where.
+An Enterprise account that keeps its responses in the EU names where, `host="api.eu.typeform.com"` or `host="api.typeform.eu"`. Typeform answers at any other address that a form has no responses, so the form's own record of where they are is read first, and before a webhook is added, and one kept elsewhere is an error saying where.
 
 ## Forms
 
 A form's id is the part of its address after `/to/`. Each question is by its own id, those of a group in the group's place and each row of a matrix a question of its own.
 
-- A question is `required` only where every response comes to it. One after a logic jump may have been passed over, so it is not.
+- A question is `required` only where every response comes to it. One after a logic jump may have been passed over, so it is not, and nor is one whose words recall a hidden field or the answer to a question that is not required, since Typeform hides it until there is something to recall.
 - A hidden field, ie `https://example.typeform.com/to/u6nXL7#member=19`, is kept under `hidden:member`.
 - A date is a day, however the form writes one.
 - An uploaded file and a signature are each a file, by an address that only the account's token opens. Its name is not told, since Typeform says not to read one from the address.

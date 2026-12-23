@@ -805,6 +805,30 @@ mod test {
 		}
 	}
 
+	/// "Webhooks and applications are using responses", so one is added only at
+	/// [the address](https://www.typeform.com/developers/get-started/responses-data-center/)
+	/// the responses are kept at.
+	#[beet::test]
+	async fn registers_where_responses_are_kept() {
+		let kept = TypeformAccount::HOSTS[1];
+		let mock = MockTypeform::default();
+		mock.account().host = kept;
+		let tag = r#"watch=["form-responses"] forms=["u6nXL7"]"#;
+		MockTransport::new(mock.clone())
+			.run(&scene(tag), async move |scene| {
+				let hook = scene.hook().await?;
+				hook.register(Url::parse("https://example.com")?)
+					.await
+					.unwrap_err()
+					.to_string()
+					.xpect_contains(kept);
+				mock.account().webhooks.is_empty().xpect_true();
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
 	/// What Typeform posts, by
 	/// [how it signs](https://www.typeform.com/developers/webhooks/secure-your-webhooks/).
 	fn delivery(
