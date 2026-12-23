@@ -1,0 +1,24 @@
+<!--
+The contacts of one Salesforce org as commands, and what has changed or gone
+from among them. Set the domain and the consumer key below to your own
+(`crates/salesforce/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/salesforce/examples/contacts.bsx accounts/login office
+    just cli --entry=crates/salesforce/examples/contacts.bsx contacts/list
+    just cli --entry=crates/salesforce/examples/contacts.bsx contacts/get/<contact id>
+    just cli --entry=crates/salesforce/examples/contacts.bsx changes/poll
+
+The session is kept as `OFFICE_SALESFORCE` in the secrets document beside this
+file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SalesforceAccount bx:ref="salesforce" name="office" domain="your-domain.my.salesforce.com" client_id="YOUR_CONSUMER_KEY" secret="OFFICE_SALESFORCE"/>
+	<FsStore path="target/salesforce" {(JsonTableStore, PackageTableStore)}>
+		<Salesforce account=$entity:salesforce verbs=["contacts", "contacts/create", "contacts/update"] watch=["contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>
