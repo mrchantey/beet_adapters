@@ -180,13 +180,27 @@ impl AirtableField {
 	}
 
 	/// What a cell comes to, which Airtable leaves out where there is nothing
-	/// in it. An unticked box is left out too, and is false.
+	/// in it. An unticked box is left out too, and is false. A formula that
+	/// fails comes to an object saying so, which no column but
+	/// [`FieldKind::Other`] holds.
 	pub fn read(&self, cell: Option<&Value>) -> Value {
 		match (cell, &self.kind) {
 			(None | Some(Value::Null), FieldKind::Bool) => Value::Bool(false),
 			(None, _) => Value::Null,
+			(Some(cell), FieldKind::Other) => cell.clone(),
+			(Some(cell), _) if Self::is_failure(cell) => Value::Null,
 			(Some(cell), _) => cell.clone(),
 		}
+	}
+
+	/// Whether a cell is `{"error": "#ERROR!"}` or `{"specialValue": "NaN"}`,
+	/// as [Airtable's client](https://pypi.org/project/pyairtable/3.5.1/)
+	/// tells them.
+	fn is_failure(cell: &Value) -> bool {
+		cell.as_map().is_ok_and(|map| {
+			map.len() == 1
+				&& (map.contains("error") || map.contains("specialValue"))
+		})
 	}
 
 	/// What a cell is to be given, `Null` clearing it. What its column does not
@@ -314,6 +328,19 @@ mod test {
 		);
 		formula.kind.xpect_eq(FieldKind::Number);
 		formula.writable.xpect_false();
+	}
+
+	#[beet::test]
+	fn a_failed_formula_is_nothing() {
+		let number = field(
+			"formula",
+			json!({ "result": { "type": "number", "options": {} } }),
+		);
+		for (key, word) in [("error", "#ERROR!"), ("specialValue", "NaN")] {
+			let cell = Value::Map(Map::new([(key, word)]));
+			number.read(Some(&cell)).xpect_eq(Value::Null);
+		}
+		number.read(Some(&Value::Int(7))).xpect_eq(Value::Int(7));
 	}
 
 	#[beet::test]

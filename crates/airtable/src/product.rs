@@ -35,6 +35,7 @@ impl Airtable {
 	/// of one base, and one more costs half a minute.
 	const PACE: Pace = Pace {
 		at_once: 2,
+		per_second: 4,
 		per_minute: 240,
 	};
 }

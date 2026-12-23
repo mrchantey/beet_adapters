@@ -43,7 +43,7 @@ Changes are polled every hour, or as `every` says. To hear at once, serve `chang
 | collaborator, attachment, barcode | as [Airtable writes them](https://airtable.com/developers/web/api/field-model) |
 | formula, rollup, lookup, count, autonumber, created and last modified, button | what it comes to, and never written |
 
-A value its column does not hold is refused before anything is written, and so is a choice the column does not have: none is added. A cell with nothing in it reads as null. A row where nobody has written anything is left out.
+A value its column does not hold is refused before anything is written, and so is a choice the column does not have: none is added. A cell with nothing in it reads as null, as does a formula or rollup that comes to an error. A row where nobody has written anything is left out.
 
 ## What it does not promise
 
