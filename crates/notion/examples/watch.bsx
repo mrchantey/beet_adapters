@@ -1,0 +1,20 @@
+<!--
+What has changed in one database of Notion. Give your own data source below and
+save the token of a connection as `WORKSHOP_NOTION` (`crates/notion/README.md`),
+then run it through this repo's binary, once to begin and again after a row has
+changed:
+
+    just cli --entry=crates/notion/examples/watch.bsx changes/poll
+    just cli --entry=crates/notion/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<NotionAccount bx:ref="notion" name="workshop" secret="WORKSHOP_NOTION"/>
+	<FsStore path="target/notion" {(JsonTableStore, PackageTableStore)}>
+		<Notion account=$entity:notion data_sources=["248104cd-477e-80af-bc30-000bd28de8f9"] verbs=["table", "tasks"] watch=["tasks", "table-rows"]/>
+	</FsStore>
+</Router>
+</CliServer>

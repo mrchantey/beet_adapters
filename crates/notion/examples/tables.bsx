@@ -1,0 +1,22 @@
+<!--
+The databases of one Notion workspace as commands: their columns, their rows, and
+a row found, added, changed or removed. Save the token of a connection as
+`WORKSHOP_NOTION` (`crates/notion/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/notion/examples/tables.bsx table/list
+    just cli --entry=crates/notion/examples/tables.bsx table/columns/<table id>
+    just cli --entry=crates/notion/examples/tables.bsx table/rows/<table id>
+
+What each command has done is kept beneath `target/notion`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<NotionAccount bx:ref="notion" name="workshop" secret="WORKSHOP_NOTION"/>
+	<FsStore path="target/notion" {(JsonTableStore, PackageTableStore)}>
+		<Notion account=$entity:notion verbs=["table", "table/append", "table/update", "table/upsert", "table/remove"]/>
+	</FsStore>
+</Router>
+</CliServer>
