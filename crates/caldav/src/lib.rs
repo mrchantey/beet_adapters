@@ -4,9 +4,23 @@
 #[cfg(test)]
 beet::test_main!();
 
+mod account;
+mod api;
+mod calendars;
+mod dav;
+mod feed;
+mod ical;
+mod ical_time;
+#[cfg(test)]
+mod mock;
+mod object;
 mod plugin;
+mod product;
+mod reader;
 
 /// Exports the most commonly used items.
 pub mod prelude {
+	pub use crate::account::*;
 	pub use crate::plugin::*;
+	pub use crate::product::*;
 }

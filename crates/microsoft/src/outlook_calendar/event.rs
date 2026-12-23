@@ -1,7 +1,6 @@
 //! An event as Graph writes it, and as the contract has it.
 use super::recurrence::*;
 use super::types::*;
-use super::zone::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;

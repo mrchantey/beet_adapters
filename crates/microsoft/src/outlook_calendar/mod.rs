@@ -7,6 +7,5 @@ mod mock;
 mod product;
 mod recurrence;
 mod types;
-mod zone;
 
 pub use product::*;

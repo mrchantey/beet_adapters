@@ -1,0 +1,25 @@
+<!--
+A person's calendars at any host that speaks CalDAV, from the command line. Put
+the password, or the app password where the host gives those, in the `.env`
+beside this file or in the environment:
+
+HOME_CALENDAR=
+
+Then set `user` and `server` below, see that they are right, and read:
+
+just cli --entry=crates/caldav/examples/caldav_calendars.bsx accounts/check home
+just cli --entry=crates/caldav/examples/caldav_calendars.bsx calendars/list
+
+Add `schedules=true` to the account where the host sends invitations itself.
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<CalDavAccount bx:ref="home" name="home" secret="HOME_CALENDAR"
+			user="ann@example.com" server="https://caldav.example.com"/>
+		<CalDav account=$entity:home
+			verbs=["calendars", "calendars/create", "calendars/update"]
+			calendars=["garden"] watch=["calendar-events"]/>
+	</Router>
+</CliServer>

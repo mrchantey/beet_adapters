@@ -4,7 +4,6 @@
 //! have each method, its refusals of the form
 //! [Errors](https://developers.google.com/youtube/v3/docs/core_errors) gives.
 //! What no page says is marked `assumed`.
-use super::product::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;

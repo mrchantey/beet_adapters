@@ -2,9 +2,10 @@
 use beet::prelude::*;
 
 /// A time zone as Windows names it, ie `AUS Eastern Standard Time`, which is
-/// how Graph names those it takes
-/// ([dateTimeTimeZone](https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone)).
-pub(super) struct WindowsZone;
+/// how Microsoft Graph names those it takes
+/// ([dateTimeTimeZone](https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone)),
+/// and Outlook those of an invitation it sends.
+pub struct WindowsZone;
 
 impl WindowsZone {
 	/// The place each Windows zone is named by, from CLDR's
@@ -157,7 +158,7 @@ impl WindowsZone {
 	/// How Graph marks a zone of Windows' own in an event's original zones.
 	const OWN: &'static str = "tzone://Microsoft/";
 
-	/// The zone Graph calls `name`, by Windows or by IANA. `None` for one that
+	/// The zone Microsoft calls `name`, by Windows or by IANA. `None` for one that
 	/// was made by hand, which Graph names `tzone://Microsoft/Custom`.
 	pub fn read(name: &str) -> Option<TimeZoneId> {
 		let name = name.strip_prefix(Self::OWN).unwrap_or(name);
