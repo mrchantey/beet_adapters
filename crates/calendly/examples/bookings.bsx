@@ -1,0 +1,23 @@
+<!--
+The meetings booked with one person at Calendly as commands, and what has
+changed among them. Store their token (`crates/calendly/README.md`), then run it
+through this repo's binary:
+
+    just cli --entry=crates/calendly/examples/bookings.bsx accounts/login work
+    just cli --entry=crates/calendly/examples/bookings.bsx bookings/list --days=2026-12-24/2026-12-31
+    just cli --entry=crates/calendly/examples/bookings.bsx bookings/get/<booking id>
+    just cli --entry=crates/calendly/examples/bookings.bsx changes/poll
+
+The token is kept as `WORK_CALENDLY` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<CalendlyAccount bx:ref="work" name="work" secret="WORK_CALENDLY"/>
+	<FsStore path="target/calendly" {(JsonTableStore, PackageTableStore)}>
+		<Calendly account=$entity:work verbs=["bookings", "bookings/cancel"] watch=["bookings"]/>
+	</FsStore>
+</Router>
+</CliServer>
