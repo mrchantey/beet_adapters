@@ -1,0 +1,18 @@
+<!--
+The posts of an organization's LinkedIn page as commands. Register an app that
+LinkedIn has approved, put its client id and the page's number below and its
+secret in the environment as `LINKEDIN_CLIENT` or in the secrets document beside
+this file, all as `crates/linkedin/README.md` says, then run it through this
+repo's binary:
+
+    just cli --entry=crates/linkedin/examples/page.bsx accounts/login garden
+    just cli --entry=crates/linkedin/examples/page.bsx social/list
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<LinkedInAccount bx:ref="garden" name="garden" client_id="YOUR_CLIENT_ID" client_secret="LINKEDIN_CLIENT" secret="GARDEN_LINKEDIN"/>
+	<LinkedInPage account=$entity:garden organization="2414183" verbs=["social", "social/publish"]/>
+</Router>
+</CliServer>

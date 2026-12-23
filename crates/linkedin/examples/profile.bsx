@@ -1,0 +1,17 @@
+<!--
+Posting on LinkedIn as yourself, for which any app will do. Register one, put
+its client id below and its secret in the environment as `LINKEDIN_CLIENT` or in
+the secrets document beside this file, all as `crates/linkedin/README.md` says,
+then run it through this repo's binary:
+
+    just cli --entry=crates/linkedin/examples/profile.bsx accounts/login ann
+    just cli --entry=crates/linkedin/examples/profile.bsx social/publish --help
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<LinkedInAccount bx:ref="ann" name="ann" client_id="YOUR_CLIENT_ID" client_secret="LINKEDIN_CLIENT" secret="ANN_LINKEDIN"/>
+	<LinkedInProfile account=$entity:ann verbs=["social/publish"]/>
+</Router>
+</CliServer>

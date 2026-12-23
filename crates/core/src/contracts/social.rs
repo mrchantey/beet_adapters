@@ -75,7 +75,7 @@ pub enum PublishTime {
 pub struct SocialPost {
 	/// Empty only beside an embed.
 	pub text: String,
-	/// Of a video or album, refused by an account that shows none.
+	/// Of a video, album or link, refused by an account that shows none.
 	pub title: Option<SmolStr>,
 	pub embed: Option<SocialEmbed>,
 }
