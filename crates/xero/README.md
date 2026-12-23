@@ -26,8 +26,8 @@ A session lasts 60 days unused, and is renewed by any use.
 |---|---|
 | `accounting/{invoices,invoice,find-invoice}` | `accounting.invoices.read` and `accounting.settings.read` |
 | `accounting/invoice-pdf`, `watch=["invoices"]` | `accounting.invoices.read` |
-| `accounting/{create-invoice,email-invoice,void-invoice}`, `xero/draft-invoice` | `accounting.invoices` |
-| `xero/approve-invoice` | `accounting.invoices` and `accounting.settings.read` |
+| `accounting/{email-invoice,void-invoice}` | `accounting.invoices` |
+| `accounting/create-invoice`, `xero/{draft-invoice,approve-invoice}` | `accounting.invoices` and `accounting.settings.read` |
 | `accounting/payments` | `accounting.payments.read` |
 | `accounting/record-payment` | `accounting.payments` and `accounting.invoices.read` |
 | `accounting/remove-payment` | `accounting.payments` |
@@ -35,7 +35,7 @@ A session lasts 60 days unused, and is renewed by any use.
 | `accounting/contacts`, `contacts/{list,updated,get,find}`, `watch=["contacts"]` | `accounting.contacts.read` |
 | `contacts/{create,update}` | `accounting.contacts` |
 
-`offline_access` is always asked for. An invoice is read with the settings because Xero may name a line's account by its code alone, and the settings hold the id of it. An act refused for a closed period says so only where `accounting.settings.read` was granted, and is otherwise Xero's own message.
+`offline_access` is always asked for. An invoice needs the settings because Xero takes the account of a line by its code, and may answer it by that alone, while a verb names an account by its id. An act refused for a closed period says so only where `accounting.settings.read` was granted, and is otherwise Xero's own message.
 
 ### Webhooks
 
@@ -62,6 +62,9 @@ Both feeds are polled every half hour, or as `every` says. To hear at once, name
 ## What it does not promise
 
 - A repeated write happens once for six minutes, as long as Xero keeps its key. Past that `accounting/create-invoice`, `accounting/record-payment` and `contacts/create` are answered from their receipt, and `xero/draft-invoice` would write a second draft.
+- An act Xero refused is answered the same for those six minutes if asked again with the same token, whatever was put right meanwhile. A new token is a new act.
+- A line is booked only to an account with a code, which a bank account may lack.
+- A feed is not told of everything: by Xero's own account a new due date on an invoice partly paid, and whether a contact is a customer or a supplier, change no modified time.
 - A price or quantity finer than four places is refused, never rounded.
 - A payment is recorded in the currency of its invoice, and payments of credit notes, prepayments and overpayments are in no list.
 - A phone is the contact's default number. Its country and area codes are joined to it as it reads, and one written is kept whole in the number.

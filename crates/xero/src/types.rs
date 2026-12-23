@@ -175,7 +175,9 @@ pub(crate) struct WireLine {
 	pub item_code: Option<SmolStr>,
 	#[serde(default)]
 	pub account_code: Option<SmolStr>,
-	#[serde(default, rename = "AccountID")]
+	/// Spelled either way, by its schema and by its
+	/// [documentation](https://developer.xero.com/documentation/api/accounting/invoices).
+	#[serde(default, rename = "AccountID", alias = "AccountId")]
 	pub account_id: Option<SmolStr>,
 	#[serde(default)]
 	pub tax_type: Option<SmolStr>,
@@ -548,5 +550,52 @@ mod test {
 			.read()
 			.xpect_eq(Some("+61 2 5550 1234".into()));
 		WirePhone::write("").read().xpect_none();
+	}
+
+	/// A bill as the documentation's example of a page has one, its amounts
+	/// strings and its account's id spelled `AccountId`.
+	#[beet::test]
+	fn reads_a_documented_invoice() {
+		let invoice = serde_json::from_str::<WireInvoice>(
+			r#"{
+			"Contact": {
+				"ContactID": "9b9ba9e5-e907-4b4e-8210-54d82b0aa479",
+				"Name": "PowerDirect"
+			},
+			"Date": "\/Date(1518685950940+0000)\/",
+			"DueDate": "\/Date(1518685950940+0000)\/",
+			"Status": "PAID",
+			"LineAmountTypes": "Inclusive",
+			"LineItems": [{
+				"Description": "Monthly electricity",
+				"UnitAmount": "78.26",
+				"TaxType": "INPUT2",
+				"TaxAmount": "11.74",
+				"LineAmount": "78.26",
+				"AccountCode": "445",
+				"AccountId": "98bfb606-a55e-4c02-ae20-2f553d3d6fd7",
+				"Quantity": "1.0000"
+			}],
+			"SubTotal": "78.26",
+			"TotalTax": "11.74",
+			"Total": "90.00",
+			"UpdatedDateUTC": "\/Date(1518685950940+0000)\/",
+			"CurrencyCode": "NZD",
+			"Type": "ACCPAY",
+			"InvoiceID": "96988e67-ecf9-466d-bfbf-0afa1725a649",
+			"InvoiceNumber": "RPT445-1",
+			"AmountDue": "0.00",
+			"AmountPaid": "90.00",
+			"AmountCredited": "0.00"
+		}"#,
+		)
+		.unwrap()
+		.whole()
+		.unwrap();
+		invoice.total.minor_units().xpect_eq(9000);
+		invoice.lines[0].booking.xpect_eq(Some(LineBooking::Account(
+			LedgerAccountId::parse("98bfb606-a55e-4c02-ae20-2f553d3d6fd7")
+				.unwrap(),
+		)));
 	}
 }

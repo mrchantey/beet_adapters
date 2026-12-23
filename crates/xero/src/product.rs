@@ -64,8 +64,8 @@ impl ProductTag for Xero {
 		};
 		let write =
 			|area: &str| vec![ScopeSet::parse(&format!("accounting.{area}"))];
-		// a line may name its account by code alone, whose id is among the
-		// settings
+		// a line is written by its account's code and may be read back by it
+		// alone, the id beside it being among the settings
 		let lines_of = |invoices: &[&str]| {
 			invoices
 				.iter()
@@ -84,10 +84,10 @@ impl ProductTag for Xero {
 			("accounting/invoice", read_lines()),
 			("accounting/find-invoice", read_lines()),
 			("accounting/invoice-pdf", read("invoices")),
-			("accounting/create-invoice", write("invoices")),
+			("accounting/create-invoice", lines_of(&["invoices"])),
 			("accounting/email-invoice", write("invoices")),
 			("accounting/void-invoice", write("invoices")),
-			("xero/draft-invoice", write("invoices")),
+			("xero/draft-invoice", lines_of(&["invoices"])),
 			("xero/approve-invoice", lines_of(&["invoices"])),
 			("watch/invoices", read("invoices")),
 			("accounting/payments", read("payments")),

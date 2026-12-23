@@ -5,8 +5,10 @@
 //! [identity](https://raw.githubusercontent.com/XeroAPI/Xero-OpenAPI/master/xero-identity.yaml)
 //! and
 //! [webhooks](https://raw.githubusercontent.com/XeroAPI/Xero-OpenAPI/master/xero-webhooks.yaml)
-//! schemas and the examples in them, named below as the schema. What they leave
-//! out says where else it is from.
+//! schemas and the examples in them, named below as the schema, and from its
+//! [documentation](https://developer.xero.com/documentation/api/accounting/requests-and-responses),
+//! which is followed where the two differ. What both leave out says where else
+//! it is from.
 use crate::prelude::*;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -25,6 +27,9 @@ const TENANT: &str = "70784a63-d24b-46a9-a4db-0e70a274b056";
 const SALES: &str = "ebd06280-af70-4bed-97c6-7451a454ad85";
 const COSTS: &str = "7d05a53d-613d-4eb2-a2fc-dcb6adb80b80";
 const BANK: &str = "bd9e85e0-0478-433d-ae9f-0b3c4f04bfe4";
+/// What a line names each of the first two by.
+const SALES_CODE: &str = "200";
+const COSTS_CODE: &str = "400";
 const CUSTOMER: &str = "c0000000-0000-4000-8000-000000000001";
 const SUPPLIER: &str = "c0000000-0000-4000-8000-000000000002";
 const ARCHIVED: &str = "c0000000-0000-4000-8000-00000000ffff";
@@ -366,16 +371,23 @@ impl MockBooks {
 					"LineItemID": line.id,
 					"ValidationErrors": [],
 				});
-				// an item brings an account of its own
-				let account = line.account.as_deref().unwrap_or(SALES);
-				body["AccountCode"] = json!(match account {
-					COSTS => "400",
-					_ => "200",
-				});
-				// some of the schema's examples have the id beside the code, and
-				// some the code alone
-				if invoice.kind == "ACCREC" {
-					body["AccountID"] = json!(account);
+				// an item brings an account of its own, and a draft's line may
+				// have neither
+				let account = match (&line.account, &line.item) {
+					(Some(account), _) => Some(account.as_str()),
+					(None, Some(_)) => Some(SALES),
+					(None, None) => None,
+				};
+				if let Some(account) = account {
+					body["AccountCode"] = json!(match account {
+						COSTS => COSTS_CODE,
+						_ => SALES_CODE,
+					});
+					// the documentation has the id beside the code, spelled so,
+					// and some of the schema's examples the code alone
+					if invoice.kind == "ACCREC" {
+						body["AccountId"] = json!(account);
+					}
 				}
 				if let Some(item) = &line.item {
 					body["ItemCode"] = json!(item);
@@ -469,8 +481,8 @@ impl MockBooks {
 			})
 		};
 		let mut accounts = vec![
-			account(SALES, "200", "Sales", "REVENUE"),
-			account(COSTS, "400", "Advertising", "EXPENSE"),
+			account(SALES, SALES_CODE, "Sales", "REVENUE"),
+			account(COSTS, COSTS_CODE, "Advertising", "EXPENSE"),
 			account(BANK, "090", "Checking", "ASSET"),
 		];
 		// not every account has a code, by the schema's `Payment.Code`
@@ -635,18 +647,21 @@ impl MockBooks {
 		let line_amount_types = word("LineAmountTypes")?;
 		let mut lines = Vec::new();
 		for line in sent["LineItems"].as_array().into_iter().flatten() {
-			let account = text(line, "AccountID");
-			let item = text(line, "ItemCode");
-			let is_booked = match (&account, &item) {
-				(None, None) => false,
-				(account, item) => {
-					account
-						.as_deref()
-						.is_none_or(|account| [SALES, COSTS].contains(&account))
-						&& item.as_deref().is_none_or(|item| item == "HOUR")
-				}
+			// by its code, the one name of an account among the elements of a
+			// line the documentation takes, so an id is passed over
+			let code = text(line, "AccountCode");
+			let account = match code.as_deref() {
+				Some(SALES_CODE) => Some(SALES.to_string()),
+				Some(COSTS_CODE) => Some(COSTS.to_string()),
+				_ => None,
 			};
-			if !is_booked {
+			let item = text(line, "ItemCode");
+			let is_known = code.is_some() == account.is_some()
+				&& item.as_deref().is_none_or(|item| item == "HOUR");
+			// a draft may be incomplete, "e.g. missing account codes"
+			let is_booked =
+				account.is_some() || item.is_some() || status == "DRAFT";
+			if !is_known || !is_booked {
 				return Err(Refused::invalid("Account code must be valid"));
 			}
 			let tax_type = match line_amount_types.as_str() {
@@ -1056,8 +1071,9 @@ impl MockXero {
 			.xok();
 		}
 		let sent = serde_json::from_slice::<Json>(&body).unwrap_or_default();
-		// a key seen answers as it did, and with another request is refused, by
-		// the documentation of idempotency
+		// a key seen answers as it did, a refusal too, and with another request
+		// is refused, by
+		// <https://developer.xero.com/documentation/guides/idempotent-requests/idempotency/>
 		let key = parts
 			.headers
 			.first_raw("idempotency-key")
@@ -1065,21 +1081,24 @@ impl MockXero {
 		let asked = format!("{} {path} {sent}", parts.method().as_str());
 		let mut books = self.books();
 		let held = key.as_ref().and_then(|key| books.keys.get(key)).cloned();
-		let answer = match held {
-			Some((same, answer)) if same == asked => Ok(answer),
-			Some(_) => Err(Refused::invalid(
-				"The idempotency key was used with another request",
-			)),
-			None => books.answer(&parts, &sent),
-		};
-		let (status, body) = match answer {
-			Ok(answer) => {
+		let (status, body) = match (held, key) {
+			(Some((same, answer)), _) if same == asked => answer,
+			(Some(_), Some(key)) => {
+				let Refused(status, body) = Refused::invalid(&format!(
+					"Idempotency Key: {key} is used with a different request."
+				));
+				(status, Some(body))
+			}
+			(_, key) => {
+				let answer = match books.answer(&parts, &sent) {
+					Ok(answer) => answer,
+					Err(Refused(status, body)) => (status, Some(body)),
+				};
 				if let Some(key) = key {
 					books.keys.insert(key, (asked, answer.clone()));
 				}
 				answer
 			}
-			Err(Refused(status, body)) => (status, Some(body)),
 		};
 		match body {
 			Some(body) => Response::from_status_body(
@@ -1409,6 +1428,9 @@ mod test {
 				};
 				let drafted = ask(&scene, draft()).await?;
 				drafted["status"].xpect_eq(json!("Unposted"));
+				drafted["lines"][0]["booking"].xpect_eq(json!(
+					LineBooking::Account(LedgerAccountId::parse(SALES)?)
+				));
 				// 2. the same token is the same draft
 				ask(&scene, draft()).await?.xpect_eq(drafted.clone());
 				// 3. approved, and approved again

@@ -28,6 +28,9 @@ struct RefusedElement {
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct ValidationError {
+	/// `Description` in the one example of the
+	/// [requests page](https://developer.xero.com/documentation/api/accounting/requests-and-responses).
+	#[serde(alias = "Description")]
 	pub message: String,
 }
 
@@ -172,7 +175,7 @@ mod test {
 			None,
 			r#"{"ErrorNumber": 10, "Type": "ValidationException",
 			"Message": "A validation exception occurred", "Elements": [
-			{"ValidationErrors": [{"Message": "one"}, {"Message": "two"}]}]}"#,
+			{"ValidationErrors": [{"Message": "one"}, {"Description": "two"}]}]}"#,
 		);
 		failure.kind.xpect_eq(ApiFailureKind::Invalid);
 		failure.code.xpect_eq("10");

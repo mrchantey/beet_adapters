@@ -155,7 +155,9 @@ impl XeroOrganization {
 	) -> Result<Invoice> {
 		let action = "create invoice";
 		let dated = invoice.dated;
-		let body = Self::write_invoice(&invoice, status)?;
+		invoice.lines.iter().try_for_each(Self::check_line)?;
+		let codes = self.account_codes(&invoice.lines).await?;
+		let body = Self::write_invoice(&invoice, status, &codes)?;
 		// `PUT` only ever creates, where `POST` overwrites one of its number
 		let request = Request::put("Invoices").with_param("unitdp", "4");
 		let answer = self.write(action, request, &body, &token).await;
@@ -174,9 +176,70 @@ impl XeroOrganization {
 			.whole()
 	}
 
+	/// Refuse a line finer than Xero keeps, which it would round.
+	fn check_line(line: &NewInvoiceLine) -> Result {
+		// a hundred millionths, the fourth place
+		const FINEST: i128 = 100;
+		for (what, amount) in [
+			("price", line.unit_price.amount),
+			("quantity", line.quantity),
+		] {
+			if amount.millionths() % FINEST != 0 {
+				bevybail!(
+					"the {what} {amount} of `{}` is finer than the four places \
+					 Xero keeps, so nothing was sent",
+					line.description
+				);
+			}
+		}
+		OK
+	}
+
+	/// The code of each account `lines` are booked to, since a line is written
+	/// by its account's code and read back with its id.
+	async fn account_codes(
+		&self,
+		lines: &[NewInvoiceLine],
+	) -> Result<HashMap<LedgerAccountId, SmolStr>> {
+		let ids = lines
+			.iter()
+			.filter_map(|line| match &line.booking {
+				LineBooking::Account(id) => Some(id),
+				LineBooking::Item(_) => None,
+			})
+			.collect::<Vec<_>>();
+		if ids.is_empty() {
+			return HashMap::default().xok();
+		}
+		let accounts = self.wire_accounts().await?;
+		ids.into_iter()
+			.map(|id| {
+				let code = accounts
+					.iter()
+					.find(|account| account.account_id == id.as_str())
+					.ok_or_else(|| {
+						bevyhow!(
+							"there is no account `{id}`, so nothing was sent"
+						)
+					})?
+					.code
+					.clone()
+					.filter(|code| !code.is_empty())
+					.ok_or_else(|| {
+						bevyhow!(
+							"the account `{id}` has no code, which Xero books a \
+							 line by, so nothing was sent"
+						)
+					})?;
+				(id.clone(), code).xok()
+			})
+			.collect()
+	}
+
 	fn write_invoice(
 		invoice: &NewInvoice,
 		status: &str,
+		codes: &HashMap<LedgerAccountId, SmolStr>,
 	) -> Result<serde_json::Value> {
 		let currency = invoice
 			.lines
@@ -198,8 +261,8 @@ impl XeroOrganization {
 			"LineItems": invoice
 				.lines
 				.iter()
-				.map(Self::write_line)
-				.collect::<Result<Vec<_>>>()?,
+				.map(|line| Self::write_line(line, codes))
+				.collect::<Vec<_>>(),
 		});
 		if let Some(number) = &invoice.number {
 			body["InvoiceNumber"] = json!(number);
@@ -207,34 +270,25 @@ impl XeroOrganization {
 		json!({ "Invoices": [body] }).xok()
 	}
 
-	fn write_line(line: &NewInvoiceLine) -> Result<serde_json::Value> {
-		// a hundred millionths, the fourth place
-		const FINEST: i128 = 100;
-		for (what, amount) in [
-			("price", line.unit_price.amount),
-			("quantity", line.quantity),
-		] {
-			if amount.millionths() % FINEST != 0 {
-				bevybail!(
-					"the {what} {amount} of `{}` is finer than the four places \
-					 Xero keeps, so nothing was sent",
-					line.description
-				);
-			}
-		}
+	fn write_line(
+		line: &NewInvoiceLine,
+		codes: &HashMap<LedgerAccountId, SmolStr>,
+	) -> serde_json::Value {
 		let mut body = json!({
 			"Description": line.description,
 			"Quantity": line.quantity,
 			"UnitAmount": line.unit_price.amount,
 		});
 		match &line.booking {
-			LineBooking::Account(id) => body["AccountID"] = json!(id.as_str()),
+			LineBooking::Account(id) => {
+				body["AccountCode"] = json!(codes.get(id));
+			}
 			LineBooking::Item(code) => body["ItemCode"] = json!(code.as_str()),
 		}
 		if let Some(code) = &line.tax_code {
 			body["TaxType"] = json!(code.as_str());
 		}
-		body.xok()
+		body
 	}
 
 	/// Set the status of an invoice of the day `dated`.
