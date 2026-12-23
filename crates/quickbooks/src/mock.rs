@@ -865,8 +865,9 @@ impl MockBooks {
 		Ok(record)
 	}
 
-	/// Every amount and quantity none, by what `learn/rest-api-features` says
-	/// a void does.
+	/// Every amount and quantity none and every link cleared, by what
+	/// `workflows/manage-linked-transactions` says a void does. The note is
+	/// named by no guide.
 	fn zero(record: &mut Json) {
 		for line in record["Line"].as_array_mut().unwrap() {
 			line["Amount"] = json!(0);
@@ -1688,6 +1689,17 @@ mod test {
 			redirect: redirect.map(SmolStr::new),
 			sandbox: false,
 		};
+		// `learn/scopes`: `openid` with one of `profile`, `email`, `phone` and
+		// `address`
+		let sign_in = account(None)
+			.sign_in(&SecretStore::new(MemorySecretStore::default()))
+			.unwrap();
+		match sign_in {
+			SignIn::Person { scopes, .. } => {
+				scopes.xpect_eq(ScopeSet::parse("openid profile"));
+			}
+			_ => panic!("a person signs in"),
+		}
 		let read = |redirect: Option<&str>| {
 			let sign_in = account(redirect)
 				.sign_in(&SecretStore::new(MemorySecretStore::default()))?;

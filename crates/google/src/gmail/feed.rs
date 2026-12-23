@@ -18,8 +18,13 @@ pub(super) struct GmailFeed {
 
 impl GmailFeed {
 	const RESOURCE: &'static str = "mail";
-	/// The most a page of ids or of history may hold.
+	/// The most a page of ids may hold.
 	const PAGE: usize = 500;
+	/// The records on a page of history. Each mail one names may have to be
+	/// read, at 20 of the 6,000 quota units a minute holds, so a page of the
+	/// 500 there may be could never be read whole
+	/// ([Quotas](https://developers.google.com/workspace/gmail/api/reference/quota)).
+	const RECORDS: usize = 100;
 
 	async fn profile(&self) -> Result<GmailProfile> {
 		self.api
@@ -31,9 +36,10 @@ impl GmailFeed {
 	/// was not, or was and is not. A record that will not read is told as that,
 	/// under what id it has.
 	///
-	/// No page says whether a record gives the labels of the mail it names, so
-	/// where it does not they are read as they now stand, and what was before is
-	/// worked back from there.
+	/// A record's mail typically holds its id and thread alone
+	/// ([history.list](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.history/list)),
+	/// so where it has no labels they are read as they now stand, and what was
+	/// before is worked back from there.
 	async fn changes(
 		&self,
 		history: Vec<serde_json::Value>,
@@ -240,7 +246,7 @@ impl ChangeFeedProvider for GmailFeed {
 			let page = loop {
 				let mut request = Request::get(GmailApi::path(["history"]))
 					.with_param("startHistoryId", cursor.as_str())
-					.with_param("maxResults", &Self::PAGE.to_string());
+					.with_param("maxResults", &Self::RECORDS.to_string());
 				if let Some(token) = &token {
 					request = request.with_param("pageToken", token);
 				}

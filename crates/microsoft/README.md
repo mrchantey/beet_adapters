@@ -38,7 +38,7 @@ A sign in asks for `User.Read`, which names the account, for `offline_access`, w
 ## Worth knowing
 
 - An organization decides what its people may consent to, and may ask an administrator to approve an app before anyone in it can sign in.
-- A sign in unused for ninety days ends.
+- A sign in unused for ninety days ends. Some last far less, ie [12 hours or 24](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens#token-lifetime) for an account federated by SAML or signed in by an emailed passcode.
 - Microsoft has no way for an app to end its own consent. Signing out forgets the session here, and a member of an organization ends the consent itself at [My Apps](https://myapps.microsoft.com).
 - [Its terms](https://learn.microsoft.com/en-us/legal/microsoft-apis/terms-of-use) ask that an app take no more permission than it needs, so mount the verbs you use.
 - The clouds of the US government and of China have addresses of their own, which are not reached.

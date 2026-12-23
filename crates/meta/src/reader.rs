@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 /// |---|---|
 /// | 102, 104, 190 | [`Unauthorized`](ApiFailureKind::Unauthorized) |
 /// | 10, 200 to 299, 131005 | [`MissingScope`](ApiFailureKind::MissingScope) |
-/// | 3, 25, 368, 551, 130403, 130497, 1 with subcode 2853006, 4 with subcode 2207051, 131026, 131030, 131031, 131037, 131042, 131045, 131049, 131050, 133010, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
+/// | 3, 25, 368, 551, 130403, 130497, 1 with subcode 2853006, 4 with subcode 2207051, 10 with subcode 1893063, 100 with subcode 2534037, 131026, 131030, 131031, 131037, 131042, 131045, 131049, 131050, 133010, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
 /// | 4, 17, 32, 341, 613, 80000 to 80014, 130429, 131048, 131056 | [`Throttled`](ApiFailureKind::Throttled) |
 /// | 9 | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
 /// | -2, -1, 1, 2, 131000, 131016, 131057, 133004 | [`Unavailable`](ApiFailureKind::Unavailable) |
@@ -66,6 +66,11 @@ impl MetaError {
 	/// The person cannot be written to, by their own settings, their region's
 	/// rules or another app holding the conversation (the same page).
 	const UNREACHABLE: [u32; 4] = [2018108, 2018300, 2018336, 1545041];
+	/// The Page is restricted from sending for a while, for going against the
+	/// messaging policies (the same page).
+	const RESTRICTED: u32 = 1893063;
+	/// Another app owns the conversation (the same page).
+	const NOT_OWNER: u32 = 2534037;
 
 	/// Instagram takes the act for spam, however long it is waited
 	/// ([Instagram error codes](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes)).
@@ -90,6 +95,8 @@ impl MetaError {
 			{
 				ApiFailureKind::Forbidden
 			}
+			10 if subcode == Self::RESTRICTED => ApiFailureKind::Forbidden,
+			100 if subcode == Self::NOT_OWNER => ApiFailureKind::Forbidden,
 			10 | 200..=299 | 131005 => ApiFailureKind::MissingScope,
 			1 if subcode == Self::NO_ROLE => ApiFailureKind::Forbidden,
 			4 if subcode == Self::SPAM => ApiFailureKind::Forbidden,
@@ -248,6 +255,8 @@ mod test {
 			(100, Some(33), ApiFailureKind::NotFound),
 			(100, Some(2018001), ApiFailureKind::NotFound),
 			(10, Some(2018278), ApiFailureKind::Forbidden),
+			(10, Some(1893063), ApiFailureKind::Forbidden),
+			(100, Some(2534037), ApiFailureKind::Forbidden),
 			(200, Some(1545041), ApiFailureKind::Forbidden),
 			(200, Some(2018028), ApiFailureKind::MissingScope),
 			// on no page, so as a `400` reads

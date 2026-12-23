@@ -96,13 +96,14 @@ pub(super) struct VideoNode {
 	status: VideoStatus,
 }
 
-/// By the reference of
-/// [`VideoStatus`](https://developers.facebook.com/docs/graph-api/reference/video-status/),
-/// its phases by
-/// [Get the upload status](https://developers.facebook.com/documentation/video-api/guides/reels-publishing).
+/// By
+/// [Get the upload status](https://developers.facebook.com/documentation/video-api/guides/reels-publishing),
+/// which names more states than the reference of
+/// [`VideoStatus`](https://developers.facebook.com/docs/graph-api/reference/video-status/).
 #[derive(Deserialize)]
 struct VideoStatus {
-	/// `ready`, `processing` or `error`.
+	/// `ready`, `processing`, `uploading`, `upload_complete`, `upload_failed`,
+	/// `expired` or `error`.
 	video_status: SmolStr,
 	processing_phase: Option<VideoPhase>,
 	publishing_phase: Option<VideoPhase>,
@@ -110,15 +111,35 @@ struct VideoStatus {
 
 #[derive(Deserialize)]
 struct VideoPhase {
-	/// `not_started`, `in_progress` or `complete`.
+	/// `not_started`, `in_progress`, `error`, or done: `completed` in the
+	/// guide's table and `complete` in its samples.
 	#[serde(default)]
 	status: SmolStr,
 	error: Option<VideoPhaseError>,
+	/// Of publishing alone: `draft`, `scheduled`, `published` or `error`.
+	publish_status: Option<SmolStr>,
+	/// Of publishing alone, unix seconds, when it went or goes out.
+	publish_time: Option<i64>,
 }
 
 #[derive(Deserialize)]
 struct VideoPhaseError {
 	message: SmolStr,
+}
+
+impl VideoPhase {
+	/// How far publishing is, of a video that is ready.
+	fn published(self) -> SocialPostState {
+		let is_done = matches!(self.status.as_str(), "complete" | "completed");
+		match (self.publish_status.as_deref(), self.publish_time) {
+			(Some("scheduled"), Some(secs)) => {
+				SocialPostState::Scheduled(Timestamp::from_secs(secs))
+			}
+			(Some("published"), _) => SocialPostState::Published { url: None },
+			(None, _) if is_done => SocialPostState::Published { url: None },
+			_ => SocialPostState::Unknown("ready, and not published".into()),
+		}
+	}
 }
 
 impl VideoNode {
@@ -130,22 +151,32 @@ impl VideoNode {
 			processing_phase,
 			publishing_phase,
 		} = self.status;
+		let mut publishing = publishing_phase;
 		// an error may be told while the whole is still `processing`
-		if let Some(error) = processing_phase.and_then(|phase| phase.error) {
+		let error = processing_phase.and_then(|phase| phase.error).or_else(|| {
+			publishing.as_mut().and_then(|phase| phase.error.take())
+		});
+		if let Some(error) = error {
 			return SocialPostState::Rejected(error.message);
 		}
-		let is_waiting =
-			publishing_phase.is_some_and(|phase| phase.status != "complete");
 		match video_status.as_str() {
-			"processing" => SocialPostState::Processing,
+			"processing" | "uploading" | "upload_complete" => {
+				SocialPostState::Processing
+			}
 			"error" => {
 				SocialPostState::Rejected("the video did not process".into())
 			}
-			// no field says when it goes out
-			"ready" if is_waiting => {
-				SocialPostState::Unknown("ready, and not published".into())
+			"upload_failed" => {
+				SocialPostState::Rejected("the video did not upload".into())
 			}
-			"ready" => SocialPostState::Published { url: None },
+			"expired" => {
+				SocialPostState::Rejected("the video has expired".into())
+			}
+			// a status with no phases is the whole of what is told
+			"ready" => publishing.map_or(
+				SocialPostState::Published { url: None },
+				VideoPhase::published,
+			),
 			_ => SocialPostState::Unknown(video_status),
 		}
 	}
@@ -243,6 +274,44 @@ mod test {
 			SocialPostState::Unknown(_)
 		)
 		.xpect_true();
+		// done, by either spelling
+		for status in ["complete", "completed"] {
+			state(json!({
+				"video_status": "ready",
+				"publishing_phase": {"status": status},
+			}))
+			.xpect_eq(SocialPostState::Published { url: None });
+		}
+		state(json!({
+			"video_status": "ready",
+			"publishing_phase": {
+				"status": "not_started",
+				"publish_status": "scheduled",
+				"publish_time": 1_700_000_000,
+			},
+		}))
+		.xpect_eq(SocialPostState::Scheduled(Timestamp::from_secs(
+			1_700_000_000,
+		)));
+		for status in ["uploading", "upload_complete"] {
+			state(json!({ "video_status": status }))
+				.xpect_eq(SocialPostState::Processing);
+		}
+		for status in ["upload_failed", "expired"] {
+			matches!(
+				state(json!({ "video_status": status })),
+				SocialPostState::Rejected(_)
+			)
+			.xpect_true();
+		}
+		state(json!({
+			"video_status": "ready",
+			"publishing_phase": {
+				"status": "error",
+				"error": {"message": "Publishing failed."},
+			},
+		}))
+		.xpect_eq(SocialPostState::Rejected("Publishing failed.".into()));
 	}
 
 	#[beet::test]

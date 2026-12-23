@@ -8,7 +8,7 @@ use beet::prelude::*;
 /// |---|---|
 /// | `ErrorItemNotFound`, `ErrorInvalidIdMalformed` | [`NotFound`](ApiFailureKind::NotFound) |
 /// | `410`, `syncStateNotFound`, `syncStateInvalid`, `resyncRequired` | [`CursorExpired`](ApiFailureKind::CursorExpired) |
-/// | `TooManyRequests`, `ApplicationThrottled`, `activityLimitReached` | [`Throttled`](ApiFailureKind::Throttled) |
+/// | `509`, `TooManyRequests`, `ApplicationThrottled`, `activityLimitReached` | [`Throttled`](ApiFailureKind::Throttled) |
 /// | `507`, `ErrorQuotaExceeded`, `quotaLimitReached` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
 ///
 /// An error holds errors, each nearer the cause, and the innermost known is the
@@ -93,6 +93,8 @@ impl ReplyReader for MicrosoftReader {
 		match status.as_u16() {
 			410 => failure.kind = ApiFailureKind::CursorExpired,
 			507 => failure.kind = ApiFailureKind::QuotaSpent,
+			// an app past its bandwidth, to be asked again later
+			509 => failure.kind = ApiFailureKind::Throttled,
 			_ => {}
 		}
 		let Ok(GraphRefusal { error }) = serde_json::from_slice(body) else {
@@ -184,6 +186,7 @@ mod test {
 		read(410, "").kind.xpect_eq(ApiFailureKind::CursorExpired);
 		read(404, "<html>").kind.xpect_eq(ApiFailureKind::NotFound);
 		read(507, "{}").kind.xpect_eq(ApiFailureKind::QuotaSpent);
+		read(509, "{}").kind.xpect_eq(ApiFailureKind::Throttled);
 		MicrosoftReader
 			.read("list", StatusCode::new(202), &HeaderMap::new(), b"")
 			.xpect_none();

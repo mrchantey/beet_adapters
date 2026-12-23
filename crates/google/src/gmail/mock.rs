@@ -14,8 +14,9 @@ use std::sync::Mutex;
 #[derive(Clone)]
 struct GmailMock {
 	state: Arc<Mutex<GmailState>>,
-	/// Whether a history record gives the labels of the mail it names, which no
-	/// page says either way.
+	/// Whether a history record gives the labels of the mail it names, which it
+	/// typically does not
+	/// (<https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.history/list>).
 	labels_history: bool,
 }
 
@@ -44,6 +45,8 @@ struct GmailState {
 	made: u64,
 	/// When the last thing happened.
 	now: i64,
+	/// The quota units spent this minute, `None` where none are counted.
+	spent: Option<u32>,
 }
 
 /// A refusal in the body of
@@ -71,6 +74,11 @@ impl GmailRefusal {
 		Self::new(404, "notFound", "Requested entity was not found.");
 	const INVALID: Self =
 		Self::new(400, "invalidArgument", "Invalid argument.");
+	const THROTTLED: Self = Self::new(
+		403,
+		"userRateLimitExceeded",
+		"User Rate Limit Exceeded",
+	);
 
 	fn body(&self) -> Json {
 		json!({"error": {
@@ -197,8 +205,11 @@ impl StoredMail {
 
 impl GmailState {
 	/// Mail on a page, however many more are asked for, `maxResults` being the
-	/// most there may be.
+	/// most there may be. Where quota is counted, all asked for are answered.
 	const PAGE: usize = 3;
+	/// The quota units one user may spend in a minute
+	/// (<https://developers.google.com/workspace/gmail/api/reference/quota>).
+	const A_MINUTE: u32 = 6_000;
 
 	fn next_id(&mut self) -> String {
 		self.made += 1;
@@ -276,8 +287,41 @@ impl GmailState {
 		Ok(is_its.then(|| thread.to_string()))
 	}
 
+	/// Count what `parts` costs, refusing it where the minute is spent.
+	fn spend(
+		&mut self,
+		parts: &RequestParts,
+		path: &[&str],
+	) -> Result<(), GmailRefusal> {
+		let Some(spent) = &mut self.spent else {
+			return Ok(());
+		};
+		// whole unless it says otherwise
+		let format = parts.get_param("format").unwrap_or("full");
+		let is_whole = matches!(format, "full" | "raw");
+		let units = match (*parts.method(), path) {
+			(HttpMethod::Get, ["profile"] | ["labels"]) => 1,
+			(HttpMethod::Get, ["history"]) => 2,
+			(HttpMethod::Get, ["messages"]) => 5,
+			(HttpMethod::Get, ["messages" | "drafts", _]) if is_whole => 60,
+			(HttpMethod::Get, ["messages" | "drafts", _]) => 20,
+			(HttpMethod::Get, ["threads", _]) if is_whole => 120,
+			(HttpMethod::Get, ["threads", _]) => 40,
+			(HttpMethod::Post, ["messages" | "drafts", "send"]) => 100,
+			(HttpMethod::Post, ["messages", _, "modify"]) => 5,
+			(HttpMethod::Post, ["drafts"]) => 10,
+			_ => 0,
+		};
+		if *spent + units > Self::A_MINUTE {
+			return Err(GmailRefusal::THROTTLED);
+		}
+		*spent += units;
+		Ok(())
+	}
+
 	/// A page of `items`, the token being where the next starts.
 	fn page<T: Clone>(
+		&self,
 		parts: &RequestParts,
 		items: &[T],
 	) -> (Vec<T>, Option<String>) {
@@ -287,7 +331,11 @@ impl GmailState {
 				.map(|value| value.parse::<usize>().unwrap())
 		};
 		let start = number("pageToken").unwrap_or_default();
-		let most = number("maxResults").unwrap_or(100).min(Self::PAGE);
+		let cap = match self.spent {
+			Some(_) => usize::MAX,
+			None => Self::PAGE,
+		};
+		let most = number("maxResults").unwrap_or(100).min(cap);
 		let end = (start + most).min(items.len());
 		let next = (end < items.len()).then(|| end.to_string());
 		(items[start..end].to_vec(), next)
@@ -328,6 +376,7 @@ impl GmailMock {
 			history_id: 9_000,
 			made: 0,
 			now: 0,
+			spent: None,
 		};
 		for (index, millis, labels) in [
 			(1, -90_000, &["INBOX", "IMPORTANT"][..]),
@@ -368,6 +417,9 @@ impl GmailMock {
 			labels_history,
 		}
 	}
+
+	/// Begin a minute's quota, from when on it is counted.
+	fn meter(&self) { self.state.lock().unwrap().spent = Some(0); }
 
 	fn ids(&self) -> MailMockIds {
 		let state = self.state.lock().unwrap();
@@ -433,6 +485,7 @@ impl GmailMock {
 		let ["gmail", "v1", "users", "me", path @ ..] = path else {
 			return Err(GmailRefusal::NOT_FOUND);
 		};
+		state.spend(parts, path)?;
 		let json = || {
 			serde_json::from_str::<Json>(body)
 				.map_err(|_| GmailRefusal::INVALID)
@@ -541,7 +594,7 @@ impl GmailMock {
 					})
 					.cloned()
 					.collect::<Vec<_>>();
-				let (records, next) = GmailState::page(parts, &records);
+				let (records, next) = state.page(parts, &records);
 				let mut page =
 					json!({"historyId": state.history_id.to_string()});
 				if !records.is_empty() {
@@ -585,7 +638,7 @@ impl GmailMock {
 			.collect::<Vec<_>>();
 		mails.sort_by_key(|mail| core::cmp::Reverse(mail.date));
 		let count = mails.len();
-		let (mails, next) = GmailState::page(parts, &mails);
+		let (mails, next) = state.page(parts, &mails);
 		let mut page = json!({ "resultSizeEstimate": count });
 		if !mails.is_empty() {
 			page["messages"] = mails.iter().map(|mail| mail.named()).collect();
@@ -713,7 +766,7 @@ impl VendorMock for GmailMock {
 	}
 
 	/// By <https://developers.google.com/workspace/gmail/api/guides/handle-errors>,
-	/// which names no time to wait. A refused scope is as
+	/// which names no header saying how long to wait. A refused scope is as
 	/// <https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto>
 	/// has it, the reason beside it assumed.
 	fn refuse(
@@ -741,11 +794,7 @@ impl VendorMock for GmailMock {
 				"domainPolicy",
 				"The domain administrators have disabled Gmail apps.",
 			),
-			MockRefusal::Throttled { .. } => GmailRefusal::new(
-				403,
-				"userRateLimitExceeded",
-				"User Rate Limit Exceeded",
-			),
+			MockRefusal::Throttled { .. } => GmailRefusal::THROTTLED,
 			MockRefusal::QuotaSpent => GmailRefusal::new(
 				403,
 				"dailyLimitExceeded",
@@ -902,4 +951,30 @@ async fn tells_what_arrives_and_leaves() {
 		.await
 		.unwrap();
 	}
+}
+
+/// A mail read costs 20 of a minute's 6,000 units, so what a page of history
+/// names has to be readable within one, or the feed never gets past it.
+#[beet::test(timeout_ms = 30_000)]
+async fn gets_through_a_burst() {
+	let mock = GmailMock::new(false);
+	let quota = mock.clone();
+	with_scene(mock, r#"watch=["mail"]"#, move |scene| async move {
+		let feed = scene.feed("mail").await?;
+		feed.pass().await?;
+		for _ in 0..350 {
+			scene.mock.happen(MockEvent::Arrives {
+				resource: "mail".into(),
+			});
+		}
+		// one minute's quota does not reach the end
+		quota.meter();
+		feed.pass().await.is_err().xpect_true();
+		// the next does
+		quota.meter();
+		feed.pass().await?.landed.xpect_eq(350);
+		OK
+	})
+	.await
+	.unwrap();
 }

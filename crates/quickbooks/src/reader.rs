@@ -119,12 +119,18 @@ impl ReplyReader for QuickBooksReader {
 		{
 			failure.retry_at = Some(Timestamp::now() + Self::THROTTLED);
 		}
+		// a query says `100` of its own, in a fault of validation
+		let is_validation = fault
+			.as_ref()
+			.is_some_and(|fault| fault.kind.starts_with("Validation"));
 		let Some(error) =
 			fault.and_then(|fault| fault.errors.into_iter().next())
 		else {
 			return failure.xsome();
 		};
-		failure.kind = Self::kind(&error.code).unwrap_or(failure.kind);
+		failure.kind = Self::kind(&error.code)
+			.filter(|_| !(is_validation && error.code == "100"))
+			.unwrap_or(failure.kind);
 		failure.message = error
 			.detail
 			.filter(|detail| !detail.is_empty())
@@ -173,9 +179,13 @@ mod test {
 		}
 	}
 
+	/// The
+	/// [queries page](https://developer.intuit.com/app/developer/qbo/docs/learn/explore-the-quickbooks-online-api/data-queries)'s
+	/// own, whose `100` is no matter of signing in as an authentication
+	/// fault's is.
 	#[beet::test]
 	fn reads_a_querys_fault() {
-		read(
+		let failure = read(
 			200,
 			r#"{ "QueryResponse": { "Fault": {
 				"type": "Validation",
@@ -186,9 +196,19 @@ mod test {
 				}]
 			} } }"#,
 		)
+		.unwrap();
+		failure.kind.xpect_eq(ApiFailureKind::Invalid);
+		failure.field.xpect_eq(Some("query".into()));
+		read(
+			400,
+			r#"{ "Fault": {
+				"type": "AuthenticationFault",
+				"Error": [{ "code": "100", "Message": "General Authentication Error" }]
+			} }"#,
+		)
 		.unwrap()
-		.field
-		.xpect_eq(Some("query".into()));
+		.kind
+		.xpect_eq(ApiFailureKind::Unauthorized);
 	}
 
 	#[beet::test]

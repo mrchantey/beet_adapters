@@ -52,7 +52,7 @@ A payment link's `reference` is kept as the metadata `reference` of the link and
 ## Terms worth knowing
 
 - Stripe asks that software its users set up by hand take restricted keys alone, and say which permissions they need: [Migrate a plugin](https://docs.stripe.com/stripe-apps/plugins/decide-migration).
-- A key tagged for an AI agent may need a person's approval in the Dashboard for a refund: [API keys](https://docs.stripe.com/keys).
+- A refund may need a reviewer's [approval](https://docs.stripe.com/account/approvals), as one asked with a key tagged for an AI agent does by default. It is then answered as of unknown outcome, and Stripe makes it once approved, so do not repay the buyer another way meanwhile. A request not approved in 14 days expires.
 - An account may read at least 10,000 times a month, and more as it takes more payments: [rate limits](https://docs.stripe.com/rate-limits#api-read-request-allocations). Three feeds polled hourly are some 2,200 of them. `catalog/list` reads once for each product beside once a page.
 
 ## What it lacks
@@ -68,7 +68,7 @@ A payment link's `reference` is kept as the metadata `reference` of the link and
 - A payment is a PaymentIntent. A charge made without one, by an older integration, is in no list, and its refund is no change.
 - Money is told in the currencies [Stripe's table](https://docs.stripe.com/currencies) says how to write. One of three decimal places, ie the Kuwaiti dinar, is not among them, so a payment in it is refused and a price in it is `unknown`, neither guessed at.
 - A price by the month, by the tier, by the package or of a part of a cent is `unknown`, with what it is in words, there being no one amount to pay. One the buyer chooses is entered at the sale.
-- A repeated write happens once for a day, as long as Stripe keeps its key. One Stripe refused is answered the same for as long, whatever was put right meanwhile, unless it is asked as a new act.
+- A repeated write happens once for a day, as long as Stripe keeps its key. One Stripe refused after it began on it is answered the same for as long, whatever was put right meanwhile, unless it is asked as a new act.
 - A refund Stripe took may still fail, up to 30 days later, where the buyer's bank turns it away. `watch=["payments"]` tells that its payment changed. Asked for again it is sent anew, though the bank may do the same, and Stripe suggests repaying the buyer some other way.
 - An event is listed for 30 days. A feed not polled for so long says that it lapsed, and lists what there is.
 - `contacts/find` sees a customer made in the last minute only by the case its address was given in or by lower case. In India, where Stripe has no search, it is refused.

@@ -666,7 +666,8 @@ impl AccountingProvider for XeroOrganization {
 				return OK;
 			}
 			let request = Request::post(format!("Payments/{}", payment.id));
-			let body = json!({ "Payments": [{ "Status": "DELETED" }] });
+			// flat, unlike every other write
+			let body = json!({ "Status": "DELETED" });
 			let answer =
 				this.write(action, request, &body, &CallToken::mint()).await;
 			let paid = held.date.day();

@@ -55,8 +55,12 @@ impl ReplyReader for StripeReader {
 			.unwrap_or_default()
 			.error;
 		let code = error.code.unwrap_or_default();
+		// a reviewer is asked, and Stripe acts once they approve, by
+		// https://docs.stripe.com/account/approvals
+		let awaits_approval = code == "approval_required";
 		failure.kind = match (status.as_u16(), code.as_str()) {
 			(_, Self::MISSING) => ApiFailureKind::NotFound,
+			_ if awaits_approval => ApiFailureKind::OutcomeUnknown,
 			// an earlier request under this key is still at work
 			(_, "idempotency_key_in_use") => ApiFailureKind::Unavailable,
 			// a 429 for a lock another request holds, which waiting frees
@@ -80,6 +84,13 @@ impl ReplyReader for StripeReader {
 		};
 		if let Some(message) = error.message {
 			failure.message = Self::scrub(&message);
+		}
+		if awaits_approval {
+			failure.message = format!(
+				"{} Stripe does it once a reviewer approves it, so do not do \
+				 it another way",
+				failure.message
+			);
 		}
 		failure.field = error.param;
 		failure.xsome()
@@ -109,6 +120,8 @@ mod test {
 			(409, "idempotency_key_in_use", ApiFailureKind::Unavailable),
 			(429, "rate_limit", ApiFailureKind::Throttled),
 			(403, "action_blocked", ApiFailureKind::Forbidden),
+			(400, "approval_required", ApiFailureKind::OutcomeUnknown),
+			(403, "approval_required", ApiFailureKind::OutcomeUnknown),
 			(403, "", ApiFailureKind::MissingScope),
 			(400, "parameter_invalid_empty", ApiFailureKind::Invalid),
 			(402, "card_declined", ApiFailureKind::Unknown),

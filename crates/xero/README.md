@@ -52,6 +52,7 @@ Both feeds are polled every half hour, or as `every` says. To hear at once, name
 
 - Xero forbids training or tuning any model on what its API answers, and passing that to a third party without the user's consent: its [developer terms](https://developer.xero.com/xero-developer-platform-terms-conditions).
 - An organization allows an app 5 requests at once, 60 a minute, and 1,000 or 5,000 a day by its plan. The adapter keeps to the first two and answers `QuotaSpent` for the last.
+- An organization also sends 1,000 invoice emails a day, 20 on a trial and none for the demo company. Past that `accounting/email-invoice` answers `QuotaSpent`.
 
 ## What it lacks
 

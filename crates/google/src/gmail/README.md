@@ -34,6 +34,8 @@ Gmail alone puts mail in Sent and Drafts, so moving through either is refused be
 
 `watch=["mail"]` tells what arrives in the inbox and what leaves it, or in each of `folders`, ie `folders=["inbox", "id:Label_7"]`. A mark set or taken off is not told, nor a mail that came and went between two polls. A mail moved out and later back in is told again.
 
+Telling of a mail may mean reading it, at 20 of the 6,000 [quota units](https://developers.google.com/workspace/gmail/api/reference/quota) a minute holds. After a few hundred at once a poll is answered as throttled, and a later one carries on from where it got to.
+
 Gmail pushes only to a Cloud Pub/Sub topic of your own project, and advises an app on a person's machine to poll, so it is asked once a minute.
 
 ## What is not promised

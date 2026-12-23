@@ -9,6 +9,9 @@ use std::collections::BTreeMap;
 pub(crate) struct WireList<T> {
 	pub data: Vec<T>,
 	pub has_more: bool,
+	/// Where a search goes on, a list going on by its last id.
+	#[serde(default)]
+	pub next_page: Option<SmolStr>,
 }
 
 /// Anything listed, which a page is gone on from by.

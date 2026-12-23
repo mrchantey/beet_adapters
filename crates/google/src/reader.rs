@@ -6,13 +6,16 @@ use beet::prelude::*;
 ///
 /// | Reason | Kind |
 /// |---|---|
-/// | `rateLimitExceeded`, `userRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
+/// | `rateLimitExceeded`, `userRateLimitExceeded`, `sharingRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
 /// | `dailyLimitExceeded`, `quotaExceeded` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
 /// | `fullSyncRequired`, `updatedMinTooLongAgo` | [`CursorExpired`](ApiFailureKind::CursorExpired) |
 /// | `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | [`MissingScope`](ApiFailureKind::MissingScope) |
 ///
 /// The camel case ones are of the body's `errors`
-/// ([Handle errors](https://developers.google.com/workspace/calendar/api/guides/errors)),
+/// (Handle errors, of
+/// [Calendar](https://developers.google.com/workspace/calendar/api/guides/errors)
+/// and of
+/// [Drive](https://developers.google.com/workspace/drive/api/guides/handle-errors)),
 /// the others of an `ErrorInfo` among its `details`
 /// ([error_reason.proto](https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto)).
 #[derive(Debug, Default, Clone, Copy)]
@@ -77,6 +80,7 @@ impl ReplyReader for GoogleReader {
 			Some(
 				"rateLimitExceeded"
 				| "userRateLimitExceeded"
+				| "sharingRateLimitExceeded"
 				| "RATE_LIMIT_EXCEEDED",
 			) => ApiFailureKind::Throttled,
 			Some("dailyLimitExceeded" | "quotaExceeded") => {
@@ -123,6 +127,7 @@ mod test {
 		for (reason, kind) in [
 			("userRateLimitExceeded", ApiFailureKind::Throttled),
 			("rateLimitExceeded", ApiFailureKind::Throttled),
+			("sharingRateLimitExceeded", ApiFailureKind::Throttled),
 			("dailyLimitExceeded", ApiFailureKind::QuotaSpent),
 			("quotaExceeded", ApiFailureKind::QuotaSpent),
 			("domainPolicy", ApiFailureKind::Forbidden),
