@@ -1,0 +1,23 @@
+<!--
+The time clock of one business at Deputy as commands: who clocks on, and who
+off. Store its token (`crates/deputy/README.md`), then run it through this
+repo's binary:
+
+    just cli --entry=crates/deputy/examples/time_clock.bsx accounts/login cafe
+    just cli --entry=crates/deputy/examples/time_clock.bsx staff/people
+    just cli --entry=crates/deputy/examples/time_clock.bsx staff/clock-on/<person id>/<area id>
+    just cli --entry=crates/deputy/examples/time_clock.bsx staff/clock-off/<person id>
+
+The token is kept as `CAFE_DEPUTY` in the secrets document beside this file, and
+`install` is your own business's.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<DeputyAccount bx:ref="cafe" name="cafe" secret="CAFE_DEPUTY" install="cornercafe.au"/>
+	<FsStore path="target/deputy" {(JsonTableStore, PackageTableStore)}>
+		<Deputy account=$entity:cafe verbs=["staff", "staff/clock-on", "staff/clock-off"]/>
+	</FsStore>
+</Router>
+</CliServer>

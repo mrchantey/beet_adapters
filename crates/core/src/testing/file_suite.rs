@@ -629,7 +629,11 @@ impl FileSuite {
 			.ok("replace` while its folder is held", replaced)?;
 		// 2. and another waits, however often it asks
 		let mut second = ask();
-		let early = async_ext::timeout(Self::EARLY, &mut second).await;
+		let early = async_ext::timeout(Self::EARLY, &mut second);
+		// a js timer is polled only on the thread that made it
+		#[cfg(target_arch = "wasm32")]
+		let early = beet::exports::SendWrapper::new(early);
+		let early = early.await;
 		self.expect("lock", "folder to one alone", early.is_err())?;
 		self.checks.ok("lock", held.release().await)?;
 		// 3. and has it then

@@ -1,0 +1,24 @@
+<!--
+The roster of one business at Deputy as commands, and what has changed in it.
+Store its token (`crates/deputy/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/deputy/examples/roster.bsx accounts/login cafe
+    just cli --entry=crates/deputy/examples/roster.bsx staff/people
+    just cli --entry=crates/deputy/examples/roster.bsx staff/areas
+    just cli --entry=crates/deputy/examples/roster.bsx changes/poll
+
+The token is kept as `CAFE_DEPUTY` in the secrets document beside this file, and
+`install` is your own business's.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<DeputyAccount bx:ref="cafe" name="cafe" secret="CAFE_DEPUTY" install="cornercafe.au"/>
+	<FsStore path="target/deputy" {(JsonTableStore, PackageTableStore)}>
+		<Deputy account=$entity:cafe verbs=["staff", "staff/create-shift"] watch=["shifts"]/>
+	</FsStore>
+</Router>
+</CliServer>

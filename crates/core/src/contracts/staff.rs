@@ -13,7 +13,8 @@ pub trait StaffProvider: ProductProvider {
 
 	fn people(&self, page: Option<PageCursor>) -> Reply<Paged<StaffMember>>;
 	fn areas(&self) -> Reply<Vec<RosterArea>>;
-	/// Drafts included.
+	/// Whatever overlaps the filter's range, drafts included, so a night shift
+	/// is in both its days.
 	fn shifts(
 		&self,
 		filter: RosterFilter,
@@ -25,6 +26,7 @@ pub trait StaffProvider: ProductProvider {
 	fn create_shift(&self, new: NewShift, token: CallToken) -> Reply<Shift>;
 	/// Staff may see a published one change at once.
 	fn update_shift(&self, shift: ShiftId, new: NewShift) -> Reply<Shift>;
+	/// Off the roster, as one already gone is.
 	fn remove_shift(&self, shift: ShiftId) -> Reply;
 	/// Staff may be told by SMS, email or push.
 	fn publish_shifts(
@@ -32,17 +34,22 @@ pub trait StaffProvider: ProductProvider {
 		shifts: Vec<ShiftId>,
 		token: CallToken,
 	) -> Reply<Vec<Shift>>;
+	/// Whatever overlaps the filter's range, one still running being worked
+	/// until now.
 	fn timesheets(
 		&self,
 		filter: RosterFilter,
 		page: Option<PageCursor>,
 	) -> Reply<Paged<Timesheet>>;
+	/// [`StaffError::AlreadyClocked`] for somebody working already.
 	fn clock_on(&self, person: StaffId, area: AreaId) -> Reply;
+	/// [`StaffError::AlreadyClocked`] for somebody who is not.
 	fn clock_off(&self, person: StaffId) -> Reply;
 
 	// by ability
 
-	/// Accept the hours, which pay is worked out from.
+	/// Accept the hours, which pay is worked out from, and approve no pay.
+	/// [`StaffError::Processed`] where they have gone to payroll.
 	fn approve_timesheet(&self, _timesheet: TimesheetId) -> Reply<Timesheet> {
 		Unsupported::reply(self, StaffAbility::ApproveTimesheets)
 	}
