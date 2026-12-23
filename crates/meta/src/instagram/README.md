@@ -16,8 +16,10 @@ An Instagram professional account: its posts on the `social` contract, and what 
 
 An `<InstagramAccount/>` holds an access token of [Instagram's own login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started), which needs no Facebook Page. It is taken by Instagram's own host alone, so it is an account apart from the crate's `<MetaAccount/>`.
 
+Meta offers this login to apps that already have it: [a newly created app cannot set it up](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide), and this account signs in by no other.
+
 1. Make the Instagram account a professional one, a business's or a creator's, in Instagram's settings.
-2. In [Meta's app dashboard](https://developers.facebook.com/apps), make an app of the type *Business*, and open *Instagram > API setup with Instagram business login*.
+2. In [Meta's app dashboard](https://developers.facebook.com/apps), open your app, and then *Instagram > API setup with Instagram business login*.
 3. Beside the account, choose *Generate token*, sign in and copy the token.
 4. Put it in the secret the tag names, and run `accounts/check garden`.
 
@@ -70,9 +72,9 @@ There is no webhook here. Instagram tells an app of messages only once the app i
 - No call removes or schedules a post by this sign in.
 - Stories are neither listed nor published.
 - A post whose answer was lost is asked after, and found where it was published. Where Instagram does not say, it is reported as unknown and never sent again.
-- A person writes first, and is answered within 24 hours of the last thing they wrote. After that a send says that the time to answer is over.
+- A person writes first, and is answered within the window that opens, [for most of what they do 24 hours](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api), and up to 7 days from a first message sent after a Click-to-Direct ad. After that a send says that the time to answer is over.
 - Only the last 20 messages of a conversation are told of. Where more came between two times of asking, those before them are reported as lost.
-- Requests from people the account does not follow are left out once they are 30 days old.
+- A conversation in the Requests folder, where one starts whose writer does not follow the account, is left out after 30 days without activity.
 - An edit, or a message unsent, is told of by nothing.
 - Marking a message read marks its whole conversation.
 - Instagram takes no key that makes a message safe to repeat. One whose answer was lost is reported as unknown, never sent again: look in the conversation.
