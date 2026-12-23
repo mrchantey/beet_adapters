@@ -80,6 +80,7 @@ impl VendorAccountProvider for DropboxAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: default(),
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			scopes: ScopeSet::parse(DropboxClient::ACCOUNT),

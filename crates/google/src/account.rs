@@ -71,6 +71,7 @@ impl VendorAccountProvider for GoogleAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: default(),
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			scopes: ScopeSet::from_iter([Self::IDENTITY]),

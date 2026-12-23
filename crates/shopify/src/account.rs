@@ -98,6 +98,7 @@ impl VendorAccountProvider for ShopifyAccount {
 					after: default(),
 				},
 				facts: default(),
+				dialect: default(),
 			},
 			scopes: default(),
 		}

@@ -78,6 +78,7 @@ impl VendorAccountProvider for EmploymentHeroAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: default(),
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			// they are the application's own, chosen as it is registered

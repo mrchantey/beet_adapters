@@ -30,7 +30,7 @@ State: `mocked`. Every verb is tested against a mock written from [Zoom's docume
 | `zoom/recordings` | `cloud_recording:read:list_user_recordings` |
 | `zoom/create-meeting` | `meeting:write:meeting`, `meeting:read:list_meetings` |
 
-To end a session at Zoom, remove the app from your account in the Zoom App Marketplace. `accounts/logout` forgets it here alone, since Zoom ends one only by a token that is gone within the hour.
+`accounts/logout` revokes the access token at Zoom and forgets the session here. To take the app's access away for good, remove it from your account in the Zoom App Marketplace.
 
 ## Calendars
 

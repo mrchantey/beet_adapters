@@ -1,0 +1,25 @@
+<!--
+The posts of one TikTok account from the command line. Register an app
+(`crates/tiktok/README.md`), put its client key below and its client secret in
+the `.env` beside this file, or the environment:
+
+GARDEN_TIKTOK_CLIENT=
+
+Then sign in, list what is there, and publish once a person allows it:
+
+    just cli --entry=crates/tiktok/examples/social.bsx accounts/login garden
+    just cli --entry=crates/tiktok/examples/social.bsx social/list
+    just cli --entry=crates/tiktok/examples/social.bsx social/status <post id>
+
+An app TikTok has not audited yet posts with `visibility=Creator` alone.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TikTokAccount bx:ref="garden" name="garden" client_id="YOUR_CLIENT_KEY" client_secret="GARDEN_TIKTOK_CLIENT" secret="GARDEN_TIKTOK"/>
+	<FsStore path="target/tiktok" {(JsonTableStore, PackageTableStore)}>
+		<TikTok account=$entity:garden verbs=["social", "social/publish"] visibility=Everyone comments=true/>
+	</FsStore>
+</Router>
+</CliServer>

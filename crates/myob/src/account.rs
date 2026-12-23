@@ -125,6 +125,7 @@ impl VendorAccountProvider for MyobAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: vec![Self::BUSINESS.into()],
+				dialect: default(),
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			// what `accounts/check` asks

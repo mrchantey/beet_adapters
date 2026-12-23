@@ -63,6 +63,7 @@ impl VendorAccountProvider for PayPalAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: default(),
 			},
 			scopes: default(),
 		}

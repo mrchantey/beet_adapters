@@ -579,6 +579,7 @@ mod test {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: default(),
 			}
 		}
 	}

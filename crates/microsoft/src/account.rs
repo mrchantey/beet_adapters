@@ -133,6 +133,7 @@ impl VendorAccountProvider for MicrosoftAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: default(),
 			},
 			methods: vec![
 				SignInMethod::Loopback,

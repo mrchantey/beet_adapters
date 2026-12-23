@@ -478,6 +478,7 @@ mod test {
 					json_body: false,
 					placement: KeyPlacement::Bearer,
 					facts: default(),
+					dialect: default(),
 				},
 				methods: vec![SignInMethod::PastedRedirect],
 				scopes: default(),

@@ -41,9 +41,6 @@ impl VendorAccountProvider for ZoomAccount {
 	/// ([PKCE](https://developers.zoom.us/docs/integrations/pkce/)), whose
 	/// loopback address is matched but for its port. A device code needs the
 	/// client's secret.
-	///
-	/// Zoom ends a session by its access token, and what
-	/// [`OAuthClient::revoke`] sends is the refresh token, so none is named.
 	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
 		SignIn::Person {
 			client: OAuthClient {
@@ -51,7 +48,7 @@ impl VendorAccountProvider for ZoomAccount {
 				client_auth: ClientAuth::Public,
 				authorize: Some(Url::parse("https://zoom.us/oauth/authorize")?),
 				token: Url::parse("https://zoom.us/oauth/token")?,
-				revoke: None,
+				revoke: Some(Url::parse("https://zoom.us/oauth/revoke")?),
 				device: None,
 				refresh: RefreshRule::Rolls {
 					grace: Duration::ZERO,
@@ -63,6 +60,10 @@ impl VendorAccountProvider for ZoomAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
+				dialect: OAuthDialect {
+					revokes: RevokedToken::Access,
+					..default()
+				},
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			scopes: ScopeSet::from_iter([Self::IDENTITY]),
