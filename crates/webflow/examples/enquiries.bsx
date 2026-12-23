@@ -1,0 +1,24 @@
+<!--
+What is submitted to the forms of a Webflow site: what each asks, what was
+answered, and what has come since. Make a site token
+(`crates/webflow/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/webflow/examples/enquiries.bsx accounts/login studio
+    just cli --entry=crates/webflow/examples/enquiries.bsx forms/list
+    just cli --entry=crates/webflow/examples/enquiries.bsx forms/get/<form id>
+    just cli --entry=crates/webflow/examples/enquiries.bsx forms/responses/<form id> --since=2027-03-01
+    just cli --entry=crates/webflow/examples/enquiries.bsx changes/poll
+
+The token is kept as `STUDIO_WEBFLOW` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<WebflowAccount bx:ref="studio" name="studio" secret="STUDIO_WEBFLOW"/>
+	<FsStore path="target/webflow" {(JsonTableStore, PackageTableStore)}>
+		<Webflow account=$entity:studio verbs=["forms"] watch=["form-responses"]/>
+	</FsStore>
+</Router>
+</CliServer>
