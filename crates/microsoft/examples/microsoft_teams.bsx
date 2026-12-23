@@ -1,0 +1,23 @@
+<!--
+Your Teams chats from the command line, by the app you registered under `Mobile
+and desktop applications`, its id in place of the one here. Sign in with an
+account of an organization, then see what there is, what was said, and say
+something as yourself:
+
+    just cli --entry=crates/microsoft/examples/microsoft_teams.bsx accounts/login office
+    just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/list
+    just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/history --thread=<chat id>
+    just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/send --thread=<chat id> --text="**hello**"
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MicrosoftAccount bx:ref="office" name="office"
+		client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
+		secret="OFFICE_MICROSOFT"/>
+	<FsStore path="target/microsoft_teams" {(JsonTableStore, PackageTableStore)}>
+		<MicrosoftTeams account=$entity:office verbs=["vendor-threads", "vendor-threads/send"]/>
+	</FsStore>
+</Router>
+</CliServer>

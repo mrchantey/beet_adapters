@@ -6,7 +6,7 @@ use beet_adapters_core::prelude::*;
 /// The requests more than one product makes, or one product more than once.
 #[derive(Clone)]
 pub(crate) struct GraphApi {
-	api: ApiClient,
+	pub api: ApiClient,
 }
 
 /// One page of anything Graph lists
@@ -19,6 +19,7 @@ pub(crate) struct GraphPage<T> {
 	#[serde(rename = "@odata.nextLink")]
 	pub next: Option<SmolStr>,
 	/// On the last page of a delta query, the whole url to ask from next time.
+	#[cfg(feature = "outlook")]
 	#[serde(rename = "@odata.deltaLink")]
 	pub delta: Option<SmolStr>,
 }
@@ -34,10 +35,12 @@ impl GraphApi {
 	/// one app make of one mailbox
 	/// ([Throttling limits](https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits)).
 	pub const AT_ONCE: usize = 4;
+	#[cfg(feature = "outlook")]
 	/// Has an item keep its id when it moves
 	/// ([Immutable identifiers](https://learn.microsoft.com/en-us/graph/outlook-immutable-id)).
 	const IMMUTABLE: &'static str = r#"IdType="ImmutableId""#;
 
+	#[cfg(feature = "outlook")]
 	/// For a product kept in a mailbox, ie mail or a calendar: ids that do not
 	/// change, at a mailbox's pace of 10,000 requests in ten minutes.
 	pub fn mailbox(mount: &ProductMount) -> Result<Self> {
@@ -57,6 +60,31 @@ impl GraphApi {
 		.xok()
 	}
 
+	/// For Teams, a value Graph has added since being named as what it is
+	/// ([Members added to evolvable enumerations](https://learn.microsoft.com/en-us/graph/best-practices-concept#handling-future-members-in-evolvable-enumerations)).
+	/// Every limit it publishes is of one chat, one person or a whole
+	/// organization
+	/// ([Throttling limits](https://learn.microsoft.com/en-us/graph/throttling-limits#microsoft-teams-service-limits)),
+	/// so a pace only keeps one tag from taking an organization's.
+	#[cfg(feature = "microsoft_teams")]
+	pub fn teams(mount: &ProductMount) -> Result<Self> {
+		let api = mount
+			.api(
+				Url::parse(MicrosoftAccount::GRAPH)?,
+				Audience::Account,
+				MicrosoftReader,
+			)?
+			.with_header("Prefer", "include-unknown-enum-members");
+		Self {
+			api: mount.paced(api, Pace {
+				at_once: Self::AT_ONCE as u32,
+				per_minute: 300,
+			})?,
+		}
+		.xok()
+	}
+
+	#[cfg(feature = "outlook")]
 	/// The path under the signed in person, each of `segments` encoded as one.
 	pub fn me<'a>(segments: impl IntoIterator<Item = &'a str>) -> Url {
 		segments.into_iter().fold(Url::coerce("me"), Url::push)
@@ -68,6 +96,7 @@ impl GraphApi {
 		Request::get(Url::parse_absolute(link)?).xok()
 	}
 
+	#[cfg(feature = "outlook")]
 	/// Ask for `size` items on each page of a delta query, `$top` being for
 	/// other lists.
 	pub fn with_page_size(request: Request, size: usize) -> Request {
@@ -101,6 +130,7 @@ impl GraphApi {
 		self.api.send(action, request, Resend::Safe).await
 	}
 
+	#[cfg(feature = "outlook")]
 	/// What `request` reads, `None` where it is not found.
 	pub async fn find<T: DeserializeOwned>(
 		&self,
@@ -157,6 +187,7 @@ impl GraphApi {
 			.json::<T>()
 	}
 
+	#[cfg(feature = "outlook")]
 	/// A failure found here rather than answered.
 	pub fn failure(
 		&self,

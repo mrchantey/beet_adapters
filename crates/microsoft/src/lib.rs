@@ -7,9 +7,9 @@ beet::test_main!();
 mod account;
 #[cfg(feature = "excel")]
 pub mod excel;
-#[cfg(feature = "outlook")]
+#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
 mod graph;
-#[cfg(feature = "outlook")]
+#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
 mod graph_hook;
 #[cfg(feature = "microsoft_teams")]
 pub mod microsoft_teams;

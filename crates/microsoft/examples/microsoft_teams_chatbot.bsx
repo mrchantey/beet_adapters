@@ -1,0 +1,37 @@
+<!--
+An agent that answers for you: every message to the person signed in, in a chat
+of two, naming them or answering their words, is a turn of a conversation held
+open per chat. It says what it says as that person, so sign in with an account
+made for it. Run it through this repo's binary:
+
+    just cli --entry=crates/microsoft/examples/microsoft_teams_chatbot.bsx
+
+`{PostArrivals}` sends what is said to
+`changes/posts/microsoft_teams/<account>/<thread id>`, where the route mounts the
+conversation, holds it open as `templates/VendorThread.bsx` and sends what the
+agent says back. The conversations and the feed's place are kept under
+`target/microsoft_teams`, so each survives a restart.
+
+Microsoft lets an app ask for the same messages once a day, so what is said is
+told instead: serve this at a public address and ask `changes/register`.
+
+The session is the secret `OFFICE_MICROSOFT`, which `microsoft_teams.bsx` signs in
+to, and the model's key `OPENAI_API_KEY`, read from the launch's environment or
+the secrets document `<Secrets/>` loads.
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<MicrosoftAccount bx:ref="office" name="office"
+	client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
+	secret="OFFICE_MICROSOFT"/>
+<FsStore path="target/microsoft_teams" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<MicrosoftTeams account=$entity:office watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

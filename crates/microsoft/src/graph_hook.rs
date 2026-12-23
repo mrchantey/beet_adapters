@@ -13,7 +13,8 @@ pub(crate) struct GraphHook {
 	pub product: &'static str,
 	/// The feed's word for all of it, ie `mail`.
 	pub resource: &'static str,
-	/// What is subscribed to, ie `me/mailFolders('inbox')/messages`.
+	/// What is subscribed to, ie `me/mailFolders('inbox')/messages`,
+	/// [`ME`](Self::ME) standing for the person's id.
 	pub watched: Vec<String>,
 	/// `created`, `updated` and `deleted`, joined by commas.
 	pub change_type: &'static str,
@@ -33,6 +34,38 @@ struct GraphSubscription {
 }
 
 impl GraphHook {
+	/// The id of whoever is signed in, for a resource not to be had under `me`.
+	pub const ME: &'static str = "{me}";
+
+	/// What is subscribed to, the person named where one asks for it.
+	async fn resources_of(
+		api: &GraphApi,
+		watched: Vec<String>,
+	) -> Result<Vec<String>> {
+		if !watched.iter().any(|resource| resource.contains(Self::ME)) {
+			return watched.xok();
+		}
+		let request = Request::get("me").with_param("$select", "id");
+		let me = api.read::<GraphId>("get user", request).await?.id;
+		watched
+			.into_iter()
+			.map(|resource| resource.replace(Self::ME, &me))
+			.collect::<Vec<_>>()
+			.xok()
+	}
+
+	/// Go on with a subscription Graph is about to stop, it no longer being
+	/// sure the person may read what it tells of
+	/// ([Lifecycle notifications](https://learn.microsoft.com/en-us/graph/change-notifications-lifecycle-events)).
+	async fn reauthorize(api: &GraphApi, subscription: &str) -> Result {
+		let path = Url::coerce("subscriptions")
+			.push(subscription)
+			.push("reauthorize");
+		api.ask("reauthorize subscription", Request::post(path))
+			.await?;
+		OK
+	}
+
 	/// Ends every subscription that posts to `url`.
 	async fn end(api: &GraphApi, url: &Url) -> Result {
 		let url = url.to_string();
@@ -68,14 +101,34 @@ impl ChangeHook for GraphHook {
 		HookProof::Checked(Arc::new(GraphProof { minted }))
 	}
 
-	/// The token proving an address, else only that something changed.
-	fn read(&self, parts: RequestParts, _: Bytes) -> Reply<HookDelivery> {
+	/// The token proving an address, a subscription wanting its authority again,
+	/// else only that something changed.
+	fn read(&self, parts: RequestParts, body: Bytes) -> Reply<HookDelivery> {
+		let api = self.api.clone();
 		Box::pin(async move {
-			match parts.get_param(GraphProof::HANDSHAKE) {
-				Some(token) => {
-					HookDelivery::Answer(Response::ok_text(token.to_string()))
+			if let Some(token) = parts.get_param(GraphProof::HANDSHAKE) {
+				return HookDelivery::Answer(Response::ok_text(
+					token.to_string(),
+				))
+				.xok();
+			}
+			let GraphNotices { value } = serde_json::from_slice(&body)?;
+			let mut is_told = false;
+			for notice in value {
+				match (
+					notice.lifecycle_event.as_deref(),
+					notice.subscription_id,
+				) {
+					(Some("reauthorizationRequired"), Some(id)) => {
+						Self::reauthorize(&api, &id).await?;
+					}
+					// something changed, or may have while nothing told of it
+					_ => is_told = true,
 				}
-				None => HookDelivery::Wake,
+			}
+			match is_told {
+				true => HookDelivery::Wake,
+				false => HookDelivery::Changes(Vec::new()),
 			}
 			.xok()
 		})
@@ -97,11 +150,12 @@ impl ChangeHook for GraphHook {
 			let secret = GraphProof { minted }.secret().await?;
 			Self::end(&api, &url).await?;
 			let mut lapses = until;
-			for resource in watched {
+			for resource in Self::resources_of(&api, watched).await? {
 				let request = Request::post("subscriptions").with_json_body(
 					&serde_json::json!({
 						"changeType": change_type,
 						"notificationUrl": url.to_string(),
+						"lifecycleNotificationUrl": url.to_string(),
 						"resource": resource,
 						"expirationDateTime": until.format_iso8601_secs(),
 						"clientState": secret.expose(),
@@ -157,6 +211,9 @@ struct GraphNotices {
 #[serde(rename_all = "camelCase")]
 struct GraphNotice {
 	client_state: Option<SmolStr>,
+	subscription_id: Option<SmolStr>,
+	/// What became of the subscription itself, `None` for a change.
+	lifecycle_event: Option<SmolStr>,
 }
 
 impl GraphProof {

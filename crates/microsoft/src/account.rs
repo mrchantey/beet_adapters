@@ -31,6 +31,10 @@ pub struct MicrosoftAccount {
 	pub tenant: Option<SmolStr>,
 	/// The name of the secret the session is kept in.
 	pub secret: SmolStr,
+	/// Permissions of Graph to ask for beside those the verbs mounted need, ie
+	/// `ChannelMessage.Read.All`, which an administrator consents to.
+	#[reflect(default)]
+	pub scopes: Vec<SmolStr>,
 }
 
 impl MicrosoftAccount {
@@ -68,7 +72,7 @@ impl MicrosoftAccount {
 	///
 	/// The token endpoint writes one as `Mail.Read` or as
 	/// `https://graph.microsoft.com/Mail.Read`, so each is known by both.
-	#[cfg(feature = "outlook")]
+	#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
 	pub(crate) fn need(used_by: &'static str, any_of: &[&[&str]]) -> ScopeNeed {
 		let whole = |scope: &&str| -> SmolStr {
 			format!("https://graph.microsoft.com/{scope}").into()
@@ -129,7 +133,10 @@ impl VendorAccountProvider for MicrosoftAccount {
 				SignInMethod::DeviceGrant,
 				SignInMethod::PastedRedirect,
 			],
-			scopes: ScopeSet::from_iter([Self::IDENTITY, Self::OFFLINE]),
+			scopes: [Self::IDENTITY, Self::OFFLINE]
+				.into_iter()
+				.chain(self.scopes.iter().map(SmolStr::as_str))
+				.collect(),
 		}
 		.xok()
 	}
@@ -189,6 +196,7 @@ mod test {
 			client_secret: None,
 			tenant: tenant.map(SmolStr::new),
 			secret: "OFFICE_MICROSOFT".into(),
+			scopes: Vec::new(),
 		}
 	}
 
@@ -227,7 +235,7 @@ mod test {
 
 	/// A scope is met under either of its names, and asked for by the short
 	/// one.
-	#[cfg(feature = "outlook")]
+	#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
 	#[beet::test]
 	fn a_scope_has_two_names() {
 		let need = MicrosoftAccount::need("mail/list", &[&["Mail.Read"], &[

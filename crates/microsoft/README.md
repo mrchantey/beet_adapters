@@ -6,6 +6,7 @@ This crate is not Microsoft's, nor endorsed by it. Microsoft's names say what it
 
 | Feature | Product | Contracts | Status |
 |---|---|---|---|
+| `microsoft_teams` | [Microsoft Teams](src/microsoft_teams/README.md) | `vendor-threads` | mocked |
 | `outlook` | [Outlook](src/outlook/README.md) | `mail` | mocked |
 
 `mocked` means tested against a stand-in written from the vendor's documentation, and never yet against Microsoft.
@@ -29,7 +30,7 @@ An app registered for one organization alone names it, `tenant="contoso.example"
 
 Sign in opens a browser on this machine. On one without, a code is typed on another device, or the address the browser was sent to is pasted back.
 
-A sign in asks for `User.Read`, which names the account, for `offline_access`, which lets it last, and for the scopes of the verbs you mount.
+A sign in asks for `User.Read`, which names the account, for `offline_access`, which lets it last, and for the scopes of the verbs you mount. `scopes=["ChannelMessage.Read.All"]` asks for more, ie those an administrator must consent to.
 
 ## Worth knowing
 
