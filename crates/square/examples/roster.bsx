@@ -1,0 +1,25 @@
+<!--
+Who works at one location on Square as commands, when they are to, and what
+they did. Store the token of an application of yours
+(`crates/square/README.md`), name your location below, then run it through this
+repo's binary:
+
+    just cli --entry=crates/square/examples/roster.bsx accounts/login shop
+    just cli --entry=crates/square/examples/roster.bsx staff/people
+    just cli --entry=crates/square/examples/roster.bsx staff/areas
+    just cli --entry=crates/square/examples/roster.bsx staff/clock-off/<person id>
+    just cli --entry=crates/square/examples/roster.bsx changes/poll
+
+The token is kept as `SHOP_SQUARE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SquareAccount bx:ref="shop" name="shop" secret="SHOP_SQUARE" is_sandbox=true/>
+	<FsStore path="target/square" {(JsonTableStore, PackageTableStore)}>
+		<Square account=$entity:shop location="your-location-id" verbs=["staff", "staff/create-shift", "staff/publish-shifts", "staff/clock-on", "staff/clock-off"] watch=["shifts", "timesheets"]/>
+	</FsStore>
+</Router>
+</CliServer>

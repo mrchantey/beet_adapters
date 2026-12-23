@@ -182,7 +182,7 @@ impl StaffSuite {
 		checks
 			.act(
 				"create shift",
-				false,
+				handle.supports(StaffAbility::Keyed),
 				|act, token| {
 					let this = self.clone();
 					Box::pin(async move {
@@ -916,6 +916,7 @@ mod test {
 					== DinerFlaw::LeavesAssigned)
 					.then_some("names are written in ink"),
 				StaffAbility::RunningTimesheets => None,
+				StaffAbility::Keyed => Some("nothing here keeps a token"),
 			}
 		}
 		fn people(

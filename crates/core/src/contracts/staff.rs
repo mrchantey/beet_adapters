@@ -75,6 +75,8 @@ pub enum StaffAbility {
 	Unassign,
 	/// List the hours somebody clocked on for before they clock off.
 	RunningTimesheets,
+	/// The vendor itself honors the token of a create.
+	Keyed,
 }
 
 vendor_ids! {

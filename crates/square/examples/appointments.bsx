@@ -1,0 +1,25 @@
+<!--
+What one location on Square can be booked for as commands, who has booked it,
+and the customers they are. Store the token of an application of yours
+(`crates/square/README.md`), name your location below, then run it through this
+repo's binary:
+
+    just cli --entry=crates/square/examples/appointments.bsx accounts/login shop
+    just cli --entry=crates/square/examples/appointments.bsx appointments/services
+    just cli --entry=crates/square/examples/appointments.bsx appointments/slots/<service id> --days=2026-12-24/2026-12-31
+    just cli --entry=crates/square/examples/appointments.bsx bookings/list --days=2026-12-24/2026-12-31
+    just cli --entry=crates/square/examples/appointments.bsx changes/poll
+
+The token is kept as `SHOP_SQUARE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SquareAccount bx:ref="shop" name="shop" secret="SHOP_SQUARE" is_sandbox=true/>
+	<FsStore path="target/square" {(JsonTableStore, PackageTableStore)}>
+		<Square account=$entity:shop location="your-location-id" verbs=["appointments", "bookings", "contacts"] watch=["bookings", "contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>

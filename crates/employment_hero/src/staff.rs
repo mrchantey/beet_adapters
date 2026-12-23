@@ -23,6 +23,9 @@ impl StaffProvider for EmploymentHeroRoster {
 				"nothing it answers tells who is clocked on, their hours \
 				 being entered as they clock off",
 			),
+			StaffAbility::Keyed => {
+				Some("the job that makes a shift takes no key to know it by")
+			}
 		}
 	}
 

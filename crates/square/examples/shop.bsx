@@ -1,0 +1,26 @@
+<!--
+What one location on Square sells as commands: its catalog, how many of each it
+has, its orders, how each was paid, and a refund for a person to allow. Store
+the token of an application of yours (`crates/square/README.md`), name your
+location below, then run it through this repo's binary:
+
+    just cli --entry=crates/square/examples/shop.bsx accounts/login shop
+    just cli --entry=crates/square/examples/shop.bsx catalog/list
+    just cli --entry=crates/square/examples/shop.bsx square/stock/<variant id>
+    just cli --entry=crates/square/examples/shop.bsx orders/list --since=2026-12-01
+    just cli --entry=crates/square/examples/shop.bsx payments/list --order=<order id>
+    just cli --entry=crates/square/examples/shop.bsx changes/poll
+
+The token is kept as `SHOP_SQUARE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SquareAccount bx:ref="shop" name="shop" secret="SHOP_SQUARE" is_sandbox=true/>
+	<FsStore path="target/square" {(JsonTableStore, PackageTableStore)}>
+		<Square account=$entity:shop location="your-location-id" verbs=["catalog", "square/stock", "orders", "payments", "payments/refund"] watch=["catalog", "orders", "payments"]/>
+	</FsStore>
+</Router>
+</CliServer>

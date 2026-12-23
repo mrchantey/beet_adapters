@@ -10,7 +10,17 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 impl StaffProvider for DeputyBusiness {
-	fn lacks(&self, _: StaffAbility) -> Option<&'static str> { None }
+	fn lacks(&self, ability: StaffAbility) -> Option<&'static str> {
+		match ability {
+			StaffAbility::Keyed => {
+				Some("no call that makes a shift takes a key to know it by")
+			}
+			StaffAbility::ApproveTimesheets
+			| StaffAbility::Absences
+			| StaffAbility::Unassign
+			| StaffAbility::RunningTimesheets => None,
+		}
+	}
 
 	fn people(&self, page: Option<PageCursor>) -> Reply<Paged<StaffMember>> {
 		let this = self.clone();
