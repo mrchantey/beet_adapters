@@ -50,6 +50,7 @@ impl Mailchimp {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: u32::MAX,
+		..Pace::UNLIMITED
 	};
 }
 

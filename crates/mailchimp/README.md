@@ -51,7 +51,7 @@ By the [API use policy](https://mailchimp.com/legal/api_use/), read before relyi
 - the API may not be used to compete with Mailchimp
 - an agent working through Mailchimp's own MCP server is to be reviewed by a person before what is hard to reverse, which is the default for the verbs here too
 
-Ten requests at once are allowed for each user, which the adapter keeps to. Mailchimp publishes no other limit, and says no time to wait when one is met.
+Ten requests at once are allowed for each user, which the adapter keeps to. Mailchimp publishes no limit by the minute or the day, and says no time to wait when this one is met.
 
 ## What it lacks
 
