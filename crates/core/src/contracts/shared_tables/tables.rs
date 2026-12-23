@@ -73,6 +73,9 @@ pub enum SharedTableAbility {
 	/// The product updates or appends as one step. Every handle upserts all the
 	/// same, two at once then being able to both append.
 	Upsert,
+	/// An append whose reply is lost is sent again, the vendor taking its token
+	/// once.
+	Keyed,
 }
 
 /// What only a table people share can answer.
@@ -170,7 +173,11 @@ impl SharedTables {
 		Box::pin(async move {
 			let mut found = Vec::new();
 			this.each_row(table, |row| {
-				if row.cells.get(&column).is_ok_and(|cell| *cell == value) {
+				if row
+					.cells
+					.get(&column)
+					.is_ok_and(|cell| Self::is_same(cell, &value))
+				{
 					found.push(row);
 				}
 				true
@@ -178,6 +185,19 @@ impl SharedTables {
 			.await?;
 			found.xok()
 		})
+	}
+
+	/// Whether a cell holds `value`, a number being the same however it is
+	/// written.
+	pub(crate) fn is_same(cell: &Value, value: &Value) -> bool {
+		cell == value
+			|| matches!(
+				(cell, value),
+				(
+					Value::Int(_) | Value::Uint(_) | Value::Float(_),
+					Value::Int(_) | Value::Uint(_) | Value::Float(_)
+				)
+			) && cell.as_f64().ok() == value.as_f64().ok()
 	}
 
 	/// Update the one row whose `key` column holds the value in `cells`, or
@@ -344,7 +364,9 @@ mod test {
 		fn lacks(&self, ability: SharedTableAbility) -> Option<&'static str> {
 			matches!(
 				ability,
-				SharedTableAbility::Find | SharedTableAbility::Upsert
+				SharedTableAbility::Find
+					| SharedTableAbility::Upsert
+					| SharedTableAbility::Keyed
 			)
 			.then_some("it is a list in memory")
 		}
