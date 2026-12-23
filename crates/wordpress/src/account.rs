@@ -125,9 +125,11 @@ impl VendorAccountProvider for WordPressAccount {
 		})
 	}
 
-	/// Their own profile, where each application password is revoked.
+	/// Their own profile, where each application password is revoked. The
+	/// admin pages are not under an `/index.php` the site's address carries.
 	fn grants_page(&self) -> Option<Url> {
-		self.site()
+		let site = self.site().ok()?.to_string();
+		Url::parse(site.trim_end_matches("/index.php"))
 			.ok()
 			.map(|site| site.push("wp-admin").push("profile.php"))
 	}
@@ -164,6 +166,18 @@ mod test {
 			.unwrap()
 			.to_string()
 			.xpect_eq("https://example.com/blog/wp-admin/profile.php");
+		// permalinks through `index.php`
+		let indexed = account("https://example.com/index.php", "editor");
+		indexed
+			.base()
+			.unwrap()
+			.to_string()
+			.xpect_eq("https://example.com/index.php/wp-json/wp/v2");
+		indexed
+			.grants_page()
+			.unwrap()
+			.to_string()
+			.xpect_eq("https://example.com/wp-admin/profile.php");
 	}
 
 	/// A password crosses a network only under TLS.

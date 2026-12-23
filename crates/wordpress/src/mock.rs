@@ -93,6 +93,10 @@ struct MockSite {
 	last_id: u64,
 	/// Whether a filter of the site's keeps no trash.
 	keeps_no_trash: bool,
+	/// Whether this user is one who may not publish, ie a contributor.
+	may_not_publish: bool,
+	/// Whether this user is one who may not upload.
+	may_not_upload: bool,
 }
 
 /// A status, headers and body.
@@ -125,10 +129,13 @@ fn read_time(text: &str, is_utc: bool) -> i64 {
 }
 
 /// By [`sanitize_title_with_dashes`](https://developer.wordpress.org/reference/functions/sanitize_title_with_dashes/),
-/// and the accents the tests write by
+/// and the accents and the euro sign the tests write by
 /// [`remove_accents`](https://developer.wordpress.org/reference/functions/remove_accents/).
 fn sanitize_title(title: &str) -> String {
-	let title = title.replace('\u{e9}', "e").to_lowercase();
+	let title = title
+		.replace('\u{e9}', "e")
+		.replace('\u{20ac}', "E")
+		.to_lowercase();
 	// octets are kept as they are, and letters beyond ASCII written as them
 	let title = title
 		.chars()
@@ -271,6 +278,8 @@ impl Default for MockWordPress {
 			media: Vec::new(),
 			last_id: 1000,
 			keeps_no_trash: false,
+			may_not_publish: false,
+			may_not_upload: false,
 		})))
 	}
 }
@@ -397,7 +406,14 @@ impl MockSite {
 		post.title = text("title").unwrap_or(post.title.clone());
 		post.content = text("content").unwrap_or(post.content.clone());
 		post.excerpt = text("excerpt").unwrap_or(post.excerpt.clone());
-		post.media = body["featured_media"].as_u64().unwrap_or(post.media);
+		// one it has not got is passed over, by
+		// [`set_post_thumbnail`](https://developer.wordpress.org/reference/functions/set_post_thumbnail/),
+		// which `update_item` and `create_item` never ask the outcome of
+		if let Some(cover) = body["featured_media"].as_u64()
+			&& (cover == 0 || self.media.iter().any(|(id, ..)| *id == cover))
+		{
+			post.media = cover;
+		}
 		// 2. its date: a draft given none has whenever it is saved
 		let is_dated = match (&body["date"], &body["date_gmt"]) {
 			(Json::String(time), _) => {
@@ -441,6 +457,10 @@ impl MockSite {
 			true => slug,
 			false => self.unique_slug(slug, post.id),
 		};
+		// by `wp_insert_post`, one pending has none from such a user
+		if post.status == "pending" && self.may_not_publish {
+			post.slug = String::new();
+		}
 		post.modified = now;
 	}
 
@@ -473,14 +493,6 @@ impl MockSite {
 		};
 		if self.posts[index].is_anothers {
 			return may_not_edit();
-		}
-		let cover = body["featured_media"].as_u64().unwrap_or_default();
-		if cover != 0 && !self.media.iter().any(|(id, ..)| *id == cover) {
-			return error(
-				400,
-				"rest_invalid_featured_media",
-				"Invalid featured media ID.",
-			);
 		}
 		let mut post = self.posts[index].clone();
 		self.write(&mut post, body);
@@ -526,6 +538,15 @@ impl MockSite {
 		params: &RequestParams,
 		body: &[u8],
 	) -> Answer {
+		// by the media controller's `create_item_permissions_check`, which
+		// answers this as a bad request
+		if self.may_not_upload {
+			return error(
+				400,
+				"rest_cannot_create",
+				"Sorry, you are not allowed to upload media on this site.",
+			);
+		}
 		let header = |name: &str| {
 			headers
 				.first_raw(name)
@@ -954,6 +975,42 @@ mod test {
 				kind(articles.remove(id.clone()).await)
 					.xpect_eq(Some(ApiFailureKind::Invalid));
 				articles.get(id).await?.xpect_some();
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// What a site drops without a word, a cover it no longer has and the
+	/// slug of a contributor's pending post, is said, as is an upload its user
+	/// may not make.
+	#[beet::test]
+	async fn says_what_was_not_kept() {
+		let mock = MockWordPress::default();
+		let site = mock.clone();
+		MockTransport::new(mock)
+			.run(&scene(VERBS), async move |scene| {
+				let articles = scene.handle::<ArticleSite>().await?;
+				let mut gone = article("post-10");
+				gone.cover = Some(ArticleImage {
+					id: "9999".into(),
+					url: Url::parse("https://blog.example.com/gone.png")?,
+					alt_text: String::new(),
+				});
+				let id = ArticleId::parse("10")?;
+				articles
+					.update(id, gone)
+					.await
+					.unwrap_err()
+					.to_string()
+					.xpect_contains("without its cover");
+				site.site().may_not_publish = true;
+				let id = ArticleId::parse("3")?;
+				kind(articles.update(id, article("post-3")).await)
+					.xpect_eq(Some(ApiFailureKind::Invalid));
+				site.site().may_not_upload = true;
+				kind(articles.upload_image(png(), "".into()).await)
+					.xpect_eq(Some(ApiFailureKind::Forbidden));
 				OK
 			})
 			.await

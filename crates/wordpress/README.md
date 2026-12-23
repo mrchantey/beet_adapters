@@ -15,9 +15,9 @@ State: `mocked`. Every verb is tested against a mock written from [WordPress's d
 2. Keep it as the secret the account's `secret` names, in the environment or in the entry's secrets document by `secrets/set BLOG_WORDPRESS`. Its spaces may stay.
 3. Name the site and your username as `site` and `user`. `accounts/check blog` then says whose it is.
 
-The site needs HTTPS and WordPress 5.7 or later. Its permalinks must be any but `Plain`, since the API is at `/wp-json` only then. A site or a plugin may turn application passwords off, and a host that drops the `Authorization` header answers that nobody is signed in.
+The site needs HTTPS and WordPress 5.7 or later. Its permalinks must be any but `Plain`, since the API is at `/wp-json` only then. Where they carry `/index.php/`, the API is under it, so give `https://blog.example.com/index.php` as `site`. A site or a plugin may turn application passwords off, and a host that drops the `Authorization` header answers that nobody is signed in.
 
-**A password does everything its user may.** WordPress gives one no scopes, so make it as a user of the least role that will do: an `Author` writes and publishes their own posts, a `Contributor` writes drafts and publishes none.
+**A password does everything its user may.** WordPress gives one no scopes, so make it as a user of the least role that will do: an `Author` writes and publishes their own posts, a `Contributor` writes drafts, publishes none and uploads no image.
 
 This is the API every WordPress site has of its own. One hosted at WordPress.com is reached the same way where its plan lets it make application passwords, and not by a WordPress.com sign-in.
 
@@ -31,7 +31,9 @@ An article is a post, found again by its slug.
 - Its description is the excerpt, and its cover the featured image. Saving without one clears it.
 - Tags, categories and the author are left as they are.
 
-A post pending review is `Unpublished`. A private one, which its site's editors read, is `Unknown`, so only `save-live` changes it.
+WordPress can save a post and not keep all of it, without a word: a cover no longer in its library is passed over, and a pending post saved by one who may not publish loses its slug. Such a save is an error that says so, the post being written all the same.
+
+A post pending review is `Unpublished`. A private one, which its site's editors read, is `Unknown`, so of the two saves only `save-live` changes it, and `articles/publish` shows it to everyone.
 
 `articles/publish` shows a post now, or at the time given. One that was out before keeps its old date, as WordPress does. One already out is given no time, which would take it from its readers until then.
 
@@ -53,6 +55,7 @@ A post pending review is `Unpublished`. A private one, which its site's editors 
 - A user without the `unfiltered_html` capability, which a site gives its administrators and editors and a network of sites only its super administrators, has markup outside a short list dropped from what they save, and nothing says so.
 - Text in square brackets that names a shortcode of the site's is run as one.
 - A post deleted for good, or made by an import under a day long past, is told of by no feed.
+- A scheduled post going out leaves its [modified time](https://developer.wordpress.org/reference/functions/wp_publish_post/) as it was, so no feed tells of that either.
 - Plugins change what each of these does. One that publishes elsewhere, or mails subscribers, does so when `articles/publish` is called.
 
 WordPress publishes no limit on requests, though a host may have one.

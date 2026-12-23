@@ -36,8 +36,12 @@ impl WordPressReader {
 		"rest_post_invalid_page_number";
 
 	/// What `code` says, where its status says another thing.
-	fn kind(code: &str) -> Option<ApiFailureKind> {
+	fn kind(status: StatusCode, code: &str) -> Option<ApiFailureKind> {
 		match code {
+			// an upload its user may not make, answered as a bad request
+			"rest_cannot_create" if status == StatusCode::BAD_REQUEST => {
+				ApiFailureKind::Forbidden
+			}
 			"rest_post_invalid_id" | "rest_already_trashed" => {
 				ApiFailureKind::NotFound
 			}
@@ -80,7 +84,7 @@ impl ReplyReader for WordPressReader {
 				failure.message = Self::plain(&error.message);
 				failure.field =
 					error.data.and_then(|data| data.params.into_keys().next());
-				let kind = Self::kind(&error.code);
+				let kind = Self::kind(status, &error.code);
 				failure.code = error.code;
 				kind
 			}
@@ -140,6 +144,16 @@ mod test {
 		failure
 			.message
 			.xpect_starts_with("Error: Unknown username.");
+	}
+
+	/// The media controller's refusal of a user who may not upload.
+	#[beet::test]
+	fn reads_an_upload_not_allowed() {
+		let body = r#"{"code": "rest_cannot_create",
+			"message": "Sorry, you are not allowed to upload media on this site.",
+			"data": {"status": 400}}"#;
+		read(400, body).kind.xpect_eq(ApiFailureKind::Forbidden);
+		read(401, body).kind.xpect_eq(ApiFailureKind::Unauthorized);
 	}
 
 	/// A site with no API is no blog that lost a post, and a file refused is
