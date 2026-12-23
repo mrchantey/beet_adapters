@@ -385,6 +385,7 @@ impl FacebookMock {
 			posts,
 			image: Some(MockFiles::file("seedling.png", Self::PHOTO).await?),
 			video: Some(MockFiles::file("seedling.mp4", Self::VIDEO).await?),
+			tells_lost: false,
 		}
 		.xok()
 	}

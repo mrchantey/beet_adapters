@@ -17,6 +17,10 @@ pub struct SocialMockIds {
 	pub image: Option<Blob>,
 	/// A video the vendor takes, where the product embeds one.
 	pub video: Option<Blob>,
+	/// Whether the vendor says what became of a post whose reply was lost, ie
+	/// at the address its file went to, so that publishing never answers
+	/// [`OutcomeUnknown`](ApiFailureKind::OutcomeUnknown).
+	pub tells_lost: bool,
 }
 
 impl ContractSuite for SocialClient {
@@ -181,8 +185,9 @@ impl SocialSuite {
 			self.checks
 				.act(
 					&what,
-					// no vendor here honors a key
-					false,
+					// no vendor here honors a key, and one that tells is no
+					// more in doubt than one that does
+					self.ids.tells_lost,
 					|act, token| {
 						let post = self.post(shape, &Self::text(act));
 						let handle = self.handle.clone();
@@ -786,7 +791,7 @@ mod test {
 
 	// ---- its suite ----
 
-	async fn run(adapter: &str) -> Result {
+	async fn run(adapter: &str, tells_lost: bool) -> Result {
 		let scene = format!(
 			r#"
 <BoardAccount bx:ref="village" name="village" secret="BOARD"/>
@@ -796,7 +801,7 @@ mod test {
 "#
 		);
 		MockTransport::new(BoardMock::default())
-			.run(&scene, |scene| async move {
+			.run(&scene, async move |scene| {
 				let ids = SocialMockIds {
 					posts: (1..=7)
 						.rev()
@@ -804,6 +809,7 @@ mod test {
 						.collect::<Result<Vec<_>>>()?,
 					image: Some(MockFiles::file("cat.png", "a cat").await?),
 					video: Some(MockFiles::file("cat.mp4", "a cat").await?),
+					tells_lost,
 				};
 				let social = scene.handle::<SocialClient>().await?;
 				SocialClient::run(social, scene.mock.clone(), ids).await
@@ -812,20 +818,26 @@ mod test {
 	}
 
 	#[beet::test(timeout_ms = 30_000)]
-	async fn conforms() { run("Whole").await.unwrap(); }
+	async fn conforms() { run("Whole", false).await.unwrap(); }
 
 	#[beet::test(timeout_ms = 30_000)]
-	async fn conforms_lacking_most() { run("Narrow").await.unwrap(); }
+	async fn conforms_lacking_most() { run("Narrow", false).await.unwrap(); }
 
 	/// One of each fault is found out, by the check that is for it.
 	#[beet::test(timeout_ms = 60_000)]
 	async fn finds_a_wrong_adapter() {
-		for (adapter, found) in [
-			("Careless", "happened 2 times"),
-			("Hasty", "`publish` of `TextAlone` did not give its listing"),
-			("Timeless", "`publish later` did not give its time"),
+		for (adapter, tells_lost, found) in [
+			("Careless", false, "happened 2 times"),
+			(
+				"Hasty",
+				false,
+				"`publish` of `TextAlone` did not give its listing",
+			),
+			("Timeless", false, "`publish later` did not give its time"),
+			// the board says nothing of a post that was lost
+			("Whole", true, "answered `OutcomeUnknown`"),
 		] {
-			run(adapter)
+			run(adapter, tells_lost)
 				.await
 				.unwrap_err()
 				.to_string()

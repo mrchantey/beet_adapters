@@ -24,6 +24,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GoogleForms>();
 		#[cfg(feature = "google_sheets")]
 		app.register_type::<GoogleSheets>();
+		#[cfg(feature = "youtube")]
+		app.register_type::<YouTube>();
 	}
 }
 
@@ -47,6 +49,8 @@ mod test {
 			include_str!("../examples/google_forms_responses.bsx"),
 			#[cfg(feature = "google_sheets")]
 			include_str!("../examples/google_sheets_table.bsx"),
+			#[cfg(feature = "youtube")]
+			include_str!("../examples/youtube_social.bsx"),
 		] {
 			let mut app = App::new();
 			app.add_plugins((BeetPlugins, GooglePlugin));

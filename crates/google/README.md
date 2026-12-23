@@ -12,6 +12,7 @@ This crate is not Google's, nor endorsed by it. Google's names say what it works
 | `google_drive` | [Google Drive](src/google_drive/README.md) | `files` | mocked |
 | `google_forms` | [Google Forms](src/google_forms/README.md) | `forms` | mocked |
 | `google_sheets` | [Google Sheets](src/google_sheets/README.md) | `table` | mocked |
+| `youtube` | [YouTube](src/youtube/README.md) | `social` | mocked |
 
 `mocked` means tested against a stand-in written from the vendor's documentation, and never yet against Google.
 

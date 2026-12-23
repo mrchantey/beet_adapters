@@ -8,6 +8,11 @@ pub(crate) struct GoogleUpload;
 impl GoogleUpload {
 	/// A request to `path` of `about` and the `bytes`, a file of `media_type`,
 	/// as `multipart/related`.
+	#[cfg(any(
+		feature = "gmail",
+		feature = "google_chat",
+		feature = "google_drive"
+	))]
 	pub fn whole(
 		method: HttpMethod,
 		path: Url,
@@ -42,7 +47,7 @@ impl GoogleUpload {
 
 	/// A request to `path` of `about`, for the address to send a file of this
 	/// `length` to, which its `location` header answers.
-	#[cfg(feature = "google_drive")]
+	#[cfg(any(feature = "google_drive", feature = "youtube"))]
 	pub fn session(
 		method: HttpMethod,
 		path: Url,

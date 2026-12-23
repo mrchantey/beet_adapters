@@ -1,0 +1,22 @@
+<!--
+The videos of a YouTube channel from the command line. In the `.env` beside
+this file, or the environment, put the secret of a client of the type
+`Desktop app` that you registered:
+
+GARDEN_GOOGLE_CLIENT=
+
+Then sign in, and list:
+
+just cli --entry=crates/google/examples/youtube_social.bsx accounts/login garden
+just cli --entry=crates/google/examples/youtube_social.bsx social/list
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="garden" name="garden"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="GARDEN_GOOGLE_CLIENT" secret="GARDEN_GOOGLE"/>
+		<YouTube account=$entity:garden verbs=["social", "social/publish"]/>
+	</Router>
+</CliServer>

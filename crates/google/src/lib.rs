@@ -24,7 +24,8 @@ mod reader;
 #[cfg(any(
 	feature = "gmail",
 	feature = "google_chat",
-	feature = "google_drive"
+	feature = "google_drive",
+	feature = "youtube"
 ))]
 mod upload;
 #[cfg(feature = "youtube")]
