@@ -1,0 +1,25 @@
+<!--
+The orders of one Shopify shop as commands: what was bought, how it was paid,
+and a refund for a person to allow. Make an app for the shop
+(`crates/shopify/README.md`), name both below, then run it through this repo's
+binary:
+
+    just cli --entry=crates/shopify/examples/orders.bsx secrets/set SHOP_SHOPIFY
+    just cli --entry=crates/shopify/examples/orders.bsx orders/list --since=2026-12-01
+    just cli --entry=crates/shopify/examples/orders.bsx payments/list --order=<order id>
+    just cli --entry=crates/shopify/examples/orders.bsx changes/poll
+
+The client secret is kept as `SHOP_SHOPIFY` in the secrets document beside this
+file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<ShopifyAccount bx:ref="shop" name="shop" shop="wren-hill" client_id="your-client-id" secret="SHOP_SHOPIFY"/>
+	<FsStore path="target/shopify" {(JsonTableStore, PackageTableStore)}>
+		<Shopify account=$entity:shop verbs=["orders", "payments", "payments/refund"] watch=["orders", "payments"]/>
+	</FsStore>
+</Router>
+</CliServer>

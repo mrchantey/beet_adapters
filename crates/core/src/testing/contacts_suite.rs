@@ -17,8 +17,8 @@ pub struct ContactMockIds {
 	/// Its address as the vendor writes it, a letter among it.
 	pub email: SmolStr,
 	/// A contact with every field the product stores, custom ones included, and
-	/// no other. The suite writes its own over the address and the names, so
-	/// none is found among those held.
+	/// no other. The suite writes its own over the address, the names and the
+	/// end of the number, so none is found among those held.
 	pub details: ContactDetails,
 }
 
@@ -335,6 +335,28 @@ impl ContactsSuite {
 		format!("conformance-{act}@example.com").into()
 	}
 
+	/// The mock's number with the act's own last digits, written as its vendor
+	/// writes one, since a shop may let one contact alone hold it.
+	fn phone(held: &str, act: usize) -> SmolStr {
+		let digits = held.chars().filter(char::is_ascii_digit).count();
+		let own = format!("{:04}", act % 10_000);
+		let mut place = 0;
+		held.chars()
+			.map(|char| {
+				if !char.is_ascii_digit() {
+					return char;
+				}
+				place += 1;
+				// the last four of them
+				(place + own.len())
+					.checked_sub(digits + 1)
+					.and_then(|index| own.chars().nth(index))
+					.unwrap_or(char)
+			})
+			.collect::<String>()
+			.into()
+	}
+
 	/// The mock's details as those of the act of this number.
 	fn details(&self, act: usize) -> ContactDetails {
 		let own = |held: &Option<SmolStr>, own: String| {
@@ -349,8 +371,9 @@ impl ContactsSuite {
 				format!("Given{act} Family{act}"),
 			),
 			email: own(&held.email, Self::email(act).into()),
+			phone: held.phone.as_deref().map(|phone| Self::phone(phone, act)),
 			company_name: own(&held.company_name, format!("Company {act}")),
-			..held.clone()
+			custom_fields: held.custom_fields.clone(),
 		}
 	}
 

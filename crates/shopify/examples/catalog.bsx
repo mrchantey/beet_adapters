@@ -1,0 +1,24 @@
+<!--
+What one Shopify shop sells as commands, how many of each it has, and what has
+changed. Make an app for the shop (`crates/shopify/README.md`), name both
+below, then run it through this repo's binary:
+
+    just cli --entry=crates/shopify/examples/catalog.bsx secrets/set SHOP_SHOPIFY
+    just cli --entry=crates/shopify/examples/catalog.bsx catalog/list
+    just cli --entry=crates/shopify/examples/catalog.bsx shopify/stock/<variant id>
+    just cli --entry=crates/shopify/examples/catalog.bsx changes/poll
+
+The client secret is kept as `SHOP_SHOPIFY` in the secrets document beside this
+file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<ShopifyAccount bx:ref="shop" name="shop" shop="wren-hill" client_id="your-client-id" secret="SHOP_SHOPIFY"/>
+	<FsStore path="target/shopify" {(JsonTableStore, PackageTableStore)}>
+		<Shopify account=$entity:shop verbs=["catalog", "shopify/stock"] watch=["catalog"]/>
+	</FsStore>
+</Router>
+</CliServer>

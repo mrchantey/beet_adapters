@@ -1,0 +1,26 @@
+<!--
+The customers of one Shopify shop as commands, and which of them agreed to its
+newsletter. Make an app for the shop (`crates/shopify/README.md`), name both
+below, then run it through this repo's binary:
+
+    just cli --entry=crates/shopify/examples/customers.bsx secrets/set SHOP_SHOPIFY
+    just cli --entry=crates/shopify/examples/customers.bsx contacts/list
+    just cli --entry=crates/shopify/examples/customers.bsx newsletter/audiences
+    just cli --entry=crates/shopify/examples/customers.bsx changes/poll
+
+The client secret is kept as `SHOP_SHOPIFY` in the secrets document beside this
+file.
+
+How each person agreed is kept beneath `target/shopify`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<ShopifyAccount bx:ref="shop" name="shop" shop="wren-hill" client_id="your-client-id" secret="SHOP_SHOPIFY"/>
+	<FsStore path="target/shopify" {(JsonTableStore, PackageTableStore)}>
+		<Shopify account=$entity:shop verbs=["contacts", "contacts/create", "contacts/update", "newsletter", "newsletter/subscribe", "newsletter/unsubscribe"] watch=["contacts", "subscriptions"]/>
+	</FsStore>
+</Router>
+</CliServer>

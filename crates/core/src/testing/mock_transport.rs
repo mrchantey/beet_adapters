@@ -24,6 +24,8 @@ pub struct MockTransport {
 	pub(super) secrets: BTreeMap<SmolStr, SmolStr>,
 	/// What the sessions of a scene's accounts say of themselves.
 	pub(super) facts: BTreeMap<SmolStr, SmolStr>,
+	/// What its token endpoint says it grants, `None` where it does not say.
+	scope: Option<SmolStr>,
 	state: Arc<Mutex<MockState>>,
 }
 
@@ -49,6 +51,7 @@ impl MockTransport {
 			mock: Arc::new(mock),
 			secrets: default(),
 			facts: default(),
+			scope: default(),
 			state: default(),
 		}
 	}
@@ -72,6 +75,13 @@ impl MockTransport {
 		value: impl Into<SmolStr>,
 	) -> Self {
 		self.facts.insert(name.into(), value.into());
+		self
+	}
+
+	/// What the vendor's token endpoint says a client was granted, scopes
+	/// between spaces, by which [`VendorAccount::require`] refuses the rest.
+	pub fn with_scope(mut self, scope: impl Into<SmolStr>) -> Self {
+		self.scope = Some(scope.into());
 		self
 	}
 
@@ -166,7 +176,7 @@ impl MockTransport {
 				});
 				state.tokens
 			};
-			return MockToken::answer(count);
+			return MockToken::answer(count, self.scope.as_ref());
 		}
 		// 3. the fault it meets
 		let fault = {
@@ -302,15 +312,21 @@ impl MockToken {
 				.is_ok_and(|body| body.get("grant_type").is_some())
 	}
 
-	fn answer(count: usize) -> Result<Response> {
-		Response::with_json(&serde_json::json!({
+	/// By [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749#section-5.1), whose
+	/// `scope` is left out where it is as asked.
+	fn answer(count: usize, scope: Option<&SmolStr>) -> Result<Response> {
+		let mut answer = serde_json::json!({
 			"access_token":
 				format!("{}access-{count}", MockTransport::CREDENTIAL),
 			"refresh_token":
 				format!("{}refresh-{count}", MockTransport::CREDENTIAL),
 			"token_type": "Bearer",
 			"expires_in": 3600,
-		}))
+		});
+		if let Some(scope) = scope {
+			answer["scope"] = scope.as_str().into();
+		}
+		Response::with_json(&answer)
 	}
 }
 
