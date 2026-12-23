@@ -838,6 +838,7 @@ dependencies = [
 name = "beet_adapters_airtable"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "beet",
  "beet_adapters_core",
  "serde",

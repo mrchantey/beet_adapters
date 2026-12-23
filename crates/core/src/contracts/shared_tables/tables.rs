@@ -201,17 +201,28 @@ impl SharedTables {
 	}
 
 	/// Update the one row whose `key` column holds the value in `cells`, or
-	/// append it. Where the product has no such step it finds then writes, so
-	/// two at once may both append.
+	/// append it. Where the product has no such step it
+	/// [finds then writes](Self::find_then_write).
 	pub fn upsert(
 		&self,
 		table: SharedTableId,
 		key: SmolStr,
 		cells: Map,
 	) -> Reply<SharedRow> {
-		if self.supports(SharedTableAbility::Upsert) {
-			return self.provider.upsert(table, key, cells);
+		match self.supports(SharedTableAbility::Upsert) {
+			true => self.provider.upsert(table, key, cells),
+			false => self.find_then_write(table, key, cells),
 		}
+	}
+
+	/// [`upsert`](Self::upsert) in two steps, so two at once may both append.
+	/// Also for a product whose own takes some columns and not `key`.
+	pub fn find_then_write(
+		&self,
+		table: SharedTableId,
+		key: SmolStr,
+		cells: Map,
+	) -> Reply<SharedRow> {
 		let this = self.clone();
 		Box::pin(async move {
 			let value = cells.get(&key).cloned().map_err(|_| {

@@ -1,0 +1,27 @@
+<!--
+The tables of one Airtable base as commands: what they hold, a row added or
+changed, and what has changed. Store your own token
+(`crates/airtable/README.md`), name your base in the tag, then run it through
+this repo's binary:
+
+    just cli --entry=crates/airtable/examples/tables.bsx accounts/login studio
+    just cli --entry=crates/airtable/examples/tables.bsx table/list
+    just cli --entry=crates/airtable/examples/tables.bsx table/rows/<table id>
+    just cli --entry=crates/airtable/examples/tables.bsx table/append --body='{
+        "table": "<table id>", "rows": [{"Name": "Ann", "Cups": 2}]
+    }'
+    just cli --entry=crates/airtable/examples/tables.bsx changes/poll
+
+The token is kept as `STUDIO_AIRTABLE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<AirtableAccount bx:ref="studio" name="studio" secret="STUDIO_AIRTABLE"/>
+	<FsStore path="target/airtable" {(JsonTableStore, PackageTableStore)}>
+		<Airtable account=$entity:studio tenant="Pottery" verbs=["table", "table/append", "table/update"] watch=["table-rows"]/>
+	</FsStore>
+</Router>
+</CliServer>
