@@ -18,6 +18,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GoogleCalendar>();
 		#[cfg(feature = "google_drive")]
 		app.register_type::<GoogleDrive>();
+		#[cfg(feature = "google_forms")]
+		app.register_type::<GoogleForms>();
 		#[cfg(feature = "google_sheets")]
 		app.register_type::<GoogleSheets>();
 	}
@@ -37,6 +39,8 @@ mod test {
 			include_str!("../examples/google_calendar_calendars.bsx"),
 			#[cfg(feature = "google_drive")]
 			include_str!("../examples/google_drive_files.bsx"),
+			#[cfg(feature = "google_forms")]
+			include_str!("../examples/google_forms_responses.bsx"),
 			#[cfg(feature = "google_sheets")]
 			include_str!("../examples/google_sheets_table.bsx"),
 		] {

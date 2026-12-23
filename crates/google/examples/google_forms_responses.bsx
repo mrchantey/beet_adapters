@@ -1,0 +1,24 @@
+<!--
+Google Forms from the command line. In the `.env` beside this file, or the
+environment, put the secret of a client of the type `Desktop app` that you
+registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, and read, a form's id being the part of its address between `/d/`
+and `/edit`:
+
+just cli --entry=crates/google/examples/google_forms_responses.bsx accounts/login office
+just cli --entry=crates/google/examples/google_forms_responses.bsx forms/get/1IntakeOfThePottery
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleForms account=$entity:office
+			verbs=["forms/get", "forms/responses", "forms/response"]/>
+	</Router>
+</CliServer>
