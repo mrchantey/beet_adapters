@@ -25,6 +25,7 @@
 mod change_checks;
 mod contract_checks;
 mod contract_suite;
+mod mail_suite;
 mod mock_scene;
 mod mock_secrets;
 mod mock_transport;
@@ -34,6 +35,7 @@ mod vendor_mock;
 pub use change_checks::*;
 pub use contract_checks::*;
 pub use contract_suite::*;
+pub use mail_suite::*;
 pub use mock_scene::*;
 use mock_secrets::*;
 pub use mock_transport::*;

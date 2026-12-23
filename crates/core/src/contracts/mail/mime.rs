@@ -207,6 +207,45 @@ impl Mail {
 	}
 }
 
+impl MailSummary {
+	/// Reads the headers a vendor lists a mail by, each a name in any case and
+	/// its value as the mail holds it or already decoded. Any but `From`, `To`,
+	/// `Subject` and `Message-ID` is passed over.
+	pub fn from_headers<'a>(
+		state: MailState,
+		headers: impl IntoIterator<Item = (&'a str, &'a str)>,
+		preview: Option<String>,
+	) -> Self {
+		// one line each, so a value holding a line break is no header of its own
+		let mut text = String::new();
+		for (name, value) in headers {
+			if ["from", "to", "subject", "message-id"]
+				.iter()
+				.any(|known| name.eq_ignore_ascii_case(known))
+			{
+				let value = value.split_ascii_whitespace().collect::<Vec<_>>();
+				text.push_str(&format!("{name}: {}\r\n", value.join(" ")));
+			}
+		}
+		text.push_str("\r\n");
+		let message = MessageParser::default().parse(text.as_bytes());
+		let message = message.as_ref();
+		Self {
+			state,
+			message_id: message
+				.and_then(|message| message.message_id())
+				.and_then(|id| MailMessageId::parse(id).ok()),
+			from: Mime::addresses(message.and_then(|message| message.from())),
+			to: Mime::addresses(message.and_then(|message| message.to())),
+			subject: message
+				.and_then(|message| message.subject())
+				.unwrap_or_default()
+				.into(),
+			preview,
+		}
+	}
+}
+
 /// Between a header and the types here.
 struct Mime;
 
@@ -317,16 +356,20 @@ mod test {
 		}
 	}
 
+	fn state() -> MailState {
+		MailState {
+			id: MailId::parse("m1").unwrap(),
+			thread: None,
+			folders: Vec::new(),
+			received: Timestamp::from_secs(1_800_000_000),
+			read: false,
+			flagged: false,
+		}
+	}
+
 	fn received(mime: Bytes) -> Mail {
 		Mail::parse(MimeMail {
-			state: MailState {
-				id: MailId::parse("m1").unwrap(),
-				thread: None,
-				folders: Vec::new(),
-				received: Timestamp::from_secs(1_800_000_000),
-				read: false,
-				flagged: false,
-			},
+			state: state(),
 			mime,
 		})
 		.unwrap()
@@ -347,6 +390,48 @@ mod test {
 			.as_utf8()
 			.unwrap()
 			.xpect_eq("one cup");
+	}
+
+	/// Vendors differ on whether a header they list is decoded.
+	#[beet::test]
+	fn summarizes_by_headers() {
+		for (name, subject) in [
+			("=?utf-8?q?Zo=C3=AB?=", "=?utf-8?b?WW91ciBvcmRlciDimJU=?="),
+			("Zoë", "Your order ☕"),
+		] {
+			let from = format!("{name} <zoe@example.com>");
+			let summary = MailSummary::from_headers(
+				state(),
+				[
+					("FROM", from.as_str()),
+					("To", "ann@example.com,\r\n \"B, Co\" <b@example.com>"),
+					("Subject", subject),
+					("Message-Id", "<1@example.com>"),
+					("X-Mailer", "Beet"),
+				],
+				None,
+			);
+			summary.from.xpect_eq(vec![MailAddress {
+				name: Some("Zoë".into()),
+				address: "zoe@example.com".into(),
+			}]);
+			summary.to.len().xpect_eq(2);
+			summary.to[1].name.clone().unwrap().xpect_eq("B, Co");
+			summary.subject.as_str().xpect_eq("Your order ☕");
+			summary
+				.message_id
+				.unwrap()
+				.as_str()
+				.xpect_eq("1@example.com");
+		}
+		// a value is one header and no more
+		let forged = MailSummary::from_headers(
+			state(),
+			[("Subject", "Hi\r\nFrom: eve@example.com")],
+			None,
+		);
+		forged.from.is_empty().xpect_true();
+		forged.message_id.xpect_none();
 	}
 
 	#[beet::test]

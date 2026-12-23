@@ -21,6 +21,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | feature | what it is |
 | --- | --- |
 | [`discord`](https://github.com/mrchantey/beet_adapters/tree/main/crates/discord) | Discord as a beet server, each message and slash command a request to a router |
+| [`gmail`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a Gmail mailbox on the `mail` contract, mocked |
 
 ## Running
 

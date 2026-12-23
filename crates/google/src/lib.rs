@@ -4,13 +4,19 @@
 #[cfg(test)]
 beet::test_main!();
 
+mod account;
 #[cfg(feature = "gmail")]
 pub mod gmail;
 mod plugin;
+mod reader;
+#[cfg(feature = "gmail")]
+mod upload;
 
 /// Exports the most commonly used items.
 pub mod prelude {
+	pub use crate::account::*;
 	#[cfg(feature = "gmail")]
 	pub use crate::gmail::*;
 	pub use crate::plugin::*;
+	pub use crate::reader::*;
 }

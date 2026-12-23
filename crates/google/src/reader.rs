@@ -1,0 +1,135 @@
+//! [`GoogleReader`], what a refusal of Google's means.
+use beet::prelude::*;
+
+/// Reads a refusal of any Google api by the reason in its body, else by its
+/// status, a throttle being a `403` as often as a `429`.
+///
+/// | Reason | Kind |
+/// |---|---|
+/// | `rateLimitExceeded`, `userRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
+/// | `dailyLimitExceeded` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | [`MissingScope`](ApiFailureKind::MissingScope) |
+///
+/// The camel case ones are of the body's `errors`
+/// ([Handle errors](https://developers.google.com/workspace/gmail/api/guides/handle-errors)),
+/// the others of an `ErrorInfo` among its `details`
+/// ([error_reason.proto](https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto)).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct GoogleReader;
+
+/// What a refusal's body holds.
+#[derive(Deserialize)]
+struct GoogleRefusal {
+	error: GoogleError,
+}
+
+#[derive(Deserialize)]
+struct GoogleError {
+	#[serde(default)]
+	message: String,
+	#[serde(default)]
+	errors: Vec<GoogleErrorItem>,
+	#[serde(default)]
+	details: Vec<GoogleErrorItem>,
+}
+
+/// One of the `errors`, or one of the `details`, of which only an `ErrorInfo`
+/// has a reason.
+#[derive(Deserialize)]
+struct GoogleErrorItem {
+	reason: Option<SmolStr>,
+	location: Option<SmolStr>,
+}
+
+impl ReplyReader for GoogleReader {
+	fn read(
+		&self,
+		action: &str,
+		status: StatusCode,
+		headers: &HeaderMap,
+		body: &[u8],
+	) -> Option<ApiFailure> {
+		let mut failure = StatusReader.read(action, status, headers, body)?;
+		let Ok(GoogleRefusal { error }) = serde_json::from_slice(body) else {
+			return Some(failure);
+		};
+		// the details' reason is the more exact
+		let reason = error
+			.details
+			.iter()
+			.chain(&error.errors)
+			.find_map(|item| item.reason.clone());
+		failure.kind = match reason.as_deref() {
+			Some(
+				"rateLimitExceeded"
+				| "userRateLimitExceeded"
+				| "RATE_LIMIT_EXCEEDED",
+			) => ApiFailureKind::Throttled,
+			Some("dailyLimitExceeded") => ApiFailureKind::QuotaSpent,
+			Some("ACCESS_TOKEN_SCOPE_INSUFFICIENT") => {
+				ApiFailureKind::MissingScope
+			}
+			_ => failure.kind,
+		};
+		if failure.kind == ApiFailureKind::Throttled {
+			failure.retry_at = ApiFailure::retry_after(headers);
+		}
+		failure.code = reason.unwrap_or_default();
+		failure.field = error.errors.into_iter().find_map(|item| item.location);
+		if !error.message.is_empty() {
+			failure.message = error.message;
+		}
+		Some(failure)
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	fn read(status: u16, body: &str) -> ApiFailure {
+		GoogleReader
+			.read(
+				"list",
+				StatusCode::new(status),
+				&HeaderMap::new(),
+				body.as_bytes(),
+			)
+			.unwrap()
+	}
+
+	/// A `403` is four things, which its reason tells apart.
+	#[beet::test]
+	fn reads_a_403_by_its_reason() {
+		for (reason, kind) in [
+			("userRateLimitExceeded", ApiFailureKind::Throttled),
+			("rateLimitExceeded", ApiFailureKind::Throttled),
+			("dailyLimitExceeded", ApiFailureKind::QuotaSpent),
+			("domainPolicy", ApiFailureKind::Forbidden),
+		] {
+			let failure = read(
+				403,
+				&format!(
+					r#"{{"error":{{"code":403,"message":"No.","errors":[{{"reason":"{reason}"}}]}}}}"#
+				),
+			);
+			failure.kind.xpect_eq(kind);
+			failure.code.as_str().xpect_eq(reason);
+			failure.message.as_str().xpect_eq("No.");
+		}
+		let details = r#"[{"@type":"type.googleapis.com/google.rpc.Help"},
+			{"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]"#;
+		read(403, &format!(r#"{{"error":{{"details":{details}}}}}"#))
+			.kind
+			.xpect_eq(ApiFailureKind::MissingScope);
+	}
+
+	#[beet::test]
+	fn falls_back_to_the_status() {
+		read(404, "<html>").kind.xpect_eq(ApiFailureKind::NotFound);
+		read(429, "").kind.xpect_eq(ApiFailureKind::Throttled);
+		GoogleReader
+			.read("list", StatusCode::OK, &HeaderMap::new(), b"{}")
+			.xpect_none();
+	}
+}
