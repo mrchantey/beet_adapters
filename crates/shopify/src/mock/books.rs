@@ -36,6 +36,8 @@ pub struct MockBooks {
 	pub webhooks: Vec<Json>,
 	/// The fields the app is not approved for.
 	pub hidden: Vec<&'static str>,
+	/// The next mutation is saved and then answered with a server error.
+	pub breaks_next_write: bool,
 	/// Each idempotency key, the refund it came with and what was answered.
 	keys: HashMap<String, (Json, Json)>,
 	/// How many ids have been made.
@@ -103,6 +105,7 @@ impl Default for MockBooks {
 			customers: default(),
 			webhooks: default(),
 			hidden: default(),
+			breaks_next_write: false,
 			keys: default(),
 			made: 0,
 		};
@@ -627,7 +630,7 @@ impl MockBooks {
 			Document::read(body["query"].as_str().unwrap(), &body["variables"]);
 		assert_eq!(body["operationName"], json!(document.name));
 		let mut errors = Vec::new();
-		let data = document
+		let mut data = document
 			.fields
 			.iter()
 			.map(|field| {
@@ -642,6 +645,19 @@ impl MockBooks {
 				)
 			})
 			.collect::<Json>();
+		// by <https://shopify.dev/docs/api/admin-graphql/2026-10#error-handling>,
+		// a server error may follow a change already saved, and by
+		// <https://spec.graphql.org/October2021/#sec-Errors> its field is null
+		if document.is_mutation && core::mem::take(&mut self.breaks_next_write)
+		{
+			for value in data.as_object_mut().unwrap().values_mut() {
+				*value = Json::Null;
+			}
+			errors.push(error(
+				"Internal error. Looks like something went wrong on our end.",
+				"INTERNAL_SERVER_ERROR",
+			));
+		}
 		let mut answer = json!({ "data": data });
 		if !errors.is_empty() {
 			answer["errors"] = json!(errors);
@@ -1064,12 +1080,12 @@ impl VendorMock for MockShopify {
 			MockRefusal::Throttled { wait } => {
 				let mut refusal = whole(error("Throttled", "THROTTLED"));
 				refusal["extensions"] = json!({ "cost": {
-					"requestedQueryCost": 50 * wait.as_secs() + 2,
+					"requestedQueryCost": 100 * wait.as_secs() + 2,
 					"actualQueryCost": null,
 					"throttleStatus": {
-						"maximumAvailable": 1000.0,
+						"maximumAvailable": 2000.0,
 						"currentlyAvailable": 2,
-						"restoreRate": 50.0,
+						"restoreRate": 100.0,
 					},
 				} });
 				refusal

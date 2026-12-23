@@ -15,7 +15,7 @@ State: `mocked`. Every verb is tested against a mock written from Shopify's publ
 2. Name the shop as it stands before `.myshopify.com`, and the app's client id, in `<ShopifyAccount/>`.
 3. Keep the app's client secret as the secret the account's `secret` names. A token is traded for it each day, and it proves each webhook.
 4. `accounts/check shop` says which shop it is.
-5. To read a customer or an order's buyer, ask for [protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data) in the Dev Dashboard, each of name, email and phone by itself.
+5. Orders, payments, customers and the newsletter are [protected customer data](https://shopify.dev/docs/apps/launch/protected-customer-data), so ask for access to it in the Dev Dashboard. To read a customer or an order's buyer, ask for each of name, email and phone by itself too.
 
 Where no token is given, Shopify's reason is one of these:
 
@@ -51,7 +51,7 @@ Each feed is polled every five minutes, or as `every` says. To hear at once, ser
 ## Terms worth knowing
 
 - What the API answers may not train a model without consent: [API terms](https://www.shopify.com/legal/api-terms).
-- Reads are metered by [points](https://shopify.dev/docs/api/usage/limits), 50 a second for most plans. The dearest page here takes some 100.
+- Reads are metered by [points](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits), 100 a second on a standard plan and more on a larger one. The dearest page here takes some 100.
 - The API's version is pinned, `2026-10`. Shopify keeps one for a year, then answers with the oldest it still has, which is warned of.
 
 ## What it lacks

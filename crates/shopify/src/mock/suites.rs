@@ -332,6 +332,50 @@ async fn refunds_across_captures() {
 		.unwrap();
 }
 
+/// A server error may follow a change that was saved, so a refund is asked
+/// again under its key, and what has none is told as unknown.
+#[beet::test(timeout_ms = 30_000)]
+async fn takes_a_server_error_for_no_refusal() {
+	let mock = MockShopify::default();
+	let books = mock.clone();
+	transport(&mock)
+		.run(
+			&scene(r#"verbs=["payments", "contacts"]"#),
+			async move |scene| {
+				let payments = scene.handle::<Payments>().await?;
+				books.books().breaks_next_write = true;
+				payments
+					.refund(RefundRequest {
+						payment: payment(0, 0),
+						amount: usd(1_000),
+						refunded_before: usd(0),
+					})
+					.await?
+					.amount
+					.xpect_eq(usd(1_000));
+				books.books().refunds.len().xpect_eq(1);
+				let contacts = scene.handle::<ContactBook>().await?;
+				books.books().breaks_next_write = true;
+				let details = ContactDetails {
+					email: Some("wren@example.com".into()),
+					..default()
+				};
+				contacts
+					.create(details, CallToken::mint())
+					.await
+					.unwrap_err()
+					.downcast_ref::<ApiError>()
+					.unwrap()
+					.failure
+					.kind
+					.xpect_eq(ApiFailureKind::OutcomeUnknown);
+				OK
+			},
+		)
+		.await
+		.unwrap();
+}
+
 /// A refund made elsewhere between the read and the act is found by the
 /// refusal.
 #[beet::test]
