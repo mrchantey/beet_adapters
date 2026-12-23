@@ -182,7 +182,8 @@ impl FormProvider for WebflowClient {
 				return None.xok();
 			};
 			let request = Request::get(
-				Url::coerce("form_submissions").push(response.as_str()),
+				this.site_path(&["form_submissions", response.as_str()])
+					.await?,
 			);
 			let answer =
 				this.api.send("read response", request, Resend::Safe).await;

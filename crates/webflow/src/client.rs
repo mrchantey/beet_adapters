@@ -55,7 +55,7 @@ impl ProductProvider for WebflowClient {
 impl WebflowClient {
 	/// "[Maximum number of records to be returned](https://developers.webflow.com/data/reference/cms/collection-items/staged-items/list-items)
 	/// (max limit: 100)".
-	const PAGE: usize = 100;
+	pub const PAGE: usize = 100;
 
 	/// What was answered, `None` where it is not found.
 	pub fn found<T>(answer: Result<T>) -> Result<Option<T>> {
@@ -205,7 +205,10 @@ impl WebflowClient {
 		offset: usize,
 	) -> Result<WireSubmissions> {
 		let path = match form {
-			Some(form) => Self::form_path(form).push("submissions"),
+			Some(form) => {
+				self.site_path(&["forms", form.as_str(), "submissions"])
+					.await?
+			}
 			None => self.site_path(&["form_submissions"]).await?,
 		};
 		let request = Self::paged(Request::get(path), offset);

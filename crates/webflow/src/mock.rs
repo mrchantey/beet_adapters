@@ -40,6 +40,10 @@ struct MockSite {
 	keeps_published: bool,
 	/// Whether a webhook is given a key, as those of an app are not.
 	gives_keys: bool,
+	/// The total the site's listing of submissions still tells, which by
+	/// [List Form Submissions by Site](https://developers.webflow.com/data/reference/forms/form-submissions/list-submissions-by-site)
+	/// is kept for up to a day.
+	cached_total: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -204,6 +208,7 @@ impl MockWebflow {
 			made: 0,
 			keeps_published: true,
 			gives_keys: true,
+			cached_total: None,
 		};
 		for index in 0..MANY {
 			site.submit(
@@ -652,30 +657,35 @@ impl MockSite {
 			(HttpMethod::Get, ["sites", SITE, "forms"]) => {
 				Some(Self::page("forms", Self::forms().to_vec(), params))
 			}
-			(HttpMethod::Get, ["forms", id, rest @ ..]) => {
-				let form = Self::forms()
-					.into_iter()
+			(HttpMethod::Get, ["forms", id]) => Self::forms()
+				.into_iter()
+				.find(|form| form["id"] == *id)
+				.ok_or_else(WebflowRefusal::not_found)?
+				.xsome(),
+			// by [List Form Submissions](https://developers.webflow.com/data/reference/forms/form-submissions/list-submissions)
+			(HttpMethod::Get, ["sites", SITE, "forms", id, "submissions"]) => {
+				Self::forms()
+					.iter()
 					.find(|form| form["id"] == *id)
 					.ok_or_else(WebflowRefusal::not_found)?;
-				match rest {
-					[] => Some(form),
-					["submissions"] => {
-						let found = self
-							.submissions
-							.iter()
-							.filter(|submission| submission["formId"] == *id)
-							.cloned()
-							.collect();
-						Some(Self::page("formSubmissions", found, params))
-					}
-					_ => return Err(WebflowRefusal::not_found()),
-				}
+				let found = self
+					.submissions
+					.iter()
+					.filter(|submission| submission["formId"] == *id)
+					.cloned()
+					.collect();
+				Some(Self::page("formSubmissions", found, params))
 			}
 			(HttpMethod::Get, ["sites", SITE, "form_submissions"]) => {
 				let found = self.submissions.clone();
-				Some(Self::page("formSubmissions", found, params))
+				let mut page = Self::page("formSubmissions", found, params);
+				if let Some(total) = self.cached_total {
+					page["pagination"]["total"] = json!(total);
+				}
+				Some(page)
 			}
-			(HttpMethod::Get, ["form_submissions", id]) => self
+			// by [Get Form Submission](https://developers.webflow.com/data/reference/forms/form-submissions/get-submission)
+			(HttpMethod::Get, ["sites", SITE, "form_submissions", id]) => self
 				.submissions
 				.iter()
 				.find(|submission| submission["id"] == *id)
@@ -1140,6 +1150,37 @@ async fn feeds_its_changes() {
 	}
 }
 
+/// The site's listing holds submissions of no form, and a total that lags.
+#[beet::test(timeout_ms = 60_000)]
+async fn hears_every_submission_of_the_site() {
+	let mock = MockWebflow::new();
+	let account = mock.clone();
+	transport(&mock)
+		.run(&scene(r#"watch=["form-responses"]"#), async move |scene| {
+			let feed = scene.feed(WebflowClient::RESPONSES).await?;
+			feed.pass().await?.landed.xpect_eq(0);
+			{
+				let mut site = account.site();
+				site.cached_total = Some(100);
+				// listed last, on the third page
+				site.submit(
+					"6321ca84df3949bfc675fff0".into(),
+					Timestamp::now(),
+				);
+				let newest = site.submissions.remove(0);
+				site.submissions.push(newest.clone());
+				let mut formless = newest;
+				formless["id"] = json!("6321ca84df3949bfc675fff1");
+				formless.as_object_mut().unwrap().remove("formId");
+				site.submissions.insert(0, formless);
+			}
+			feed.pass().await?.landed.xpect_eq(1);
+			OK
+		})
+		.await
+		.unwrap();
+}
+
 /// A delivery of `payload`, signed at `time` by the key of `signer`.
 fn delivery(
 	trigger: &str,
@@ -1170,6 +1211,33 @@ fn told_submission(form: &str) -> Json {
 		"id": "6321ca84df3949bfc6752327",
 		"formId": form,
 		"formElementId": "4e038d2c-6a1e-4953-7be9-a59a2b453177",
+	})
+}
+
+/// What is told of one taken from the live site or deleted, by the
+/// [examples](https://developers.webflow.com/data/reference/all-events).
+fn told_gone(collection: &str) -> Json {
+	let item = told_item(collection);
+	json!({
+		"id": item["id"],
+		"siteId": SITE,
+		"workspaceId": "580e63fc8c9a982ac9b8b740",
+		"collectionId": collection,
+	})
+}
+
+/// A localized item as it is told when created, its locales by place and no id
+/// beside them, by the same examples.
+fn told_locales(collection: &str) -> Json {
+	json!({
+		"siteId": SITE,
+		"workspaceId": "580e63fc8c9a982ac9b8b740",
+		"collectionId": collection,
+		"fieldData": { "0": {
+			"_id": "42b720ef280c7a7a3be80000",
+			"name": "New Item",
+			"slug": "new-item",
+		}},
 	})
 }
 
@@ -1242,8 +1310,10 @@ async fn hears_of_changes() {
 				("collection_item_created", told_item(POSTS)),
 				// the same change, told twice
 				("collection_item_published", told_item(POSTS)),
-				("collection_item_unpublished", told_item(POSTS)),
-				("collection_item_deleted", told_item(POSTS)),
+				("collection_item_unpublished", told_gone(POSTS)),
+				("collection_item_deleted", told_gone(POSTS)),
+				// which only says to look
+				("collection_item_created", told_locales(POSTS)),
 			] {
 				let (parts, body) =
 					delivery(trigger, payload, trigger, now).into_parts();

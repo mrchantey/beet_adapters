@@ -55,6 +55,7 @@ impl Webflow {
 	const PACE: Pace = Pace {
 		at_once: 4,
 		per_minute: 60,
+		..Pace::UNLIMITED
 	};
 }
 
@@ -82,8 +83,8 @@ impl ProductTag for Webflow {
 			("articles/remove", WRITE),
 			("forms/list", FORMS),
 			("forms/get", "forms:read"),
-			("forms/responses", "forms:read"),
-			("forms/response", "forms:read"),
+			("forms/responses", FORMS),
+			("forms/response", FORMS),
 			("watch/articles", READ),
 			("watch/form-responses", FORMS),
 		]

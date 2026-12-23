@@ -18,8 +18,8 @@ struct Refusal {
 }
 
 impl WebflowReader {
-	/// "[Rate limits](https://developers.webflow.com/data/reference/rate-limits)
-	/// reset after 60 seconds", for a refusal whose header says nothing.
+	/// "[Typically, this reset time is 60 seconds](https://developers.webflow.com/data/reference/rate-limits)",
+	/// for a refusal whose header says nothing.
 	const WAIT: Duration = Duration::from_secs(60);
 }
 

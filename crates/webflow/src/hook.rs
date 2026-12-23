@@ -168,29 +168,39 @@ impl ChangeHook for WebflowHook {
 					let told = serde_json::from_value::<WireToldItem>(
 						delivery.payload,
 					)?;
-					// one that stops being there says nothing of when
-					let gone = WebhookKeys::time(&parts)
-						.unwrap_or_else(|| told.item.changed())
-						.millis();
-					let item = &told.item.id;
-					let change = match trigger.as_str() {
-						Self::DELETED => Change {
-							id: format!("{item}@{gone}-removed").into(),
-							resource: ARTICLES.into(),
-							event: ChangeEvent::Removed { item: item.clone() },
-							body: None,
-						},
-						Self::UNPUBLISHED => {
-							Change::changed(ARTICLES, item.clone(), gone)
-						}
-						_ => Change::changed(
-							ARTICLES,
-							item.clone(),
-							told.item.changed().millis(),
-						),
-					};
 					let blog = this.client.blog().await?;
-					(blog.collection.id == told.collection_id).then_some(change)
+					match &told.id {
+						_ if told.collection_id != blog.collection.id => None,
+						// it does not say which, so the listing is asked
+						None => return HookDelivery::Wake.xok(),
+						Some(item) => {
+							// one that stops being there says nothing of when
+							let sent = WebhookKeys::time(&parts)
+								.unwrap_or_else(Timestamp::now)
+								.millis();
+							Some(match trigger.as_str() {
+								Self::DELETED => Change {
+									id: format!("{item}@{sent}-removed").into(),
+									resource: ARTICLES.into(),
+									event: ChangeEvent::Removed {
+										item: item.clone(),
+									},
+									body: None,
+								},
+								Self::UNPUBLISHED => Change::changed(
+									ARTICLES,
+									item.clone(),
+									sent,
+								),
+								_ => Change::changed(
+									ARTICLES,
+									item.clone(),
+									told.changed()
+										.map_or(sent, |time| time.millis()),
+								),
+							})
+						}
+					}
 				}
 			};
 			HookDelivery::Changes(change.into_iter().collect()).xok()
@@ -198,7 +208,7 @@ impl ChangeHook for WebflowHook {
 	}
 
 	/// One for each event, each in the place of any there was, since a key is
-	/// told once and Webflow says of none that it has given up on it.
+	/// told once and no reply of Webflow's says that it has given up on one.
 	fn register(
 		&self,
 		url: Url,
