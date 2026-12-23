@@ -43,8 +43,9 @@ impl WhatsAppHook {
 		changes.xok()
 	}
 
-	/// Refuse a number or an account whose webhooks go somewhere other than
-	/// the app's address, where registering ours would change nothing
+	/// Refuse a number or an account whose webhooks go somewhere else than
+	/// `url`: the number's override would have ours hear nothing, and
+	/// subscribing the app removes the account's
 	/// ([Webhook overrides](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override)).
 	async fn check_override(number: &WhatsAppNumber, url: &Url) -> Result {
 		#[derive(Deserialize)]
@@ -52,7 +53,7 @@ impl WhatsAppHook {
 			#[serde(default)]
 			webhook_configuration: Addresses,
 		}
-		/// The first there is is the one told.
+		/// The overrides, the number's before the account's.
 		#[derive(Default, Deserialize)]
 		struct Addresses {
 			phone_number: Option<SmolStr>,
@@ -66,14 +67,14 @@ impl WhatsAppHook {
 			.await?
 			.json::<Answer>()?
 			.webhook_configuration;
-		let told = held
-			.phone_number
-			.or(held.whatsapp_business_account)
-			.filter(|told| !told.is_empty() && *told != url.to_string());
+		let told = [held.phone_number, held.whatsapp_business_account]
+			.into_iter()
+			.flatten()
+			.find(|told| !told.is_empty() && *told != url.to_string());
 		match told {
 			Some(told) => bevybail!(
-				"the number has Meta post to {told}, in place of the app's own \
-				 address: remove that override first, at \
+				"the number or its account has Meta post to {told}, not to \
+				 the app's own: remove that override first, at \
 				 https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override"
 			),
 			None => OK,

@@ -32,6 +32,8 @@ struct NumberState {
 	subscribed: Vec<String>,
 	/// Where the number's webhooks go in place of the app's address.
 	told_at: Option<String>,
+	/// Where the account's go in place of it.
+	account_told_at: Option<String>,
 	/// Whether a day has gone since anybody wrote.
 	is_closed: bool,
 }
@@ -117,8 +119,12 @@ impl WhatsAppMock {
 					.first()
 					.map(|held| held["callback_url"].clone());
 				let mut told = json!({ "application": app });
-				if let Some(url) = &self.state().told_at {
+				let state = self.state();
+				if let Some(url) = &state.told_at {
 					told["phone_number"] = url.as_str().into();
+				}
+				if let Some(url) = &state.account_told_at {
+					told["whatsapp_business_account"] = url.as_str().into();
 				}
 				json!({ "webhook_configuration": told, "id": Self::NUMBER })
 					.xok()
@@ -129,8 +135,14 @@ impl WhatsAppMock {
 				"id": Self::NUMBER,
 			})
 			.xok(),
+			// with no body it also removes the account's override
+			// https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override#delete-messaging-account-alternate-callback
 			(HttpMethod::Post, [Self::ACCOUNT, "subscribed_apps"]) => {
-				self.state().subscribed.push(Self::ACCOUNT.into());
+				let mut state = self.state();
+				if body.is_empty() {
+					state.account_told_at = None;
+				}
+				state.subscribed.push(Self::ACCOUNT.into());
 				json!({ "success": true }).xok()
 			}
 			// https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/media#get-media-url
@@ -188,13 +200,23 @@ impl WhatsAppMock {
 				.is_some_and(|id| state.files.contains_key(id)),
 			_ => false,
 		};
+		// with no `+` a number gets the business's own country code before it
+		// https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages#whatsapp-user-phone-number-formats
 		// https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/text-messages#example-response
 		let contact = match (&body["recipient"], &body["to"]) {
 			(Json::String(user), Json::Null) => {
 				json!({ "input": user, "user_id": user })
 			}
+			(Json::Null, Json::String(group))
+				if body["recipient_type"] == "group" =>
+			{
+				json!({ "input": group })
+			}
 			(Json::Null, Json::String(phone)) => {
-				json!({ "input": phone, "wa_id": phone })
+				let Some(digits) = phone.strip_prefix('+') else {
+					return Err(MetaRefusal::INVALID);
+				};
+				json!({ "input": phone, "wa_id": digits })
 			}
 			_ => return Err(MetaRefusal::INVALID),
 		};
@@ -387,7 +409,19 @@ async fn is_told_at_one_address() {
 			.to_string()
 			.xpect_contains("https://them.example.com/");
 		number.app.subscriptions().len().xpect_eq(0);
+		// the account's, which subscribing removes, beside the number's own
+		number.state().told_at =
+			Some("https://us.example.com/changes/hook/whatsapp".into());
+		number.state().account_told_at =
+			Some("https://them.example.com/".into());
+		hook.register(base()?)
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("https://them.example.com/");
+		number.state().account_told_at.is_some().xpect_true();
 		number.state().told_at = None;
+		number.state().account_told_at = None;
 		// 2. told here, twice being the same as once
 		hook.register(base()?).await?;
 		hook.register(base()?).await?;
@@ -590,6 +624,24 @@ async fn reads_each_kind() {
 				.len()
 				.xpect_eq(0);
 		}
+		// the notice of a new id names nobody who sent it
+		// https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/system
+		let renamed = json!({
+			"id": WhatsAppMock::HEARD,
+			"timestamp": "1750269342",
+			"type": "system",
+			"system": {
+				"body": "User changed from US.10230984751029384756 to \
+					US.13491208655302741918",
+				"type": "user_changed_user_id",
+				"user_id": WhatsAppMock::SHEENA,
+				"previous_user_id": "US.10230984751029384756",
+			},
+		});
+		read(&hook, delivery(vec![renamed]))
+			.await?
+			.len()
+			.xpect_eq(0);
 		OK
 	})
 	.await;
@@ -746,6 +798,19 @@ async fn answers_and_says_when_it_may_not() {
 			"image": { "id": "1037543291543636", "caption": "*Yes*" },
 		}));
 		second["context"].is_null().xpect_true();
+		// a phone number goes with its `+`
+		threads
+			.send(
+				VendorThreadId::from_parts(&["16505551234"])?,
+				vec!["hello".into()],
+				None,
+				CallToken::mint(),
+			)
+			.await?;
+		number.state().sent[2]["to"]
+			.as_str()
+			.unwrap()
+			.xpect_eq("+16505551234");
 		// 2. typing marks what it answers read
 		heard(&scene.hook().await?, delivery(vec![question()])).await?;
 		threads.show_typing(WhatsAppMock::thread()).await?;

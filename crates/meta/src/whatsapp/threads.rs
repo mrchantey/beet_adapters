@@ -521,7 +521,7 @@ mod test {
 				"recipient": "US.13491208655302741918",
 			}));
 		recipient(&["16505551234"]).unwrap().xpect_eq(json!({
-			"recipient_type": "individual", "to": "16505551234",
+			"recipient_type": "individual", "to": "+16505551234",
 		}));
 		recipient(&["group", "Y2FwaV9ncm91cDox="])
 			.unwrap()
