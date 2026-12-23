@@ -351,10 +351,7 @@ impl CalDavApi {
 
 	/// The calendar `body` is.
 	pub fn calendar(&self, action: &str, body: &[u8]) -> Result<IcalComponent> {
-		core::str::from_utf8(body)
-			.ok()
-			.and_then(|text| IcalComponent::parse(text).ok())
-			.ok_or_else(|| self.unread(action))
+		IcalComponent::parse_bytes(body).map_err(|_| self.unread(action))
 	}
 
 	pub fn unread(&self, action: &str) -> BevyError {

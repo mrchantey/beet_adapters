@@ -169,8 +169,21 @@ impl CalDavObject {
 
 	/// # Errors
 	/// Errors where one of its occurrences was moved from a time nothing here
-	/// can tell, so it might be the one asked for.
+	/// can tell, so it might be the one asked for, or where one differs for all
+	/// that follow it too
+	/// ([RFC 5545 §3.8.4.4](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.4.4)).
 	fn check_occurrences(&self, floating: &TimeZoneId) -> Result {
+		let is_onward = self
+			.events()
+			.filter_map(|event| event.get("RECURRENCE-ID"))
+			.any(|time| time.param("RANGE").is_some());
+		if is_onward {
+			bevybail!(
+				"the series `{}` was changed from one occurrence onward, so \
+				 none of its occurrences can be changed alone",
+				self.file
+			);
+		}
 		let zones = self.zones(floating);
 		let is_known = self
 			.events()
@@ -446,9 +459,10 @@ impl CalDavObject {
 		&mut self,
 		occurrence: Option<&IcalTime>,
 		update: &EventUpdate,
-		organizer: Option<&str>,
+		own: &[SmolStr],
 		floating: &TimeZoneId,
 	) -> Result<bool> {
+		let organizer = own.first().map(SmolStr::as_str);
 		// a zone goes before what is in it, so before anything has a place
 		if let Some(span) = &update.span {
 			let is_series = occurrence.is_none() && self.is_series();
@@ -462,7 +476,7 @@ impl CalDavObject {
 			}
 			None => self.update_series(update, organizer, floating)?,
 		}
-		self.stamp_changed(&before, true).xok()
+		self.stamp_changed(&before, Some(own)).xok()
 	}
 
 	/// The series, and in each occurrence that differs whatever was still as
@@ -517,18 +531,79 @@ impl CalDavObject {
 				let old = zones.span(old).map_err(|err| before.unread(err))?;
 				match old == *span {
 					true => OK,
-					false => self.move_exceptions(
-						&before,
-						master,
-						&SpanMove {
-							from: old,
-							to: span.clone(),
-						},
-						floating,
-					),
+					false => {
+						let series = &before.calendar.components[master];
+						before.check_rule(series, &old, span)?;
+						self.move_exceptions(
+							&before,
+							master,
+							&SpanMove {
+								from: old,
+								to: span.clone(),
+							},
+							floating,
+						)
+					}
 				}
 			}
 			None => OK,
+		}
+	}
+
+	/// A series is not to start on a day its rule does not name, for what it
+	/// then comes to is undefined
+	/// ([RFC 5545 §3.8.5.3](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.5.3)).
+	fn check_rule(
+		&self,
+		series: &IcalComponent,
+		from: &EventSpan,
+		to: &EventSpan,
+	) -> Result {
+		let day = to.first_day()?;
+		if from.first_day()? == day {
+			return OK;
+		}
+		let (_, month, day_of_month) = day.civil();
+		let is_nth = |week: &WeekOfMonth, weekday: &Weekday| {
+			let is_week = match week {
+				WeekOfMonth::Last => day.add_days(7).civil().1 != month,
+				week => (day_of_month as i32 - 1) / 7 + 1 == week.ordinal(),
+			};
+			is_week && Weekday::of(day) == *weekday
+		};
+		let is_on = series.all("RRULE").all(|rule| {
+			// what the rule leaves out follows the start
+			match Recurrence::parse_rrule(&rule.value, to) {
+				None => !rule.value.to_ascii_uppercase().contains("BY"),
+				Some(rule) => match &rule.frequency {
+					Frequency::Daily => true,
+					Frequency::Weekly { days } => {
+						days.contains(&Weekday::of(day))
+					}
+					Frequency::MonthlyOnDay { day: on } => {
+						day_of_month == *on as u32
+					}
+					Frequency::MonthlyOnWeekday { week, day: on } => {
+						is_nth(week, on)
+					}
+					Frequency::YearlyOnDay { month: of, day: on } => {
+						month == *of as u32 && day_of_month == *on as u32
+					}
+					Frequency::YearlyOnWeekday {
+						month: of,
+						week,
+						day: on,
+					} => month == *of as u32 && is_nth(week, on),
+				},
+			}
+		});
+		match is_on {
+			true => OK,
+			false => bevybail!(
+				"the series `{}` repeats on days its new start is not one of: \
+				 remove it and create another",
+				self.file
+			),
 		}
 	}
 
@@ -543,7 +618,9 @@ impl CalDavObject {
 	) -> Result {
 		let zones = before.zones(floating);
 		let is_plain = before.events().count() == 1
-			&& before.master().is_some_and(|old| !old.has("EXDATE"));
+			&& before
+				.master()
+				.is_some_and(|old| !old.has("EXDATE") && !old.has("RDATE"));
 		if is_plain {
 			return OK;
 		}
@@ -564,13 +641,16 @@ impl CalDavObject {
 		for (index, old) in before.calendar.components.iter().enumerate() {
 			let held = &mut self.calendar.components[index];
 			if index == master {
-				let taken_out = old
-					.all("EXDATE")
-					.map(IcalTime::read_all)
-					.collect::<Result<Vec<_>>>()?;
-				held.remove("EXDATE");
-				for time in taken_out.iter().flatten() {
-					held.push(moved.start(&zones, time)?.write("EXDATE"));
+				// what was taken out, and what was added beside the rule
+				for name in ["EXDATE", "RDATE"] {
+					let times = old
+						.all(name)
+						.map(IcalTime::read_all)
+						.collect::<Result<Vec<_>>>()?;
+					held.remove(name);
+					for time in times.iter().flatten() {
+						held.push(moved.start(&zones, time)?.write(name));
+					}
 				}
 				continue;
 			}
@@ -583,7 +663,14 @@ impl CalDavObject {
 				continue;
 			};
 			let start = moved.start(&zones, &which)?;
-			held.set(start.write("RECURRENCE-ID"));
+			let mut named = start.write("RECURRENCE-ID");
+			if let Some(range) = old
+				.get("RECURRENCE-ID")
+				.and_then(|time| time.param("RANGE"))
+			{
+				named.set_param("RANGE", &range);
+			}
+			held.set(named);
 			// one that was where the series had it goes with it
 			let span = zones.span(old)?;
 			if span == moved.old_at(&zones, &which)? {
@@ -599,6 +686,7 @@ impl CalDavObject {
 	pub fn take_out(
 		&mut self,
 		stamp: &IcalTime,
+		own: &[SmolStr],
 		floating: &TimeZoneId,
 	) -> Result<bool> {
 		self.check_occurrences(floating)?;
@@ -628,7 +716,7 @@ impl CalDavObject {
 				master.push(time);
 			}
 		}
-		self.stamp_changed(&before, true).xok()
+		self.stamp_changed(&before, Some(own)).xok()
 	}
 
 	/// Give the answer of whoever `own` is.
@@ -670,7 +758,7 @@ impl CalDavObject {
 			);
 		}
 		// an answer is no new version of the event
-		self.stamp_changed(&before, false).xok()
+		self.stamp_changed(&before, None).xok()
 	}
 
 	fn master_mut(&mut self) -> Option<&mut IcalComponent> {
@@ -840,8 +928,15 @@ impl CalDavObject {
 	}
 
 	/// Say when each component that is not as `before` was changed, answering
-	/// whether any was.
-	fn stamp_changed(&mut self, before: &IcalComponent, is_new: bool) -> bool {
+	/// whether any was. `revised_by` is whose addresses make a new version of
+	/// it, which only the organizer of an event does
+	/// ([RFC 5545 §3.8.7.4](https://www.rfc-editor.org/rfc/rfc5545#section-3.8.7.4)),
+	/// `None` where the change is no new version.
+	fn stamp_changed(
+		&mut self,
+		before: &IcalComponent,
+		revised_by: Option<&[SmolStr]>,
+	) -> bool {
 		if self.events().eq(before.children("VEVENT")) {
 			return false;
 		}
@@ -854,6 +949,12 @@ impl CalDavObject {
 			}
 			component.set(now.write("DTSTAMP"));
 			component.set(now.write("LAST-MODIFIED"));
+			let is_new = revised_by.is_some_and(|own| {
+				own.is_empty()
+					|| component.get("ORGANIZER").is_none_or(|organizer| {
+						IcalAttendee::is_one_of(organizer, own)
+					})
+			});
 			if is_new {
 				let count = component.text("SEQUENCE").parse::<u32>();
 				let count = count.unwrap_or_default().saturating_add(1);
@@ -1133,6 +1234,57 @@ mod test {
 			)),
 		);
 		repeats("SUMMARY:Once").xpect_eq(None);
+	}
+
+	/// RFC 5545 §3.8.4.4: one that differs from an occurrence onward is not
+	/// one occurrence, and taking it away would undo all that follow.
+	#[beet::test]
+	fn leaves_a_change_of_all_that_follow() {
+		let mut series = object(&[
+			"DTSTART:20270301T090000Z\nRRULE:FREQ=DAILY;COUNT=5",
+			"RECURRENCE-ID;RANGE=THISANDFUTURE:20270303T090000Z\n\
+			 DTSTART:20270303T100000Z",
+		]);
+		let stamp = IcalTime::parse("20270303T090000Z", None).unwrap();
+		series
+			.take_out(&stamp, &[], &sydney())
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("onward");
+	}
+
+	/// RFC 5545 §3.8.5: a date added beside the rule is of the series, so it
+	/// moves with it, and the start stays one the rule names.
+	#[beet::test]
+	fn moves_a_series_by_its_rule() {
+		// Monday the 1st of March
+		let lines = "DTSTART:20270301T090000Z\nDTEND:20270301T100000Z\n\
+			RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=2\nRDATE:20270310T090000Z";
+		let moved = |day: &str| {
+			let time = |hour: &str| {
+				ZonedTime::from_local(
+					&format!("{day}T{hour}"),
+					TimeZoneId::utc(),
+				)
+				.unwrap()
+			};
+			let span = TimeSpan::new(time("11:00"), time("12:00")).unwrap();
+			let update = EventUpdate {
+				span: Some(EventSpan::Times(span)),
+				..default()
+			};
+			let mut series = object(&[lines]);
+			series
+				.update(None, &update, &[], &sydney())
+				.map(|_| series.calendar.write())
+		};
+		moved("2027-03-01")
+			.unwrap()
+			.xpect_contains("RDATE:20270310T110000Z");
+		moved("2027-03-02")
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("remove it and create another");
 	}
 
 	#[beet::test]

@@ -34,6 +34,8 @@ struct DavState {
 	trips: bool,
 	/// How often another program changes an event just after it is read.
 	meddles: u32,
+	/// The status and condition every write of a file is refused with.
+	refusing: Option<(u16, &'static str)>,
 }
 
 struct StoredFile {
@@ -87,6 +89,7 @@ impl CalDavMock {
 			has_free_busy: true,
 			trips: false,
 			meddles: 0,
+			refusing: None,
 		};
 		let sydney = |name: &str, time: &str| {
 			format!("{name};TZID={}:{time}", Self::ZONE)
@@ -940,11 +943,11 @@ impl DavState {
 					.all(|name| asked.has(name))
 			})
 		else {
-			return Err(DavRefusal(403, "cal:valid-scheduling-message"));
+			return Err(DavRefusal(400, "cal:valid-scheduling-message"));
 		};
 		let own = format!("mailto:{}", CalDavMock::ADDRESS);
 		if asked.get("ORGANIZER").is_none_or(|one| one.value != own) {
-			return Err(DavRefusal(403, "cal:organizer-allowed"));
+			return Err(DavRefusal(403, "cal:valid-organizer"));
 		}
 		let answers = asked
 			.all("ATTENDEE")
@@ -1009,6 +1012,10 @@ impl DavState {
 			return Err(DavRefusal(428, ""));
 		}
 		self.check(parts, name)?;
+		// a `403`, or a `409` where the user may resolve it (RFC 4791 §1.3)
+		if let Some((status, condition)) = self.refusing {
+			return Err(DavRefusal(status, condition));
+		}
 		// 1. iCalendar
 		const INVALID: DavRefusal = DavRefusal(403, "cal:valid-calendar-data");
 		let is_folded = body.ends_with("\r\n")
@@ -1079,8 +1086,9 @@ impl DavState {
 		Response::from_status(status).xok()
 	}
 
-	/// Whoever organizes an event changes it, and whoever is asked to it answers
-	/// alone
+	/// Whoever organizes an event changes it. Whoever is asked to it answers,
+	/// says whether it takes their time and takes occurrences out, and makes no
+	/// new version of it
 	/// ([RFC 6638 §3.2.2.1](https://www.rfc-editor.org/rfc/rfc6638#section-3.2.2.1)).
 	fn check_people(
 		&self,
@@ -1096,7 +1104,7 @@ impl DavState {
 			let held = held
 				.and_then(|text| IcalComponent::parse(text).ok())
 				.unwrap_or_default();
-			let mut held = held.children("VEVENT").cloned();
+			let held = held.children("VEVENT").collect::<Vec<_>>();
 			let is_new = event.has("ATTENDEE") && organizer.is_none();
 			if is_new {
 				return Err(DavRefusal(403, "cal:valid-organizer"));
@@ -1108,12 +1116,28 @@ impl DavState {
 				let mut event = event.clone();
 				event.properties.retain(|one| {
 					one.value != own
-						&& !["DTSTAMP", "LAST-MODIFIED"]
+						&& !["DTSTAMP", "LAST-MODIFIED", "TRANSP", "EXDATE"]
 							.contains(&one.name.as_str())
 				});
 				event
 			};
-			if !held.any(|held| rest(&held) == rest(event)) {
+			// but for when it is, as a new occurrence differs from its series
+			let of_series = |event: &IcalComponent| {
+				let mut event = rest(event);
+				event.properties.retain(|one| {
+					!["RECURRENCE-ID", "DTSTART", "DTEND", "RRULE"]
+						.contains(&one.name.as_str())
+				});
+				event
+			};
+			let value = |name: &str| event.get(name).map(|one| &one.value);
+			let is_held = held.iter().any(|held| rest(held) == rest(event))
+				|| (event.has("RECURRENCE-ID")
+					&& value("RECURRENCE-ID") == value("DTSTART")
+					&& held.iter().any(|held| {
+						held.has("RRULE") && of_series(held) == of_series(event)
+					}));
+			if !is_held {
 				return Err(DavRefusal(
 					403,
 					"cal:allowed-attendee-scheduling-object-change",
@@ -1473,6 +1497,100 @@ async fn keeps_what_others_wrote() {
 			.count()
 			.xpect_eq(3);
 		text.matches("TRIGGER:-PT15M").count().xpect_eq(3);
+		OK
+	})
+	.await;
+}
+
+/// A write refused with a `409` for what it holds is neither one made before
+/// nor one over a changed event.
+#[beet::test]
+async fn takes_no_refusal_for_a_write() {
+	let mock = CalDavMock::new(false);
+	mock.state().refusing = Some((409, "cal:max-resource-size"));
+	with_scene(&mock, "", |scene| async move {
+		let calendars = scene.handle::<Calendars>().await?;
+		let garden = || CalendarId::parse("garden").unwrap();
+		let day = Date::parse("2027-07-05")?;
+		let event = NewEvent {
+			title: "Harvest".into(),
+			description: String::new(),
+			location: String::new(),
+			span: EventSpan::Days(DateRange::days(day, day)?),
+			is_busy: true,
+			attendees: Vec::new(),
+			repeats: None,
+		};
+		calendars
+			.create(garden(), event, Notice::Silent, CallToken::mint())
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("max-resource-size");
+		let mulch = CalendarEventId::parse("mulch.ics")?;
+		let revision = calendars
+			.event(garden(), mulch.clone())
+			.await?
+			.and_then(|event| event.revision);
+		let update = EventUpdate {
+			title: Some("Dig".into()),
+			..default()
+		};
+		calendars
+			.update(garden(), mulch, update, revision, Notice::Silent)
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("max-resource-size");
+		OK
+	})
+	.await;
+}
+
+/// Whoever is asked to an event of somebody else's may take an occurrence out
+/// of it and say that it takes no time (RFC 6638 §3.2.2.1), neither of which
+/// makes a new version of it.
+#[beet::test]
+async fn changes_what_an_attendee_may() {
+	let mock = CalDavMock::new(true);
+	let lines = format!(
+		"DTSTART;TZID={zone}:20270302T100000\n\
+		 DTEND;TZID={zone}:20270302T110000\n\
+		 RRULE:FREQ=WEEKLY;COUNT=3;BYDAY=TU\n\
+		 ORGANIZER:mailto:{robin}\n\
+		 ATTENDEE;PARTSTAT=ACCEPTED:mailto:{ann}",
+		zone = CalDavMock::ZONE,
+		robin = CalDavMock::SEEN,
+		ann = CalDavMock::ADDRESS
+	);
+	mock.state()
+		.keep("club.ics", &CalDavMock::file("club", &lines));
+	let seen = mock.clone();
+	with_scene(&mock, "", |scene| async move {
+		let calendars = scene.handle::<Calendars>().await?;
+		let garden = || CalendarId::parse("garden").unwrap();
+		let occurrence = CalendarEventId::parse("club.ics@20270308T230000Z")?;
+		calendars
+			.remove(garden(), occurrence, None, Notice::Send)
+			.await?;
+		let update = EventUpdate {
+			is_busy: Some(false),
+			..default()
+		};
+		let guest = CalendarEventId::parse("guest.ics")?;
+		calendars
+			.update(garden(), guest, update, None, Notice::Send)
+			.await?
+			.is_busy
+			.xpect_false();
+		let state = seen.state();
+		for (name, line) in
+			[("club.ics", "EXDATE"), ("guest.ics", "TRANSP:TRANSPARENT")]
+		{
+			let text = &state.file(name).ok().unwrap().text;
+			text.contains(line).xpect_true();
+			text.contains("SEQUENCE").xpect_false();
+		}
 		OK
 	})
 	.await;
