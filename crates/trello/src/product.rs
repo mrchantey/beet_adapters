@@ -43,6 +43,7 @@ impl Trello {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 600,
+		..Pace::UNLIMITED
 	};
 }
 

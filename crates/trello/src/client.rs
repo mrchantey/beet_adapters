@@ -140,6 +140,7 @@ impl TrelloClient {
 	/// A card with its list and its members, wherever it is.
 	pub async fn card(&self, id: &str) -> Result<Option<WireCard>> {
 		let request = Request::get(Self::path(&["cards", id])?)
+			.with_param("fields", WireCard::WHOLE_FIELDS)
 			.with_param("members", "true")
 			.with_param("member_fields", WireMember::FIELDS)
 			.with_param("list", "true");

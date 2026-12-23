@@ -196,6 +196,8 @@ impl ChangeFeedProvider for TrelloActions {
 				&this.board,
 				"actions",
 			])?)
+			// left out, only comments and moves between lists are listed
+			.with_param("filter", "all")
 			.with_param("limit", "1")
 			.with_param("fields", "id,type,data")
 			.with_param("member", "false")
