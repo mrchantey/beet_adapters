@@ -18,57 +18,13 @@ use std::sync::MutexGuard;
 #[derive(Clone)]
 struct MessengerMock {
 	inbox: InboxMock,
-	app: Arc<Mutex<AppState>>,
-}
-
-/// The app's subscriptions, and what it hears of the Page.
-#[derive(Default)]
-struct AppState {
-	subscriptions: Vec<Json>,
-	installed: Vec<String>,
-}
-
-impl AppState {
-	/// <https://developers.facebook.com/docs/graph-api/reference/v27.0/app/subscriptions>
-	fn subscriptions(
-		&mut self,
-		parts: &RequestParts,
-		body: &[u8],
-	) -> Result<Json, MetaRefusal> {
-		match *parts.method() {
-			HttpMethod::Get => json!({ "data": self.subscriptions }).xok(),
-			HttpMethod::Post => {
-				let form = MetaForm::read(parts, body)?;
-				let text = |name| form.text(name).ok_or(MetaRefusal::INVALID);
-				text("verify_token")?;
-				let object = text("object")?;
-				let fields = text("fields")?
-					.split(',')
-					.map(|name| json!({ "name": name, "version": "v27.0" }))
-					.collect::<Vec<_>>();
-				self.subscriptions.retain(|held| held["object"] != object);
-				self.subscriptions.push(json!({
-					"object": object,
-					"callback_url": text("callback_url")?,
-					"active": true,
-					"fields": fields,
-				}));
-				json!({ "success": true }).xok()
-			}
-			HttpMethod::Delete => {
-				let object = parts.get_param("object").unwrap();
-				self.subscriptions.retain(|held| held["object"] != object);
-				json!({ "success": true }).xok()
-			}
-			_ => Err(MetaRefusal::INVALID),
-		}
-	}
+	app: MetaAppMock,
+	/// What the app hears of the Page.
+	installed: Arc<Mutex<Vec<String>>>,
 }
 
 impl MessengerMock {
 	const PAGE_ID: &'static str = "1755847768034402";
-	const APP_ID: &'static str = "188559381496048";
-	const APP_SECRET: &'static str = "mock-credential-app";
 
 	fn new() -> Self {
 		Self {
@@ -77,10 +33,13 @@ impl MessengerMock {
 				(Self::PAGE_ID, "Community Garden"),
 			),
 			app: default(),
+			installed: default(),
 		}
 	}
 
-	fn app(&self) -> MutexGuard<'_, AppState> { self.app.lock().unwrap() }
+	fn installed(&self) -> MutexGuard<'_, Vec<String>> {
+		self.installed.lock().unwrap()
+	}
 
 	fn reply(
 		&self,
@@ -96,18 +55,8 @@ impl MessengerMock {
 		let ["v27.0", path @ ..] = path.as_slice() else {
 			return Err(MetaRefusal::INVALID);
 		};
-		if let [Self::APP_ID, "subscriptions"] = path {
-			let token = format!("Bearer {}|{}", Self::APP_ID, Self::APP_SECRET);
-			return match parts.headers.first_raw("authorization")
-				== Some(token.as_str())
-			{
-				true => self.app().subscriptions(parts, body),
-				false => Err(MetaRefusal::new(
-					400,
-					190,
-					"Invalid OAuth 2.0 Access Token",
-				)),
-			};
+		if let Some(reply) = self.app.reply(parts, path, body) {
+			return reply;
 		}
 		MetaRefusal::check_token(parts)?;
 		if let Some(reply) = self.inbox.reply(parts, path, body) {
@@ -120,20 +69,20 @@ impl MessengerMock {
 			.xok(),
 			// https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
 			(HttpMethod::Get, ["me", "subscribed_apps"]) => {
-				let installed = self.app().installed.clone();
+				let installed = self.installed().clone();
 				json!({ "data": match installed.is_empty() {
 					true => vec![],
 					false => vec![json!({
 						"category": "Business",
 						"name": "My Sample App",
-						"id": Self::APP_ID,
+						"id": MetaAppMock::ID,
 						"subscribed_fields": installed,
 					})],
 				}})
 				.xok()
 			}
 			(HttpMethod::Post, ["me", "subscribed_apps"]) => {
-				self.app().installed = parts
+				*self.installed() = parts
 					.get_param("subscribed_fields")
 					.unwrap()
 					.split(',')
@@ -189,7 +138,7 @@ async fn run(
 	test: impl 'static + AsyncFnOnce(MockScene) -> Result,
 ) {
 	MockTransport::new(mock)
-		.with_secret("GARDEN_APP", MessengerMock::APP_SECRET)
+		.with_secret("GARDEN_APP", MetaAppMock::SECRET)
 		.run(SCENE, |scene| async move { test(scene).await })
 		.await
 		.unwrap();
@@ -334,13 +283,7 @@ fn delivery(page: &str) -> Request {
 		}],
 	})
 	.to_string();
-	let signature = digest_ext::to_hex(&HmacSha256::sign(
-		MessengerMock::APP_SECRET.as_bytes(),
-		body.as_bytes(),
-	));
-	Request::post("https://us.example.com/changes/hook/messenger")
-		.with_header_raw("x-hub-signature-256", &format!("sha256={signature}"))
-		.with_body(body)
+	MetaAppMock::delivery("messenger", body)
 }
 
 /// The app is told at one address, proven as it is given and never taken from
@@ -353,7 +296,7 @@ async fn is_told_at_one_address() {
 		let hook = scene.hook().await?;
 		let base = || Url::parse("https://us.example.com");
 		// 1. told elsewhere already
-		page.app().subscriptions = vec![json!({
+		*page.app.subscriptions() = vec![json!({
 			"object": "page",
 			"callback_url": "https://them.example.com/webhooks",
 			"active": true,
@@ -365,16 +308,15 @@ async fn is_told_at_one_address() {
 			.to_string()
 			.xpect_contains("https://them.example.com/webhooks");
 		hook.unregister().await?;
-		page.app().subscriptions.len().xpect_eq(1);
+		page.app.subscriptions().len().xpect_eq(1);
 		// 2. told here, with what the app heard of the Page before
-		page.app().subscriptions.clear();
-		page.app().installed = vec!["feed".into()];
+		page.app.subscriptions().clear();
+		*page.installed() = vec!["feed".into()];
 		hook.register(base()?).await?;
-		page.app()
-			.installed
+		page.installed()
 			.clone()
 			.xpect_eq(vec!["feed".to_string(), "messages".to_string()]);
-		page.app().subscriptions[0]["callback_url"]
+		page.app.subscriptions()[0]["callback_url"]
 			.as_str()
 			.unwrap()
 			.xpect_eq("https://us.example.com/changes/hook/messenger");
@@ -400,31 +342,10 @@ async fn is_told_at_one_address() {
 		)
 		.xpect_true();
 		// 4. the address asked after, by who was given its secret alone
-		let known = hook.minted.get().await?.unwrap();
-		for (token, is_known) in
-			[(known.expose(), true), ("meatyhamhock", false)]
-		{
-			let (parts, _) =
-				Request::get("https://us.example.com/changes/hook/messenger")
-					.with_param("hub.mode", "subscribe")
-					.with_param("hub.challenge", "1158201444")
-					.with_param("hub.verify_token", token)
-					.into_parts();
-			let answer =
-				hook.deliver(&parts, &default(), Timestamp::now()).await?;
-			match answer {
-				Some(answer) => {
-					is_known.xpect_true();
-					answer.text().await?.xpect_eq("1158201444");
-				}
-				None => {
-					is_known.xpect_false();
-				}
-			}
-		}
+		MetaAppMock::check_handshake(&hook).await?;
 		// 5. told no more
 		hook.unregister().await?.xpect_true();
-		page.app().subscriptions.len().xpect_eq(0);
+		page.app.subscriptions().len().xpect_eq(0);
 		OK
 	})
 	.await;
@@ -451,29 +372,7 @@ async fn a_person_is_answered() {
 	MockTransport::new(mock)
 		.run(CHATBOT, |scene| async move {
 			// 1. the thread the example ships, its model scripted
-			let tag = scene.feed("posts").await?.tag().clone();
-			let router = tag
-				.with_state::<AncestorQuery<Entity, With<Router>>, _>(
-					|entity, routers| routers.get(entity).unwrap(),
-				)
-				.await?;
-			let package = scene.world().with(PackageStore::get).await?;
-			let thread =
-				include_str!("../../examples/templates/VendorThread.bsx")
-					.replace(
-						"ModelStreamer{provider:OpenAi}",
-						"MockPostStreamer",
-					);
-			package
-				.insert(&fwd_path!("templates/VendorThread.bsx"), thread)
-				.await?;
-			let router = scene.world().entity(router);
-			router
-				.insert(
-					LinkedPackage::compile_documents(&scene.world(), &package)
-						.await?,
-				)
-				.await?;
+			let router = scripted_thread(&scene).await?;
 			// 2. a poll from now, then somebody writes
 			let poll = || Request::get("changes/poll");
 			router.exchange(poll()).await.into_result().await?;

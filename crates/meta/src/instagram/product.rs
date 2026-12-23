@@ -96,7 +96,7 @@ impl ProductTag for Instagram {
 			MetaReader,
 		)?;
 		let inbox = MetaInbox::new(&Self::INBOX, mount, graph)?;
-		let files = MetaFiles::new(mount)?;
+		let files = MetaFiles::signed(mount)?;
 		mount.feed(InboxPosts(inbox.clone()));
 		mount.contract(SocialClient::new(InstagramSocial(inbox.clone())))?;
 		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))

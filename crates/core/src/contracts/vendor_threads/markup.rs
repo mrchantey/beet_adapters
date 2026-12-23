@@ -102,6 +102,47 @@ impl PostMarkup {
 		plain
 	}
 
+	/// The whole in a vendor's own marks, an inner span written before the one
+	/// around it.
+	///
+	/// `words` writes what nothing marks, ie escaped. `mark` writes a span, from
+	/// the words under it as they are and as they were written.
+	pub fn write_as(
+		&self,
+		words: impl Fn(&str) -> String,
+		mark: impl Fn(&PostMark, &str, String) -> String,
+	) -> String {
+		self.write_range_as(0..self.text.len(), &self.spans, &words, &mark)
+	}
+
+	/// The words of `range` with `spans`, which are within it.
+	fn write_range_as(
+		&self,
+		range: Range<usize>,
+		mut spans: &[PostMarkupSpan],
+		words: &dyn Fn(&str) -> String,
+		mark: &dyn Fn(&PostMark, &str, String) -> String,
+	) -> String {
+		let mut written = String::new();
+		let mut offset = range.start;
+		while let Some((span, rest)) = spans.split_first() {
+			let inside = rest
+				.iter()
+				.take_while(|inner| inner.range.start < span.range.end)
+				.count();
+			let (inner, after) = rest.split_at(inside);
+			written.push_str(&words(&self.text[offset..span.range.start]));
+			let within =
+				self.write_range_as(span.range.clone(), inner, words, mark);
+			let marked = &self.text[span.range.clone()];
+			written.push_str(&mark(&span.mark, marked, within));
+			offset = span.range.end;
+			spans = after;
+		}
+		written.push_str(&words(&self.text[offset..range.end]));
+		written
+	}
+
 	/// `markdown` with each mention that `is_held` refuses only words, and
 	/// otherwise as it was written.
 	pub fn keep_mentions(
@@ -574,6 +615,20 @@ mod test {
 			 https://example.com/ now",
 		);
 		PostMarkup::plain("a * b").to_plain().xpect_eq("a * b");
+	}
+
+	/// Words are written once each, an inner mark within the one around it.
+	#[beet::test]
+	fn writes_another_vendors_marks() {
+		PostMarkup::parse("a & **b _c&_** `d&`")
+			.write_as(
+				|words| words.replace('&', "&amp;"),
+				|mark, words, written| match mark {
+					PostMark::Code => format!("<{words}>"),
+					_ => format!("({written})"),
+				},
+			)
+			.xpect_eq("a &amp; (b (c&amp;)) <d&>");
 	}
 
 	#[beet::test]

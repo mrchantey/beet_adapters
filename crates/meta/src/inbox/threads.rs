@@ -52,7 +52,7 @@ impl InboxPlatform {
 					bytes,
 					file_stem,
 				} => files.push(InboxSend::File {
-					name: Self::file_name(&media_type, file_stem.as_deref()),
+					name: MetaFiles::name(&media_type, file_stem.as_deref()),
 					media: MediaBytes::new(media_type, bytes),
 				}),
 				_ => bevybail!("{} is sent no such post", self.name),
@@ -72,17 +72,6 @@ impl InboxPlatform {
 		match files.is_empty() {
 			true => bevybail!("there is nothing to send"),
 			false => files.xok(),
-		}
-	}
-
-	/// The name of a file, whatever would end it early in a form left out.
-	fn file_name(media_type: &MediaType, stem: Option<&str>) -> String {
-		let stem = stem
-			.unwrap_or("file")
-			.replace(|char: char| char.is_control() || char == '"', "_");
-		match media_type.extension() {
-			Some(extension) => format!("{stem}.{extension}"),
-			None => stem,
 		}
 	}
 

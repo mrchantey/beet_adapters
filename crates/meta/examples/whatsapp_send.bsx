@@ -1,0 +1,24 @@
+<!--
+A business's WhatsApp number as commands: answer somebody, and read a file they
+sent. Put a system user's token, which this crate's README says how to get, in
+the environment as `GARDEN_SYSTEM` or in the secrets document beside this file,
+put your own number's id in place of the one here, then run it through this
+repo's binary:
+
+    just cli --entry=crates/meta/examples/whatsapp_send.bsx accounts/check garden
+    just cli --entry=crates/meta/examples/whatsapp_send.bsx vendor-threads/send --thread=16505551234 --text="We open at nine."
+
+The person must have written to the number in the last 24 hours. A thread goes by
+their phone number, as here, or by the id a webhook gave. What they write is
+heard by `whatsapp_chatbot.bsx` alone, no command being able to ask for it.
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_SYSTEM"/>
+	<FsStore path="target/whatsapp" {(JsonTableStore, PackageTableStore)}>
+		<WhatsApp account=$entity:garden phone_number_id="106540352242922" verbs=["vendor-threads", "vendor-threads/send"]/>
+	</FsStore>
+</Router>
+</CliServer>

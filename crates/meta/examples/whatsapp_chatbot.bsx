@@ -1,0 +1,35 @@
+<!--
+A garden's helper on WhatsApp: every message to its number is a turn of a
+conversation held open for whoever wrote it. Run it through this repo's binary:
+
+    just cli --entry=crates/meta/examples/whatsapp_chatbot.bsx
+
+`{PostArrivals}` sends what is said to the number to
+`changes/posts/whatsapp/<account>/<thread id>`, where the route mounts the
+conversation, holds it open as `templates/VendorThread.bsx` and sends what the
+agent says back. The conversations and what has landed are kept under
+`target/whatsapp`, so each survives a restart.
+
+A message comes by webhook and no other way, so serve this at a public address,
+then ask `changes/register` with it, once. While it is not running Meta tries
+again for up to seven days.
+
+The system user's token is `GARDEN_SYSTEM`, the app's secret `GARDEN_APP` and the
+model's `OPENAI_API_KEY`, each read from the launch's environment or the secrets
+document `<Secrets/>` loads (`crates/meta/examples/secrets.toml`, beside this
+entry). The three ids are your own, in place of those here.
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_SYSTEM" app_id="188559381496048" app_secret="GARDEN_APP"/>
+<FsStore path="target/whatsapp" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<WhatsApp account=$entity:garden phone_number_id="106540352242922" business_account_id="102290129340398" watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

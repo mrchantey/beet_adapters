@@ -108,7 +108,7 @@ impl ProductTag for Messenger {
 				hook,
 			});
 		}
-		let files = MetaFiles::new(mount)?;
+		let files = MetaFiles::signed(mount)?;
 		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))
 	}
 }

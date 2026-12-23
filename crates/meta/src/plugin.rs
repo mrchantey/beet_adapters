@@ -19,6 +19,8 @@ impl Plugin for MetaPlugin {
 			.register_type::<Instagram>();
 		#[cfg(feature = "messenger")]
 		app.register_type::<Messenger>();
+		#[cfg(feature = "whatsapp")]
+		app.register_type::<WhatsApp>();
 	}
 }
 
@@ -52,6 +54,14 @@ mod test {
 	fn messenger_loads() {
 		load(include_str!("../examples/messenger_threads.bsx"));
 		load(include_str!("../examples/messenger_chatbot.bsx"));
+		load(include_str!("../examples/templates/VendorThread.bsx"));
+	}
+
+	#[cfg(feature = "whatsapp")]
+	#[beet::test]
+	fn whatsapp_loads() {
+		load(include_str!("../examples/whatsapp_send.bsx"));
+		load(include_str!("../examples/whatsapp_chatbot.bsx"));
 		load(include_str!("../examples/templates/VendorThread.bsx"));
 	}
 }

@@ -34,19 +34,6 @@ struct SubscribedField {
 	name: SmolStr,
 }
 
-/// A delivery, of which only whom it is about is read
-/// ([Event notifications](https://developers.facebook.com/docs/graph-api/webhooks/getting-started#event-notifications)).
-#[derive(Deserialize)]
-struct Delivery {
-	object: SmolStr,
-	entry: Vec<DeliveryEntry>,
-}
-
-#[derive(Deserialize)]
-struct DeliveryEntry {
-	id: SmolStr,
-}
-
 impl MetaHook {
 	/// The hook of the app `mount`'s account names, `None` where it names no
 	/// app, or not its secret.
@@ -84,6 +71,7 @@ impl MetaHook {
 		.xok()
 	}
 
+	#[cfg(feature = "messenger")]
 	pub fn app_id(&self) -> &SmolStr { &self.app_id }
 
 	fn path(&self) -> String { format!("{}/subscriptions", self.app_id) }
@@ -108,15 +96,6 @@ impl MetaHook {
 	pub fn handshake(parts: &RequestParts) -> Option<HookDelivery> {
 		let challenge = parts.get_param(MetaProof::CHALLENGE)?;
 		HookDelivery::Answer(Response::ok_text(challenge.to_string())).xsome()
-	}
-
-	/// Whether `body` tells of `id`, an app hearing of each thing it is
-	/// installed on at one address.
-	pub fn tells_of(&self, body: &[u8], id: &str) -> Result<bool> {
-		let delivery = serde_json::from_slice::<Delivery>(body)?;
-		(delivery.object == self.object
-			&& delivery.entry.iter().any(|entry| entry.id == id))
-		.xok()
 	}
 
 	async fn held(&self) -> Result<Option<Subscription>> {

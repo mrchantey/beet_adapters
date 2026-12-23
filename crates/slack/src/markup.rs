@@ -50,51 +50,23 @@ impl SlackMarkup {
 	/// Markdown as Slack takes it. Whatever only looks like a mark of Slack's
 	/// is escaped, so `<!channel>` typed by hand rings nobody.
 	pub fn write(markdown: &str) -> String {
-		let markup = PostMarkup::parse(markdown);
-		Self::write_range(&markup.text, 0..markup.text.len(), &markup.spans)
+		PostMarkup::parse(markdown).write_as(Self::escape, Self::write_mark)
 	}
 
-	/// The words of `range` with `spans`, which are within it.
-	fn write_range(
-		text: &str,
-		range: core::ops::Range<usize>,
-		mut spans: &[PostMarkupSpan],
-	) -> String {
-		let mut written = String::new();
-		let mut offset = range.start;
-		while let Some((span, rest)) = spans.split_first() {
-			let inside = rest
-				.iter()
-				.take_while(|inner| inner.range.start < span.range.end)
-				.count();
-			let (inner, after) = rest.split_at(inside);
-			written.push_str(&Self::escape(&text[offset..span.range.start]));
-			written.push_str(&Self::write_span(text, span, inner));
-			offset = span.range.end;
-			spans = after;
-		}
-		written.push_str(&Self::escape(&text[offset..range.end]));
-		written
-	}
-
-	fn write_span(
-		text: &str,
-		span: &PostMarkupSpan,
-		inner: &[PostMarkupSpan],
-	) -> String {
+	/// `words` marked, `written` being the same with the marks inside it.
+	fn write_mark(mark: &PostMark, words: &str, written: String) -> String {
 		// what holds no mark of its own
-		let words = || Self::escape(&text[span.range.clone()]);
-		let marked = || Self::write_range(text, span.range.clone(), inner);
-		match &span.mark {
-			PostMark::Bold => Self::around(&marked(), '*'),
-			PostMark::Italic => Self::around(&marked(), '_'),
-			PostMark::Strike => Self::around(&marked(), '~'),
+		let words = || Self::escape(words);
+		match mark {
+			PostMark::Bold => Self::around(&written, '*'),
+			PostMark::Italic => Self::around(&written, '_'),
+			PostMark::Strike => Self::around(&written, '~'),
 			PostMark::Code => format!("`{}`", words()),
 			// no language is documented
 			PostMark::CodeBlock { .. } => {
 				format!("{0}\n{1}\n{0}", Self::FENCE, words())
 			}
-			PostMark::Quote => marked()
+			PostMark::Quote => written
 				.split('\n')
 				.map(|line| format!("> {line}"))
 				.collect::<Vec<_>>()

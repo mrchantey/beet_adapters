@@ -9,12 +9,13 @@ This crate is not Meta's, nor endorsed by it. Meta's names say what it works wit
 | `facebook_pages` | [Facebook Pages](src/facebook_pages/README.md) | `social` | mocked |
 | `instagram` | [Instagram](src/instagram/README.md) | `social`, `vendor-threads` | mocked |
 | `messenger` | [Messenger](src/messenger/README.md) | `vendor-threads` | mocked |
+| `whatsapp` | [WhatsApp](src/whatsapp/README.md) | `vendor-threads` | mocked |
 
 `mocked` means tested against a stand-in written from the vendor's documentation, and never yet against Meta.
 
 ## Signing in
 
-A `<MetaAccount/>` holds an access token of an app you make, one account for each Page. Instagram signs in as itself, by an [`<InstagramAccount/>`](src/instagram/README.md#signing-in).
+A `<MetaAccount/>` holds an access token of an app you make, one account for each Page. Instagram signs in as itself, by an [`<InstagramAccount/>`](src/instagram/README.md#signing-in), and WhatsApp's token is a [system user's](src/whatsapp/README.md#signing-in).
 
 1. In [Meta's app dashboard](https://developers.facebook.com/apps), make an app, and add the use case of each product you use.
 2. In the [Graph API Explorer](https://developers.facebook.com/tools/explorer/), choose the app and the permissions the product's README lists, and generate a token as a person who runs the Page.

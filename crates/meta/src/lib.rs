@@ -7,7 +7,7 @@ beet::test_main!();
 mod account;
 #[cfg(feature = "facebook_pages")]
 pub mod facebook_pages;
-#[cfg(any(feature = "instagram", feature = "messenger"))]
+#[cfg(any(feature = "instagram", feature = "messenger", feature = "whatsapp"))]
 mod files;
 #[cfg(any(
 	feature = "facebook_pages",
@@ -15,7 +15,7 @@ mod files;
 	feature = "messenger"
 ))]
 mod graph;
-#[cfg(feature = "messenger")]
+#[cfg(any(feature = "messenger", feature = "whatsapp"))]
 mod hook;
 #[cfg(any(feature = "instagram", feature = "messenger"))]
 mod inbox;
@@ -28,7 +28,8 @@ pub mod messenger;
 	any(
 		feature = "facebook_pages",
 		feature = "instagram",
-		feature = "messenger"
+		feature = "messenger",
+		feature = "whatsapp"
 	)
 ))]
 mod mock;

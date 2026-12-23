@@ -26,6 +26,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`instagram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | an Instagram professional account's posts on the `social` contract, and what people write to it on `vendor-threads`, mocked |
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |
 | [`slack`](https://github.com/mrchantey/beet_adapters/tree/main/crates/slack) | a Slack app's channels, threads and direct messages on the `vendor-threads` contract, mocked |
+| [`whatsapp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a business's WhatsApp number on the `vendor-threads` contract, by webhook alone, mocked |
 | [`xero`](https://github.com/mrchantey/beet_adapters/tree/main/crates/xero) | a Xero organization's invoices, payments and contacts on the `accounting` and `contacts` contracts, mocked |
 
 ## Running

@@ -9,14 +9,14 @@ use std::collections::BTreeMap;
 /// | Code | Kind |
 /// |---|---|
 /// | 102, 104, 190 | [`Unauthorized`](ApiFailureKind::Unauthorized) |
-/// | 10, 200 to 299 | [`MissingScope`](ApiFailureKind::MissingScope) |
-/// | 3, 25, 368, 551, 1 with subcode 2853006, 4 with subcode 2207051, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
-/// | 4, 17, 32, 341, 613, 80000 to 80014 | [`Throttled`](ApiFailureKind::Throttled) |
+/// | 10, 200 to 299, 131005 | [`MissingScope`](ApiFailureKind::MissingScope) |
+/// | 3, 25, 368, 551, 130403, 130497, 1 with subcode 2853006, 4 with subcode 2207051, 131026, 131030, 131031, 131037, 131042, 131045, 131049, 131050, 133010, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
+/// | 4, 17, 32, 341, 613, 80000 to 80014, 130429, 131048, 131056 | [`Throttled`](ApiFailureKind::Throttled) |
 /// | 9 | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
-/// | -2, -1, 1, 2 | [`Unavailable`](ApiFailureKind::Unavailable) |
+/// | -2, -1, 1, 2, 131000, 131016, 131057, 133004 | [`Unavailable`](ApiFailureKind::Unavailable) |
 /// | 506 | [`Conflict`](ApiFailureKind::Conflict) |
-/// | 24, 100 with subcode 33 or 2018001 | [`NotFound`](ApiFailureKind::NotFound) |
-/// | 100, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
+/// | 24, 33, 100 with subcode 33 or 2018001 | [`NotFound`](ApiFailureKind::NotFound) |
+/// | 100, 131008, 131009, 131051, 131053, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
 /// | any other | as its status reads |
 ///
 /// Subcode 33 is what the API answers for an id that is not there, or not the
@@ -41,6 +41,8 @@ struct MetaError {
 	error_subcode: Option<u32>,
 	/// What to show a person, more exact than the message where there is one.
 	error_user_msg: Option<String>,
+	/// WhatsApp's own, whose `details` say what the message does not.
+	error_data: Option<serde_json::Value>,
 }
 
 /// One use of a business, in the header beside each of its replies.
@@ -69,6 +71,11 @@ impl MetaError {
 	/// ([Instagram error codes](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes)).
 	const SPAM: u32 = 2207051;
 
+	/// A day has gone since the person last wrote
+	/// ([WhatsApp error codes](https://developers.facebook.com/documentation/business-messaging/whatsapp/support/error-codes),
+	/// as is each code past 130000).
+	const REENGAGEMENT: i64 = 131047;
+
 	/// `None` for a code its status explains.
 	fn kind(&self) -> Option<ApiFailureKind> {
 		let subcode = self.error_subcode.unwrap_or_default();
@@ -83,22 +90,40 @@ impl MetaError {
 			{
 				ApiFailureKind::Forbidden
 			}
-			10 | 200..=299 => ApiFailureKind::MissingScope,
+			10 | 200..=299 | 131005 => ApiFailureKind::MissingScope,
 			1 if subcode == Self::NO_ROLE => ApiFailureKind::Forbidden,
 			4 if subcode == Self::SPAM => ApiFailureKind::Forbidden,
 			// 25 is an account Instagram restricts
 			3 | 25 | 368 | 551 => ApiFailureKind::Forbidden,
+			// by the person's settings, their client or their country
+			130403 | 130497 | 131026 | 131049 | 131050 | Self::REENGAGEMENT => {
+				ApiFailureKind::Forbidden
+			}
+			// by what the business has yet to set up, pay for or put right
+			131030 | 131031 | 131037 | 131042 | 131045 | 133010 => {
+				ApiFailureKind::Forbidden
+			}
 			// a day's posts
 			9 => ApiFailureKind::QuotaSpent,
-			4 | 17 | 32 | 341 | 613 | 80000..=80014 => {
-				ApiFailureKind::Throttled
+			4
+			| 17
+			| 32
+			| 341
+			| 613
+			| 80000..=80014
+			| 130429
+			| 131048
+			| 131056 => ApiFailureKind::Throttled,
+			-2 | -1 | 1 | 2 | 131000 | 131016 | 131057 | 133004 => {
+				ApiFailureKind::Unavailable
 			}
-			-2 | -1 | 1 | 2 => ApiFailureKind::Unavailable,
 			506 => ApiFailureKind::Conflict,
 			// a container that lapsed, or was never made
 			24 => ApiFailureKind::NotFound,
+			// a phone number since deleted
+			33 => ApiFailureKind::NotFound,
 			100 if matches!(subcode, 33 | 2018001) => ApiFailureKind::NotFound,
-			100 => ApiFailureKind::Invalid,
+			100 | 131008 | 131009 | 131051 | 131053 => ApiFailureKind::Invalid,
 			_ => return None,
 		}
 		.xsome()
@@ -113,8 +138,14 @@ impl MetaError {
 	}
 
 	fn message(self) -> String {
-		match self.error_user_msg {
-			Some(message) if !message.is_empty() => message,
+		let details = self
+			.error_data
+			.as_ref()
+			.and_then(|data| data.get("details")?.as_str())
+			.filter(|details| !details.is_empty());
+		match (self.error_user_msg, details) {
+			(Some(message), _) if !message.is_empty() => message,
+			(_, Some(details)) => format!("{}: {details}", self.message),
 			_ => self.message,
 		}
 	}
@@ -124,9 +155,11 @@ impl MetaReader {
 	/// Whether `code`, a failure's, says that nothing may be sent until the
 	/// other side writes again.
 	pub fn is_past_window(code: &str) -> bool {
-		MetaError::PAST_WINDOW
-			.iter()
-			.any(|subcode| code == format!("10/{subcode}"))
+		code.split('/').next()
+			== Some(MetaError::REENGAGEMENT.to_string().as_str())
+			|| MetaError::PAST_WINDOW
+				.iter()
+				.any(|subcode| code == format!("10/{subcode}"))
 	}
 
 	/// When to ask again, by the longest wait of a business's uses
@@ -226,6 +259,12 @@ mod test {
 			(9, Some(2207042), ApiFailureKind::QuotaSpent),
 			(24, Some(2207008), ApiFailureKind::NotFound),
 			(36003, Some(2207009), ApiFailureKind::Invalid),
+			// WhatsApp's own
+			(131005, None, ApiFailureKind::MissingScope),
+			(131047, None, ApiFailureKind::Forbidden),
+			(131056, None, ApiFailureKind::Throttled),
+			(131057, None, ApiFailureKind::Unavailable),
+			(33, None, ApiFailureKind::NotFound),
 		] {
 			read(code, subcode, None).kind.xpect_eq(kind);
 		}
