@@ -1,0 +1,26 @@
+<!--
+The payments of one PayPal account as commands: what an order was paid, a link
+to be paid at, a refund for a person to allow and the account's own history.
+Make an app (`crates/paypal/README.md`), write its client id below, then run it
+through this repo's binary:
+
+    just cli --entry=crates/paypal/examples/payments.bsx secrets/set SHOP_PAYPAL
+    just cli --entry=crates/paypal/examples/payments.bsx payments/list --order=<order id>
+    just cli --entry=crates/paypal/examples/payments.bsx payments/get/<capture id>
+    just cli --entry=crates/paypal/examples/payments.bsx paypal/transactions --since=2026-07-01 --until=2026-07-31
+    just cli --entry=crates/paypal/examples/payments.bsx changes/poll
+
+The app's secret is kept as `SHOP_PAYPAL` in the secrets document beside this
+file. Take `is_sandbox` away for real money.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<PayPalAccount bx:ref="shop" name="shop" client_id="YOUR_CLIENT_ID" secret="SHOP_PAYPAL" is_sandbox=true/>
+	<FsStore path="target/paypal" {(JsonTableStore, PackageTableStore)}>
+		<PayPal account=$entity:shop verbs=["payments", "payments/create-link", "payments/refund", "paypal/transactions"] watch=["payments"]/>
+	</FsStore>
+</Router>
+</CliServer>
