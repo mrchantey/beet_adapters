@@ -167,8 +167,10 @@ impl DiscordThreads {
 		.xok()
 	}
 
-	/// Whether `member` sees `channel`, computed as
+	/// Whether `member` reads `channel`, computed as
 	/// <https://docs.discord.com/developers/topics/permissions#permission-overwrites>
+	/// has it. A voice channel's messages take `CONNECT` too, as
+	/// <https://docs.discord.com/developers/resources/message#get-channel-messages>
 	/// has it.
 	fn can_read(guild: &Guild, channel: &Channel, member: &Member) -> bool {
 		// 1. what their roles allow in the guild, `@everyone` having its id
@@ -205,8 +207,13 @@ impl DiscordThreads {
 		let by_role = changed(everybody, &|id| {
 			member.roles.iter().any(|role| role.get() == id)
 		});
-		changed(by_role, &|id| id == member.user.id.get())
-			.contains(Permissions::VIEW_CHANNEL)
+		let needed = match channel.kind {
+			ChannelType::GuildVoice | ChannelType::GuildStageVoice => {
+				Permissions::VIEW_CHANNEL | Permissions::CONNECT
+			}
+			_ => Permissions::VIEW_CHANNEL,
+		};
+		changed(by_role, &|id| id == member.user.id.get()).contains(needed)
 	}
 
 	/// The people of a thread, a page of them.
@@ -547,6 +554,7 @@ impl VendorThreadProvider for DiscordThreads {
 #[cfg(test)]
 mod test {
 	use super::*;
+	use crate::mock::DiscordMock;
 
 	/// Twenty two characters or so, each token its own.
 	#[beet::test]
@@ -555,6 +563,33 @@ mod test {
 		let nonce = DiscordThreads::nonce(&token);
 		(nonce.len() <= CreateMessage::MAX_NONCE).xpect_true();
 		(nonce != DiscordThreads::nonce(&token.part(1))).xpect_true();
+	}
+
+	/// Seeing a voice channel is not reading it.
+	#[beet::test]
+	fn a_voice_channel_takes_connect_to_read() {
+		let guild = serde_json::from_value::<Guild>(DiscordMock::guild(
+			DiscordMock::GUILD,
+		))
+		.unwrap();
+		let member = serde_json::from_value::<Member>(serde_json::json!({
+			"user": DiscordMock::user(DiscordMock::BILLY),
+			"roles": [],
+			"joined_at": "2015-04-26T06:26:56.936000+00:00",
+			"deaf": false,
+			"mute": false,
+			"flags": 0,
+		}))
+		.unwrap();
+		let reads = |kind: u8| {
+			let channel = serde_json::from_value::<Channel>(
+				serde_json::json!({ "id": "2006", "type": kind }),
+			)
+			.unwrap();
+			DiscordThreads::can_read(&guild, &channel, &member)
+		};
+		reads(0).xpect_true();
+		reads(2).xpect_false();
 	}
 
 	/// The words go once, with the first files, and nothing is over ten.

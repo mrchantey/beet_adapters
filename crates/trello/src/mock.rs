@@ -241,23 +241,48 @@ impl MockAccount {
 		card
 	}
 
+	/// The fields of one card a request names, else those
+	/// [get a card](https://developer.atlassian.com/cloud/trello/rest/api-group-cards/#api-cards-id-get)
+	/// lists as its defaults, `dueComplete` and `cardRole` not among them. Its
+	/// id and what is nested in it come either way.
+	fn fields(card: Json, params: &RequestParams) -> Json {
+		const DEFAULTS: &str = "badges,checkItemStates,closed,\
+			dateLastActivity,desc,descData,due,start,idBoard,idChecklists,\
+			idLabels,idList,idMembers,idShort,idAttachmentCover,\
+			manualCoverAttachment,labels,name,pos,shortUrl,url";
+		let named = params.get("fields").unwrap_or(DEFAULTS);
+		if named == "all" {
+			return card;
+		}
+		card.as_object()
+			.cloned()
+			.unwrap_or_default()
+			.into_iter()
+			.filter(|(key, _)| {
+				["id", "members", "list"].contains(&key.as_str())
+					|| named.split(',').any(|name| name == key.as_str())
+			})
+			.collect::<serde_json::Map<_, _>>()
+			.into()
+	}
+
 	/// By
 	/// [actions of a board](https://developer.atlassian.com/cloud/trello/rest/api-group-boards/#api-boards-boardid-actions-get).
+	///
+	/// With no `filter` only comments and moves between lists are listed, by
+	/// [nested actions](https://developer.atlassian.com/cloud/trello/guides/rest-api/nested-resources/#actions-nested-resource).
 	fn list_actions(&self, params: &RequestParams) -> MockAnswer {
-		let kinds = params
+		let filter = params
 			.get("filter")
-			.map(|filter| filter.split(',').collect::<Vec<_>>());
+			.unwrap_or("commentCard,updateCard:idList");
 		let actions = self.actions.iter().filter(|action| {
 			let kind = text(action, "type");
-			let is_closing = !action["data"]["old"]["closed"].is_null();
-			kinds.as_ref().is_none_or(|kinds| {
-				kinds.iter().any(|wanted| {
-					match wanted.split_once(':') {
-						None => *wanted == kind,
-						// ie `updateList:closed`
-						Some((wanted, _)) => wanted == kind && is_closing,
-					}
-				})
+			filter.split(',').any(|wanted| match wanted.split_once(':') {
+				None => wanted == "all" || wanted == kind,
+				// ie `updateList:closed`
+				Some((wanted, field)) => {
+					wanted == kind && !action["data"]["old"][field].is_null()
+				}
 			})
 		});
 		(StatusCode::OK, Self::page(actions, params, 50).into())
@@ -358,8 +383,8 @@ impl MockAccount {
 				answer
 			}
 			(HttpMethod::Get, [_], Some(index)) => {
-				let card = self.cards[index].clone();
-				(StatusCode::OK, self.nested(card, params))
+				let card = self.nested(self.cards[index].clone(), params);
+				(StatusCode::OK, Self::fields(card, params))
 			}
 			(HttpMethod::Put, [_], Some(index)) => {
 				self.write_card(index, &body)
@@ -618,6 +643,7 @@ mod test {
 				// one who gave no name goes by their username
 				let last = tasks.task(task(&cards[MANY - 1])).await?.unwrap();
 				last.assignees[0].name.as_str().xpect_eq("robin");
+				last.done.xpect_true();
 				last.due.xpect_eq(
 					PrecisionDate::parse("2026-07-01T09:00:00Z").ok(),
 				);
@@ -744,6 +770,25 @@ mod test {
 						.landed
 						.xpect_eq(1_201 + listed * 2 + again);
 				}
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// What happened before a board was watched is no change to it, whatever
+	/// its type.
+	#[beet::test]
+	async fn begins_after_the_last_action() {
+		let mock = MockTrello::default();
+		let id = mock.account().cards[0]["id"].clone();
+		mock.account()
+			.act("createCard", json!({ "card": { "id": id } }));
+		transport(&mock)
+			.run(&watched(), async move |scene| {
+				let feed = scene.feed("tasks").await?;
+				feed.pass().await?.landed.xpect_eq(0);
+				feed.pass().await?.landed.xpect_eq(0);
 				OK
 			})
 			.await

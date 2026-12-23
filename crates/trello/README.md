@@ -31,7 +31,7 @@ State: `mocked`. Every verb is tested against a mock written from [Trello's docu
 
 `watch=["tasks"]` polls each board named in `boards`, by the ids `tasks/boards` lists, every minute or as `every` says. A card archived, deleted or moved to another board is told of as removed. Archiving a list, or moving it between boards, names no card, so the whole board is listed again.
 
-To hear at once, name the secret holding the Power-Up's own as the account's `hook_secret`, serve `changes/hook/trello` at a public address and ask `changes/register`. The secret is beside the API key. Trello asks whether the address is served before it makes a webhook, so register once it is. One whose deliveries have failed for 30 days is stopped, and registering starts it again. Polling goes on beside it.
+To hear at once, name the secret holding the Power-Up's own as the account's `hook_secret`, serve `changes/hook/trello` at a public address and ask `changes/register`. The secret is beside the API key. Trello asks whether the address is served before it makes a webhook, so register once it is. One whose deliveries have failed over 1,000 times across 30 days is stopped, and registering starts it again. Polling goes on beside it.
 
 ## Terms worth knowing
 

@@ -67,7 +67,15 @@ impl DiscordGateway {
 			.map(|session| session.url)
 			.unwrap_or_else(|| Self::URL.into());
 		let url = format!("{}{}", url.trim_end_matches('/'), Self::QUERY);
-		let socket = Socket::connect(url.as_str()).await?;
+		let socket = match Socket::connect(url.as_str()).await {
+			Ok(socket) => socket,
+			// a resume that cannot connect starts a new session at the first
+			// address
+			Err(err) => {
+				self.link.set_session(None);
+				return Err(err);
+			}
+		};
 		self.hold(socket, feed).await
 	}
 
@@ -211,7 +219,7 @@ impl DiscordGateway {
 		let Some(channel) = Self::readable(channel)? else {
 			return OK;
 		};
-		let thread = DiscordLink::thread(&channel)?;
+		let thread = self.link.thread_of(&channel)?;
 		let changes = posts
 			.iter()
 			.map(|post| {
@@ -698,6 +706,27 @@ mod test {
 				.session
 				.sequence()
 				.xpect_eq(7);
+			OK
+		})
+		.await;
+	}
+
+	/// <https://docs.discord.com/developers/events/gateway#handling-a-disconnect>,
+	/// "or the reconnect fails".
+	#[beet::test]
+	async fn an_unreachable_resume_is_given_up() {
+		run(crate::mock::SCENE, default(), async |setup| {
+			setup.gateway.link.set_session(Some(GatewaySession {
+				session: Session::new(1, "a-session".to_string()),
+				url: "ws://127.0.0.1:1".to_string(),
+			}));
+			setup
+				.gateway
+				.clone()
+				.connect(setup.feed.clone())
+				.await
+				.xpect_err();
+			setup.gateway.link.session().xpect_none();
 			OK
 		})
 		.await;

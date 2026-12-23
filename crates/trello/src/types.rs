@@ -130,6 +130,12 @@ impl WireCard {
 	pub const FIELDS: &'static str = "id,name,closed,idBoard,idList,idMembers,\
 		due,dueComplete,dateLastActivity,url,cardRole";
 
+	/// Those of one card read by itself, whose
+	/// [defaults](https://developer.atlassian.com/cloud/trello/rest/api-group-cards/#api-cards-id-get)
+	/// leave out `dueComplete` and `cardRole`.
+	pub const WHOLE_FIELDS: &'static str = "id,name,desc,closed,idBoard,\
+		idList,idMembers,due,dueComplete,dateLastActivity,url,cardRole";
+
 	pub fn is_task(&self) -> bool { self.card_role.is_none() }
 
 	pub fn task(&self) -> Result<TaskRef> {

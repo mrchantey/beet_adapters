@@ -28,7 +28,9 @@ pub fn chunks(text: &str) -> Vec<String> {
 			chunks.push(line[..split].to_string());
 			line = &line[split..];
 		}
-		if current.chars().count() + line.chars().count() + 1 > MAX_LEN {
+		if !current.is_empty()
+			&& current.chars().count() + line.chars().count() + 1 > MAX_LEN
+		{
 			chunks.push(core::mem::take(&mut current));
 		}
 		if !current.is_empty() {
@@ -54,6 +56,18 @@ mod tests {
 
 	#[beet::test]
 	fn empty_text_is_a_placeholder() { chunks("  ").len().xpect_eq(1); }
+
+	/// Discord refuses an empty message.
+	#[beet::test]
+	fn a_full_message_leaves_none_empty() {
+		for length in [2_000, 4_000] {
+			chunks(&"c".repeat(length))
+				.iter()
+				.map(String::len)
+				.collect::<Vec<_>>()
+				.xpect_eq(vec![2_000; length / 2_000]);
+		}
+	}
 
 	#[beet::test]
 	fn long_text_splits_within_the_limit() {

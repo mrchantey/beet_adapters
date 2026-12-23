@@ -64,8 +64,11 @@ impl DiscordReader {
 			10_001..=10_999 => ApiFailureKind::NotFound,
 			// the account must be verified, or lacks access or a permission
 			40_002 | 50_001 | 50_013 => ApiFailureKind::Forbidden,
-			// a slowmode, a write limit and a resource limited
-			20_016 | 20_022 | 20_028 | 40_062 => ApiFailureKind::Throttled,
+			// a slowmode, a write limit, edits of old messages, direct messages
+			// opened too fast and a resource limited
+			20_016 | 20_022 | 20_028 | 30_046 | 40_003 | 40_062 => {
+				ApiFailureKind::Throttled
+			}
 			130_000 => ApiFailureKind::Unavailable,
 			_ => return None,
 		}
@@ -137,6 +140,18 @@ mod test {
 		read(403, r#"{"code": 50001, "message": "Missing Access"}"#)
 			.kind
 			.xpect_eq(ApiFailureKind::Forbidden);
+	}
+
+	#[beet::test]
+	fn a_limit_of_any_status_is_a_throttle() {
+		for body in [
+			r#"{"code": 40003, "message": "You are opening direct messages too fast"}"#,
+			r#"{"code": 30046, "message": "Maximum number of edits to messages older than 1 hour reached. Try again later"}"#,
+		] {
+			read(403, body)
+				.kind
+				.xpect_eq(ApiFailureKind::Throttled);
+		}
 	}
 
 	/// A page of a proxy before Discord is read by its status.

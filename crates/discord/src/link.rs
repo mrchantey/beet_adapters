@@ -226,6 +226,28 @@ impl DiscordLink {
 		.xok()
 	}
 
+	/// [`Self::thread`], knowing its parent: a thread of a forum or media
+	/// channel holds its first message itself, hanging from no post there, as
+	/// <https://docs.discord.com/developers/topics/threads#creating-threads-in-forum-and-media-channels>
+	/// has it.
+	pub fn thread_of(&self, channel: &Channel) -> Result<VendorThread> {
+		let mut thread = Self::thread(channel)?;
+		let is_in_forum = channel.parent_id.is_some_and(|parent| {
+			self.known().channels.get(&parent).is_some_and(|parent| {
+				matches!(
+					parent.kind,
+					ChannelType::GuildForum | ChannelType::GuildMedia
+				)
+			})
+		});
+		if is_in_forum
+			&& let VendorThreadKind::Subthread { beneath, .. } = &mut thread.kind
+		{
+			*beneath = None;
+		}
+		thread.xok()
+	}
+
 	// ---- what is said ----
 
 	/// Whether `message` is something said, by whoever. Any other kind is
@@ -270,7 +292,7 @@ impl DiscordLink {
 			Some(_) => self.channel(message.channel_id).await?,
 			None => self.direct(message)?,
 		};
-		let thread = Self::thread(&channel)?;
+		let thread = self.thread_of(&channel)?;
 		let is_mentioned = message
 			.mentions
 			.iter()
@@ -534,6 +556,25 @@ mod test {
 		let mut message = message(DiscordMock::GENERAL, "!roll");
 		message.author.bot = true;
 		matches!(said(&message).await, DiscordSaid::Nothing).xpect_true();
+	}
+
+	#[beet::test]
+	async fn a_forum_thread_hangs_from_no_post() {
+		let link = link();
+		let channel = |value: serde_json::Value| {
+			serde_json::from_value::<Channel>(value).unwrap()
+		};
+		let thread = channel(
+			serde_json::json!({ "id": "10", "type": 11, "parent_id": "9" }),
+		);
+		link.remember(None, [channel(
+			serde_json::json!({ "id": "9", "type": 15 }),
+		)]);
+		matches!(
+			link.thread_of(&thread).unwrap().kind,
+			VendorThreadKind::Subthread { beneath: None, .. }
+		)
+		.xpect_true();
 	}
 
 	/// An edit is another change than the post it edits.
