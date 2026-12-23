@@ -15,8 +15,9 @@ struct Refusal {
 }
 
 impl CampaignMonitorReader {
-	/// A client the key has not got, which is answered as a key refused is.
-	const NO_CLIENT: i64 = 102;
+	/// The codes of a key or token refused. Any other `401` is an id the
+	/// account has not got, ie of a client, a list or a campaign.
+	const SIGN_IN: [i64; 4] = [100, 120, 121, 122];
 
 	/// When a `429` is over, by the seconds its own header says.
 	fn retry_at(headers: &HeaderMap) -> Option<Timestamp> {
@@ -39,7 +40,9 @@ impl ReplyReader for CampaignMonitorReader {
 	) -> Option<ApiFailure> {
 		let mut failure = StatusReader.read(action, status, headers, body)?;
 		if let Ok(refusal) = serde_json::from_slice::<Refusal>(body) {
-			if refusal.code == Self::NO_CLIENT {
+			if failure.kind == ApiFailureKind::Unauthorized
+				&& !Self::SIGN_IN.contains(&refusal.code)
+			{
 				failure.kind = ApiFailureKind::NotFound;
 			}
 			failure.code = refusal.code.to_string().into();
@@ -93,6 +96,18 @@ mod test {
 		)
 		.kind
 		.xpect_eq(ApiFailureKind::NotFound);
+	}
+
+	/// Only a key or token refused is a sign in refused.
+	#[beet::test]
+	fn reads_an_unknown_id_as_missing() {
+		let kind = |code: i64| {
+			read(401, default(), &format!(r#"{{"Code": {code}}}"#)).kind
+		};
+		for code in [100, 120, 121, 122] {
+			kind(code).xpect_eq(ApiFailureKind::Unauthorized);
+		}
+		kind(101).xpect_eq(ApiFailureKind::NotFound);
 	}
 
 	#[beet::test]

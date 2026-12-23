@@ -69,6 +69,13 @@ fn invalid(code: i64, message: &str) -> MockAnswer {
 	refused(StatusCode::BAD_REQUEST, code, message)
 }
 
+/// An id of anything the account has not got is a `401`, by
+/// [errors](https://www.campaignmonitor.com/api/v3-3/getting-started/), which
+/// gives the number of a client's alone: this one stands in for the rest.
+fn unknown_id() -> MockAnswer {
+	refused(StatusCode::UNAUTHORIZED, 101, "Invalid ID")
+}
+
 /// `time` by the wall clock of the client, which is in Sydney.
 fn wall_clock(time: Timestamp) -> String {
 	ZonedTime::new(time, TimeZoneId::parse("Australia/Sydney").unwrap())
@@ -120,7 +127,7 @@ impl Default for MockAccount {
 					("bounced@example.com", "Bounced"),
 					("left@example.com", "Unsubscribed"),
 					("spam@example.com", "Marked as Spam"),
-					// back by their own signing up, and active in the list
+					// resubscribed to the one list, and active in it
 					("person+1@example.com", "Unsubscribed"),
 				]
 				.map(|(email, reason)| (email.to_string(), reason)),
@@ -193,6 +200,7 @@ impl MockAccount {
 			"State": state,
 			"CustomFields": [],
 			"ReadsEmailWith": "",
+			"ConsentToTrack": "",
 		}));
 	}
 
@@ -324,6 +332,14 @@ impl MockAccount {
 				wall_clock(Timestamp::now()),
 			);
 		}
+		// one answer for every list of the client
+		if tracking != "Unchanged" {
+			for held in self.subscribers.iter_mut().filter(|held| {
+				text(held, "EmailAddress").eq_ignore_ascii_case(&email)
+			}) {
+				held["ConsentToTrack"] = json!(tracking);
+			}
+		}
 		self.tracking.push((email.clone(), tracking));
 		(StatusCode::CREATED, Some(json!(email)))
 	}
@@ -340,10 +356,17 @@ impl MockAccount {
 		match (method, action) {
 			(HttpMethod::Get, None) => {
 				let email = params.get("email").unwrap_or_default();
-				match self.find(list, email) {
-					Some(index) => ok(self.subscribers[index].clone()),
-					None => not_in_list(),
+				let Some(index) = self.find(list, email) else {
+					return not_in_list();
+				};
+				let mut held = self.subscribers[index].clone();
+				// told only where asked for
+				if params.get("includetrackingpreference") != Some("true")
+					&& let Some(held) = held.as_object_mut()
+				{
+					held.remove("ConsentToTrack");
 				}
+				ok(held)
 			}
 			(HttpMethod::Post, None) => self.add(list, &body),
 			(HttpMethod::Post, Some("unsubscribe")) => {
@@ -442,8 +465,15 @@ impl MockAccount {
 					"UniqueOpened": 298,
 					"SpamComplaints": 23,
 				})),
-				None => not_found(),
+				None => unknown_id(),
 			},
+			"listsandsegments"
+				if position(&self.drafts).is_none()
+					&& position(&self.scheduled).is_none()
+					&& position(&self.sent).is_none() =>
+			{
+				unknown_id()
+			}
 			"listsandsegments" => ok(json!({
 				"Lists": [{ "ListID": NEWS, "Name": "News" }],
 				"Segments": [{
@@ -461,7 +491,7 @@ impl MockAccount {
 					return invalid(5, "Invalid Date");
 				}
 				let Some(index) = position(&self.drafts) else {
-					return not_found();
+					return unknown_id();
 				};
 				let campaign = self.drafts.remove(index);
 				self.sent.insert(0, campaign);
@@ -525,9 +555,13 @@ impl MockAccount {
 				(StatusCode::CREATED, Some(json!(id)))
 			}
 			(HttpMethod::Delete, ["webhooks", id]) => {
+				let held = self.webhooks.len();
 				self.webhooks
 					.retain(|webhook| text(webhook, "WebhookID") != *id);
-				(StatusCode::OK, None)
+				match self.webhooks.len() < held {
+					true => (StatusCode::OK, None),
+					false => unknown_id(),
+				}
 			}
 			(HttpMethod::Get, [state]) => {
 				let state = match *state {
@@ -569,6 +603,7 @@ impl MockAccount {
 			}
 			["subscribers", list @ (NEWS | EVENTS), path @ ..] => self
 				.subscribers(method, list, path.first().copied(), params, body),
+			["lists" | "subscribers" | "segments", ..] => unknown_id(),
 			_ => not_found(),
 		}
 	}
@@ -857,16 +892,33 @@ mod test {
 	#[beet::test]
 	async fn claims_no_consent_to_track() {
 		let mock = MockCampaignMonitor::default();
+		{
+			// one the client holds an answer of, and one it holds none of
+			let mut account = mock.account();
+			let index = account.find(EVENTS, "guest@example.com").unwrap();
+			account.subscribers[index]["ConsentToTrack"] = json!("Yes");
+			account.add_subscriber(
+				EVENTS,
+				"quiet@example.com",
+				"Active",
+				hours_ago(9),
+			);
+		}
 		let account = mock.clone();
 		MockTransport::new(mock)
 			.run(&scene(r#"verbs=["newsletter"]"#), async move |scene| {
 				let news = scene.handle::<NewsletterClient>().await?;
-				for email in ["wren@example.com", "guest@example.com"] {
+				for email in [
+					"wren@example.com",
+					"guest@example.com",
+					"quiet@example.com",
+				] {
 					news.subscribe(audience(NEWS), email, evidence()).await?;
 				}
 				account.account().tracking.clone().xpect_eq(vec![
 					("wren@example.com".to_string(), "No".to_string()),
 					("guest@example.com".to_string(), "Unchanged".to_string()),
+					("quiet@example.com".to_string(), "No".to_string()),
 				]);
 				OK
 			})
