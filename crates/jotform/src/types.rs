@@ -15,27 +15,17 @@ pub(crate) struct WireContent<T> {
 	pub content: T,
 }
 
-/// A page, and how much it was asked for.
+/// A page of a list.
 #[derive(Deserialize)]
 pub(crate) struct WirePage<T> {
 	pub content: Vec<T>,
-	#[serde(default, rename = "resultSet")]
-	result_set: WireResultSet,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct WireResultSet {
-	limit: Json,
 }
 
 impl<T> WirePage<T> {
-	/// Whether more may follow. "Stop at an empty page", or at one that was not
-	/// filled.
-	pub fn is_full(&self) -> bool {
-		let limit = text_of(&self.result_set.limit).parse().unwrap_or(1);
-		self.content.len() >= limit.max(1)
-	}
+	/// Whether more may follow:
+	/// ["Stop at an empty page"](https://www.jotform.com/developers/api/form-submissions/),
+	/// one that was not filled saying nothing of the next.
+	pub fn may_follow(&self) -> bool { !self.content.is_empty() }
 }
 
 #[derive(Deserialize)]
@@ -192,4 +182,23 @@ pub(crate) fn unpacked(value: &Json) -> Json {
 		.as_str()
 		.and_then(|text| serde_json::from_str(text).ok())
 		.unwrap_or_else(|| value.clone())
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	#[beet::test]
+	fn follows_until_an_empty_page() {
+		let follows = |content: &str| {
+			let page = format!(
+				r#"{{"content":{content},"resultSet":{{"offset":0,"limit":20}}}}"#
+			);
+			serde_json::from_str::<WirePage<u32>>(&page)
+				.unwrap()
+				.may_follow()
+		};
+		follows("[1]").xpect_true();
+		follows("[]").xpect_false();
+	}
 }

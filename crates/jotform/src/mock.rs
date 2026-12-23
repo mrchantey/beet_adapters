@@ -711,11 +711,20 @@ mod test {
 					"https://example.com/another/".to_string(),
 					"https://example.com/changes/hook/jotform/".to_string(),
 				]);
-				// 2. a delivery lands nothing of itself
-				let good = Request::post(hook.url(base.clone())).with_body(
-					json!({ "formID": FORM, "submissionID": id(MANY * 3) })
-						.to_string(),
-				);
+				// 2. a delivery lands nothing of itself, "the POST body" being
+				// [form data](https://www.jotform.com/developers/integrations/webhooks/)
+				// with JSON in `rawRequest`
+				let body = Request::get("")
+					.with_param("formID", FORM)
+					.with_param("submissionID", &id(MANY * 3))
+					.with_param("rawRequest", r#"{"q5_nickname":"Lian"}"#)
+					.query_string();
+				let good = Request::post(hook.url(base.clone()))
+					.with_header_raw(
+						"content-type",
+						"application/x-www-form-urlencoded",
+					)
+					.with_body(body);
 				ChangeChecks::new(&scene.mock)
 					.hook(&hook, MockDeliveries { good, old: None })
 					.await?;
