@@ -246,7 +246,7 @@ impl SquareClient {
 			"scheduled_shift_notification_audience": "AFFECTED",
 		}))?;
 		let look = Resend::Once {
-			look: "read the shifts, since publishing again tells staff again",
+			look: "read the shifts, which say whether they were published",
 		};
 		self.api
 			.send("publish shifts", request, look)

@@ -91,7 +91,7 @@ impl SquareClient {
 		if payment.refund_ids.is_empty() || Some(said) == whole {
 			return said.xok();
 		}
-		// 1. one is pending for a few days at most, so there are few
+		// 1. one is pending for 14 days at most, so there are few
 		let pending = Listing::get("list pending refunds", Self::REFUNDS)
 			.with("location_id", &self.location)
 			.with("begin_time", payment.created_at.0.format_iso8601())
