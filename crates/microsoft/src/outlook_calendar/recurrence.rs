@@ -200,6 +200,11 @@ impl OutlookRecurrence {
 	/// `recurrence` for its series begun at `first` instead, the day it begins
 	/// on being "the same value as the `start` property of the recurring
 	/// event". The days its pattern names stay.
+	///
+	/// Graph answers every property, `0` for one its kind does not go by, and
+	/// errors on one written with no supported value, so only those its kinds
+	/// go by are kept
+	/// ([recurrencePattern](https://learn.microsoft.com/en-us/graph/api/resources/recurrencepattern)).
 	pub fn moved(
 		mut recurrence: Json,
 		first: &EventSpan,
@@ -208,7 +213,46 @@ impl OutlookRecurrence {
 		recurrence["range"]["startDate"] =
 			first.first_day()?.to_string().into();
 		recurrence["range"]["recurrenceTimeZone"] = zone.into();
+		let pattern: Option<&[&str]> = match recurrence["pattern"]["type"]
+			.as_str()
+		{
+			Some("daily") => Some(&[]),
+			Some("weekly") => Some(&["daysOfWeek", "firstDayOfWeek"]),
+			Some("absoluteMonthly") => Some(&["dayOfMonth"]),
+			Some("relativeMonthly") => Some(&["daysOfWeek", "index"]),
+			Some("absoluteYearly") => Some(&["dayOfMonth", "month"]),
+			Some("relativeYearly") => Some(&["daysOfWeek", "index", "month"]),
+			_ => None,
+		};
+		if let Some(needed) = pattern {
+			Self::keep(&mut recurrence["pattern"], &[
+				&["type", "interval"],
+				needed,
+			]);
+		}
+		let range: Option<&[&str]> = match recurrence["range"]["type"].as_str()
+		{
+			Some("noEnd") => Some(&[]),
+			Some("endDate") => Some(&["endDate"]),
+			Some("numbered") => Some(&["numberOfOccurrences"]),
+			_ => None,
+		};
+		if let Some(needed) = range {
+			Self::keep(&mut recurrence["range"], &[
+				&["type", "startDate", "recurrenceTimeZone"],
+				needed,
+			]);
+		}
 		recurrence.xok()
+	}
+
+	/// Drop each property of `part` that none of `names` has.
+	fn keep(part: &mut Json, names: &[&[&str]]) {
+		if let Some(fields) = part.as_object_mut() {
+			fields.retain(|field, _| {
+				names.iter().any(|names| names.contains(&field.as_str()))
+			});
+		}
 	}
 
 	fn name(day: &Weekday) -> &'static str {
@@ -277,5 +321,38 @@ mod test {
 			panic!("no rule holds it");
 		};
 		kept.as_str().xpect_contains("relativeMonthly");
+	}
+
+	/// As the response of
+	/// <https://learn.microsoft.com/en-us/graph/api/user-post-events> answers
+	/// a series, every property filled.
+	#[beet::test]
+	fn moves_with_only_what_its_kinds_go_by() {
+		let day = Date::parse("2027-05-03").unwrap();
+		let first = EventSpan::Days(DateRange::days(day, day).unwrap());
+		let answered = json!({
+			"pattern": {
+				"type": "weekly", "interval": 1, "month": 0, "dayOfMonth": 0,
+				"daysOfWeek": ["monday"], "firstDayOfWeek": "sunday",
+				"index": "first",
+			},
+			"range": {
+				"type": "noEnd", "startDate": "2027-03-01",
+				"endDate": "0001-01-01", "numberOfOccurrences": 0,
+				"recurrenceTimeZone": "UTC",
+			},
+		});
+		OutlookRecurrence::moved(answered, &first, "UTC")
+			.unwrap()
+			.xpect_eq(json!({
+				"pattern": {
+					"type": "weekly", "interval": 1,
+					"daysOfWeek": ["monday"], "firstDayOfWeek": "sunday",
+				},
+				"range": {
+					"type": "noEnd", "startDate": "2027-05-03",
+					"recurrenceTimeZone": "UTC",
+				},
+			}));
 	}
 }
