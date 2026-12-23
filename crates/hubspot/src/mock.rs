@@ -754,7 +754,11 @@ impl VendorMock for MockHubSpot {
 		})
 	}
 
-	fn refuse(&self, _: &Request, refusal: MockRefusal) -> Option<Response> {
+	fn refuse(
+		&self,
+		request: &Request,
+		refusal: MockRefusal,
+	) -> Option<Response> {
 		let limited = |policy: &str| {
 			let (status, mut body) = refused(
 				StatusCode::TOO_MANY_REQUESTS,
@@ -791,13 +795,23 @@ impl VendorMock for MockHubSpot {
 				"You do not have permission.",
 			),
 			// by its [headers](https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines),
-			// none of which says when to ask again but by its interval
+			// none of which says when to ask again but by its interval, and
+			// search answers with none of them, so there `retry-after` stands
+			// in for the wait
 			MockRefusal::Throttled { wait } => {
 				let mut response = limited("TEN_SECONDLY_ROLLING");
-				response.parts.headers.set_raw(
-					"X-HubSpot-RateLimit-Interval-Milliseconds",
-					&wait.as_millis().to_string(),
-				);
+				let is_search =
+					request.path().last().is_some_and(|part| part == "search");
+				let (name, value) = match is_search {
+					true => {
+						("retry-after", wait.as_secs_f64().ceil().to_string())
+					}
+					false => (
+						"X-HubSpot-RateLimit-Interval-Milliseconds",
+						wait.as_millis().to_string(),
+					),
+				};
+				response.parts.headers.set_raw(name, &value);
 				return response.xsome();
 			}
 			MockRefusal::QuotaSpent => return limited("DAILY").xsome(),
