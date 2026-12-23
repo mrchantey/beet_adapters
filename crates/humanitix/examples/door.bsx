@@ -1,0 +1,23 @@
+<!--
+The door of an event on Humanitix as commands: who is expected, how many have
+come, and one of them let in. Store the host's key
+(`crates/humanitix/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/humanitix/examples/door.bsx accounts/login host
+    just cli --entry=crates/humanitix/examples/door.bsx ticketing/attendees/<event id>
+    just cli --entry=crates/humanitix/examples/door.bsx humanitix/check-in/<attendee id>
+
+The key is kept as `HOST_HUMANITIX` in the secrets document beside this file. A
+ticket is handed on by `humanitix/transfer`, which is left out as it writes to
+people.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<HumanitixAccount bx:ref="host" name="host" secret="HOST_HUMANITIX"/>
+	<FsStore path="target/humanitix" {(JsonTableStore, PackageTableStore)}>
+		<Humanitix account=$entity:host verbs=["ticketing", "humanitix/check-in", "humanitix/check-out"]/>
+	</FsStore>
+</Router>
+</CliServer>

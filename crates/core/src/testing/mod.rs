@@ -48,6 +48,7 @@ mod social_suite;
 mod staff_suite;
 mod stays_suite;
 mod task_suite;
+mod ticketing_suite;
 mod vendor_mock;
 mod vendor_threads_suite;
 
@@ -76,5 +77,6 @@ pub use social_suite::*;
 pub use staff_suite::*;
 pub use stays_suite::*;
 pub use task_suite::*;
+pub use ticketing_suite::*;
 pub use vendor_mock::*;
 pub use vendor_threads_suite::*;

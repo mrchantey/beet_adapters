@@ -44,6 +44,16 @@ impl MockScene {
 		self.only::<ProductHook>("a hook", |_| true).await
 	}
 
+	/// What the one product in it lands for verbs of its own, by
+	/// [`ProductMount::own`].
+	///
+	/// # Errors
+	/// Errors where no product in it lands one, or several do.
+	pub async fn own<T: Component + Clone>(&self) -> Result<T> {
+		self.only::<T>(&TypeName::of::<T>().to_string(), |_| true)
+			.await
+	}
+
 	/// The app is no task of its own, since bevy's local pool runs whatever is
 	/// ready before going on, and an app always is.
 	pub(super) async fn run<T, Fut>(

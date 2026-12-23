@@ -26,6 +26,18 @@ impl<T> Paged<T> {
 		}
 	}
 
+	/// This page, each item through `func`, or the first error of one.
+	pub fn try_map<O>(
+		self,
+		func: impl FnMut(T) -> Result<O>,
+	) -> Result<Paged<O>> {
+		Paged {
+			items: self.items.into_iter().map(func).collect::<Result<_>>()?,
+			next: self.next,
+		}
+		.xok()
+	}
+
 	/// Every item, `ask` called until no `next` is named. Ends after the first
 	/// error.
 	pub fn stream<F>(ask: F) -> impl Stream<Item = Result<T>>

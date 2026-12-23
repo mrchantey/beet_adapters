@@ -1,0 +1,23 @@
+<!--
+The events of one host on Humanitix as commands: what is on, what each sells,
+who bought and who is coming. Store their key (`crates/humanitix/README.md`),
+then run it through this repo's binary:
+
+    just cli --entry=crates/humanitix/examples/events.bsx accounts/login host
+    just cli --entry=crates/humanitix/examples/events.bsx ticketing/events
+    just cli --entry=crates/humanitix/examples/events.bsx ticketing/attendees/<event id>
+    just cli --entry=crates/humanitix/examples/events.bsx changes/poll
+
+The key is kept as `HOST_HUMANITIX` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<HumanitixAccount bx:ref="host" name="host" secret="HOST_HUMANITIX"/>
+	<FsStore path="target/humanitix" {(JsonTableStore, PackageTableStore)}>
+		<Humanitix account=$entity:host verbs=["ticketing", "orders"] watch=["attendees", "orders"]/>
+	</FsStore>
+</Router>
+</CliServer>
