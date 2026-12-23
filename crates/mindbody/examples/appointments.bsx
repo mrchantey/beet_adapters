@@ -1,0 +1,22 @@
+<!--
+What a business on Mindbody can be booked for as commands, and booking it. Store
+its key and a login (`crates/mindbody/README.md`), then run it through this
+repo's binary:
+
+    just cli --entry=crates/mindbody/examples/appointments.bsx accounts/login studio
+    just cli --entry=crates/mindbody/examples/appointments.bsx appointments/services
+    just cli --entry=crates/mindbody/examples/appointments.bsx appointments/slots/<service id> --days=2026-12-24/2026-12-31
+
+The key is kept as `STUDIO_MINDBODY` in the secrets document beside this file,
+and the login as `STUDIO_STAFF`. `site` is the sandbox everybody shares.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MindbodyAccount bx:ref="studio" name="studio" secret="STUDIO_MINDBODY" login="STUDIO_STAFF" site=-99/>
+	<FsStore path="target/mindbody" {(JsonTableStore, PackageTableStore)}>
+		<Mindbody account=$entity:studio verbs=["appointments"]/>
+	</FsStore>
+</Router>
+</CliServer>

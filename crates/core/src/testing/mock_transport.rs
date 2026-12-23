@@ -26,6 +26,8 @@ pub struct MockTransport {
 	pub(super) facts: BTreeMap<SmolStr, SmolStr>,
 	/// What its token endpoint says it grants, `None` where it does not say.
 	scope: Option<SmolStr>,
+	/// Where a token is asked for by a call of the vendor's own.
+	trade: Option<SmolStr>,
 	state: Arc<Mutex<MockState>>,
 }
 
@@ -52,6 +54,7 @@ impl MockTransport {
 			secrets: default(),
 			facts: default(),
 			scope: default(),
+			trade: default(),
 			state: default(),
 		}
 	}
@@ -82,6 +85,14 @@ impl MockTransport {
 	/// between spaces, by which [`VendorAccount::require`] refuses the rest.
 	pub fn with_scope(mut self, scope: impl Into<SmolStr>) -> Self {
 		self.scope = Some(scope.into());
+		self
+	}
+
+	/// The path a [`TokenTrade`] asks, which the mock answers itself. As at an
+	/// OAuth token endpoint a token asked for there is counted, and no
+	/// [`MockFault`] is met.
+	pub fn with_trade(mut self, path: impl Into<SmolStr>) -> Self {
+		self.trade = Some(path.into());
 		self
 	}
 
@@ -164,7 +175,7 @@ impl MockTransport {
 		// 1. the request, its body read whole
 		let (parts, body) = request.into_parts();
 		let body = body.into_bytes().await?;
-		// 2. a token, answered as RFC 6749 has it
+		// 2. a token, answered as RFC 6749 has it, or as the vendor does
 		if MockToken::is_asked(&body) {
 			let count = {
 				let mut state = self.state();
@@ -177,6 +188,17 @@ impl MockTransport {
 				state.tokens
 			};
 			return MockToken::answer(count, self.scope.as_ref());
+		}
+		if self.trade.as_deref() == Some(&*self.call(&parts, &body).path) {
+			self.state().calls.push(MockCall {
+				action: MockToken::ACTION.into(),
+				body: default(),
+				..self.call(&parts, &body)
+			});
+			return self
+				.mock
+				.answer(Request::from_parts(parts, body.into()))
+				.await;
 		}
 		// 3. the fault it meets
 		let fault = {

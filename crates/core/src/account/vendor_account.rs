@@ -386,6 +386,14 @@ impl VendorAccount {
 					transport.clone(),
 				)))
 			}
+			SignIn::Traded(trade) => {
+				let api = tag.api(Arc::new(NoAuth))?;
+				let api = match &transport {
+					Some(transport) => api.with_transport(transport.clone()),
+					None => api,
+				};
+				Credential::Custom(Arc::new(TradedAuth::new(trade, api)))
+			}
 			SignIn::Custom(auth) => Credential::Custom(auth),
 		};
 		let tag = Arc::new(tag);

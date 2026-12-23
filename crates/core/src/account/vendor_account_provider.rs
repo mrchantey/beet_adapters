@@ -75,6 +75,8 @@ pub enum SignIn {
 		/// [`VendorAccount::require`], ie `offline_access`.
 		scopes: ScopeSet,
 	},
+	/// A key or a login traded for a token by a call of the vendor's own.
+	Traded(Arc<dyn TokenTrade>),
 	/// Any other, ie a signed assertion, or two credentials on one request.
 	Custom(Arc<dyn RequestAuth>),
 }
