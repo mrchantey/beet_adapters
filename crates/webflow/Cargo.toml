@@ -9,6 +9,8 @@ description = "Webflow for Beet: a site's articles and forms"
 [dependencies]
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }
+# an upload is told by its md5
+md-5 = { version = "0.11", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

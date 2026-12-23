@@ -1,0 +1,26 @@
+<!--
+The posts of a Webflow site as commands: what there is, and one published or
+taken down once a person allows it. Make a site token, name your own collection
+below (`crates/webflow/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/webflow/examples/articles.bsx accounts/login studio
+    just cli --entry=crates/webflow/examples/articles.bsx articles/list
+    just cli --entry=crates/webflow/examples/articles.bsx articles/publish/<article id>
+    just cli --entry=crates/webflow/examples/articles.bsx changes/poll
+
+`articles/save` reads a JSON body, so it is for a tool or a server to call. The
+token is kept as `STUDIO_WEBFLOW` in the secrets document beside this file, and
+what was created and what was seen beneath `target/webflow`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<WebflowAccount bx:ref="studio" name="studio" secret="STUDIO_WEBFLOW"/>
+	<FsStore path="target/webflow" {(JsonTableStore, PackageTableStore)}>
+		<Webflow account=$entity:studio collection="Blog Posts" cover="Main Image"
+			verbs=["articles", "articles/save", "articles/publish", "articles/unpublish", "articles/remove"] watch=["articles"]/>
+	</FsStore>
+</Router>
+</CliServer>

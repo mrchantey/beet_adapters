@@ -1294,6 +1294,7 @@ version = "0.1.0"
 dependencies = [
  "beet",
  "beet_adapters_core",
+ "md-5",
  "serde",
  "serde_json",
 ]
