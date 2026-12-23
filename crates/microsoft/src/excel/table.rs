@@ -120,65 +120,48 @@ impl BookTable {
 		row.xok()
 	}
 
-	/// The request adding `rows` at the end: of a table by Excel itself
-	/// ([Create TableRow](https://learn.microsoft.com/en-us/graph/api/table-post-rows)),
-	/// and of a sheet beneath its last, at `end`.
-	pub fn append(&self, end: usize, rows: &[Vec<Json>]) -> BookCall {
-		let body = json!({ "values": rows });
+	/// Excel's own id of it, by which it adds and removes a row itself.
+	///
+	/// # Errors
+	/// Errors for a sheet, which is only read.
+	fn id(&self) -> Result<&SmolStr> {
 		match &self.place {
-			BookPlace::Table(id) => {
-				BookCall::new("append rows", HttpMethod::Post, [
-					"tables", id, "rows",
-				])
-				.with_body(body)
-			}
-			BookPlace::Sheet(_) => {
-				self.write("append rows", end..end + rows.len(), body)
-			}
+			BookPlace::Table(id) => id.xok(),
+			BookPlace::Sheet(_) => bevybail!("`{}` is no table", self.name),
 		}
+	}
+
+	/// The request adding `rows` at the end
+	/// ([Create TableRow](https://learn.microsoft.com/en-us/graph/api/table-post-rows)).
+	pub fn append(&self, rows: &[Vec<Json>]) -> Result<BookCall> {
+		BookCall::new("append rows", HttpMethod::Post, [
+			"tables",
+			self.id()?,
+			"rows",
+		])
+		.with_body(json!({ "values": rows }))
+		.xok()
 	}
 
 	/// The request writing some of a row's cells
 	/// ([Update range](https://learn.microsoft.com/en-us/graph/api/range-update)).
 	pub fn update(&self, row: usize, cells: &[Json]) -> BookCall {
-		self.write("update row", row..row + 1, json!({ "values": [cells] }))
+		let range = CellRange::new(row..row + 1, self.cells.clone());
+		BookCall::range("update row", HttpMethod::Patch, &self.sheet, &range)
+			.with_body(json!({ "values": [cells] }))
 	}
 
-	fn write(
-		&self,
-		action: &'static str,
-		rows: Range<usize>,
-		body: Json,
-	) -> BookCall {
-		let range = CellRange::new(rows, self.cells.clone());
-		BookCall::range(action, HttpMethod::Patch, &self.sheet, &range)
-			.with_body(body)
-	}
-
-	/// The request removing a row: of a table no more than is its own
-	/// ([Delete row](https://learn.microsoft.com/en-us/graph/api/tablerow-delete)),
-	/// and a whole one of a sheet
-	/// ([Range: delete](https://learn.microsoft.com/en-us/graph/api/range-delete)).
-	pub fn remove(&self, row: usize) -> BookCall {
-		const ACTION: &str = "remove row";
-		match &self.place {
-			BookPlace::Table(id) => {
-				let index = (row - self.body.start).to_string();
-				BookCall::new(ACTION, HttpMethod::Delete, [
-					"tables", id, "rows", &index,
-				])
-			}
-			BookPlace::Sheet(id) => {
-				let whole = format!("range(address='{0}:{0}')", row + 1);
-				BookCall::new(ACTION, HttpMethod::Post, [
-					"worksheets",
-					id,
-					&whole,
-					"delete",
-				])
-				.with_body(json!({ "shift": "Up" }))
-			}
-		}
+	/// The request removing a row, no more than is the table's own
+	/// ([Delete row](https://learn.microsoft.com/en-us/graph/api/tablerow-delete)).
+	pub fn remove(&self, row: usize) -> Result<BookCall> {
+		let index = (row - self.body.start).to_string();
+		BookCall::new("remove row", HttpMethod::Delete, [
+			"tables",
+			self.id()?,
+			"rows",
+			&index,
+		])
+		.xok()
 	}
 }
 

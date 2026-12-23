@@ -367,19 +367,6 @@ impl BookState {
 				}
 				Ok((200, sheet.range(&range)))
 			}
-			// api/range-delete
-			(Post, ["worksheets", id, range, "delete"]) => {
-				assert_eq!(body, json!({ "shift": "Up" }));
-				let row = range
-					.strip_prefix("range(address='")
-					.and_then(|range| range.strip_suffix("')"))
-					.and_then(|range| range.split_once(':'))
-					.filter(|(first, last)| first == last)
-					.and_then(|(row, _)| row.parse::<usize>().ok())
-					.ok_or(INVALID)?;
-				self.sheet(id)?.shift(row - 1, 0..usize::MAX, false);
-				Ok((204, Json::Null))
-			}
 			// api/table-get
 			(Get, ["tables", id]) => {
 				let table = self.with_table(id)?.table.as_ref().unwrap();
@@ -784,14 +771,29 @@ async fn with_tables<Fut>(
 		.unwrap();
 }
 
+/// It is only read, saying how to have it written to, and stands as it was.
 #[beet::test(timeout_ms = 120_000)]
 async fn a_sheet_conforms() {
 	let mock = ExcelMock::new(false);
 	let ids = mock.ids(false);
-	with_tables(&mock, |scene, tables| {
-		SharedTables::run(tables, scene.mock, ids)
+	let cells = mock.state().sheets[0].cells.clone();
+	with_tables(&mock, |scene, tables| async move {
+		let table = ids.table.clone();
+		SharedTables::run(tables.clone(), scene.mock, ids).await?;
+		tables
+			.append(
+				table,
+				vec![Map::new([("Name", "Wren")])],
+				CallToken::mint(),
+			)
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("choose Insert, Table");
+		OK
 	})
 	.await;
+	(mock.state().sheets[0].cells == cells).xpect_true();
 }
 
 #[beet::test(timeout_ms = 120_000)]
