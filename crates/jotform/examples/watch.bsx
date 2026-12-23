@@ -1,0 +1,23 @@
+<!--
+What is submitted to any form of one Jotform account, and what is edited after.
+Store its key (`crates/jotform/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/jotform/examples/watch.bsx accounts/login studio
+    just cli --entry=crates/jotform/examples/watch.bsx changes/poll
+    just cli --entry=crates/jotform/examples/watch.bsx forms/response/251234567890123/<response id>
+
+The key is kept as `STUDIO_JOTFORM` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<JotformAccount bx:ref="studio" name="studio" secret="STUDIO_JOTFORM"/>
+	<FsStore path="target/jotform" {(JsonTableStore, PackageTableStore)}>
+		<Jotform account=$entity:studio zone="America/New_York"
+			verbs=["forms/response"] watch=["form-responses"]/>
+	</FsStore>
+</Router>
+</CliServer>
