@@ -7,10 +7,20 @@ license.workspace = true
 description = "IMAP and SMTP for Beet: any mailbox that speaks them"
 
 [dependencies]
+base64 = { workspace = true }
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+
+# the connection itself, encrypted by what beet's own is: ring and never
+# aws-lc-rs, since two providers at once panic
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+futures-rustls = { version = "0.26", default-features = false, features = [
+	"ring",
+	"logging",
+	"tls12",
+] }
 
 [dev-dependencies]
 # the tests load every example scene over a mock
@@ -25,6 +35,8 @@ beet = { workspace = true, features = [
 	"fs",
 ] }
 beet_adapters_core = { workspace = true, features = ["testing"] }
+# an account of its own may be read by IMAP too
+beet_adapters_google = { workspace = true }
 
 # the beet harness main is `beet::test_main!()` in `lib.rs`
 [lib]

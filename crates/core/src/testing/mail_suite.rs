@@ -403,12 +403,20 @@ impl MailSuite {
 		let sent = self.count(Self::SENT, title.clone()).await?;
 		self.expect("create draft", "draft unsent", sent == 0)?;
 		// 2. sent, and a draft no more
-		let sent = handle.send_draft(draft, CallToken::mint()).await;
-		let sent = checks.ok("send draft", sent)?;
-		self.expect_kept("send draft", Self::SENT, &sent, &mail)
+		let sends = handle.supports(MailAbility::Send);
+		let sent = checks
+			.ability(
+				"send draft",
+				sends,
+				handle.send_draft(draft, CallToken::mint()),
+			)
 			.await?;
-		let left = self.count(Self::DRAFTS, title).await?;
-		self.expect("send draft", "draft's removal", left == 0)?;
+		if let Some(sent) = sent {
+			self.expect_kept("send draft", Self::SENT, &sent, &mail)
+				.await?;
+			let left = self.count(Self::DRAFTS, title).await?;
+			self.expect("send draft", "draft's removal", left == 0)?;
+		}
 		// 3. each once
 		checks
 			.act(
@@ -420,6 +428,9 @@ impl MailSuite {
 				|act| self.count(Self::DRAFTS, Self::title(act)),
 			)
 			.await?;
+		if !sends {
+			return OK;
+		}
 		// made beforehand, so that no fault is spent on making one
 		let first = checks.next_act() + 1;
 		let mut ready = Vec::with_capacity(Self::DRAFTS_READY);

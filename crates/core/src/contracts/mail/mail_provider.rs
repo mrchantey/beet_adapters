@@ -75,6 +75,7 @@ pub trait MailProvider: ProductProvider {
 )]
 pub enum MailAbility {
 	Send,
+	/// Keeps one, and sends it where it has [`Self::Send`].
 	Drafts,
 	Threads,
 	/// A [`MailSearch`] naming no folder.

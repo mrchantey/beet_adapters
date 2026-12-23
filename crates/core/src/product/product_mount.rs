@@ -163,8 +163,10 @@ impl ProductMount {
 		self.transported(ApiClient::new(self.product, base, auth, reader))
 	}
 
-	/// `client`, sent through the product's own transport or its account's.
-	fn transported(&self, client: ApiClient) -> Result<ApiClient> {
+	/// `client`, sent through whatever stands in for its vendor, else as it is:
+	/// for a product that speaks no HTTP, whose client has a transport of its
+	/// own.
+	pub fn transported(&self, client: ApiClient) -> Result<ApiClient> {
 		match &self.transport {
 			Some(transport) => client.with_transport(transport.clone()),
 			None => self.account()?.transported(client),

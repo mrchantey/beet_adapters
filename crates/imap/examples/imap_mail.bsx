@@ -1,0 +1,24 @@
+<!--
+Any mailbox from the command line. Name your own host and address below, then
+keep its password, or an app password where its host gives those, as
+`HOME_MAIL` in the `.env` beside this file or in the environment, and read:
+
+just cli --entry=crates/imap/examples/imap_mail.bsx mail/folders
+just cli --entry=crates/imap/examples/imap_mail.bsx mail/list
+just cli --entry=crates/imap/examples/imap_mail.bsx changes/poll
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<ChangeRoutes/>
+		<ImapAccount bx:ref="home" name="home" secret="HOME_MAIL"
+			user="ann@example.com" host="imap.example.com"
+			smtp="smtp.example.com"/>
+		<FsStore path="target/imap" {(JsonTableStore, PackageTableStore)}>
+			<Imap account=$entity:home
+				verbs=["mail", "mail/mark", "mail/move", "mail/draft"]
+				watch=["mail"]/>
+		</FsStore>
+	</Router>
+</CliServer>

@@ -161,6 +161,67 @@ impl OutgoingMail {
 	}
 }
 
+impl MimeMail {
+	/// A draft as it now stands, for SMTP: who it is from, everybody it is to,
+	/// and the message with no `Bcc`, dated now.
+	///
+	/// # Errors
+	/// Errors where it is from or to nobody, or to an address that is not one
+	/// alone.
+	pub fn to_smtp(&self) -> Result<(MailAddress, Vec<MailAddress>, Bytes)> {
+		let message =
+			MessageParser::default().parse(&self.mime[..]).ok_or_else(
+				|| bevyhow!("the draft `{}` is no MIME message", self.state.id),
+			)?;
+		// 1. whom its headers name
+		let from = Mime::addresses(message.from())
+			.into_iter()
+			.next()
+			.ok_or_else(|| {
+				bevyhow!("the draft `{}` is from nobody", self.state.id)
+			})?;
+		Mime::address(&from)?;
+		let mut recipients = Vec::<MailAddress>::new();
+		for address in [message.to(), message.cc(), message.bcc()]
+			.into_iter()
+			.flat_map(Mime::addresses)
+		{
+			Mime::address(&address)?;
+			if !recipients
+				.iter()
+				.any(|known| known.address == address.address)
+			{
+				recipients.push(address);
+			}
+		}
+		if recipients.is_empty() {
+			bevybail!("the draft `{}` is to nobody", self.state.id);
+		}
+		// 2. the rest as it is, byte for byte
+		let mut mime =
+			format!("Date: {}\r\n", Timestamp::now().format_rfc2822())
+				.into_bytes();
+		let mut is_headers = true;
+		let mut is_kept = true;
+		for line in self.mime.split_inclusive(|byte| *byte == b'\n') {
+			if is_headers && line.trim_ascii().is_empty() {
+				is_headers = false;
+			} else if is_headers && !matches!(line.first(), Some(b' ' | b'\t'))
+			{
+				// a line begun by a space goes on with the one before it
+				let name = line.split(|byte| *byte == b':').next();
+				let name = name.unwrap_or_default().trim_ascii();
+				is_kept = !name.eq_ignore_ascii_case(b"bcc")
+					&& !name.eq_ignore_ascii_case(b"date");
+			}
+			if !is_headers || is_kept {
+				mime.extend_from_slice(line);
+			}
+		}
+		(from, recipients, mime.into()).xok()
+	}
+}
+
 impl Mail {
 	/// Reads what the vendor holds.
 	pub(super) fn parse(mail: MimeMail) -> Result<Self> {
@@ -447,6 +508,53 @@ mod test {
 		received(reply.to_mime(&CallToken::mint()).unwrap())
 			.references
 			.xpect_eq(vec![first.message_id.unwrap()]);
+	}
+
+	#[beet::test]
+	fn a_draft_names_no_bcc() {
+		let state = MailState {
+			id: MailId::parse("1").unwrap(),
+			thread: None,
+			folders: Vec::new(),
+			received: Timestamp::now(),
+			read: true,
+			flagged: false,
+		};
+		let draft = |mime: &'static str| MimeMail {
+			state: state.clone(),
+			mime: Bytes::from_static(mime.as_bytes()),
+		};
+		let (from, recipients, mime) = draft(
+			"From: Ann <ann@example.com>\r\nBCC: finch@example.com,\r\n \
+			 robin@example.com\r\nTo: wren@example.com\r\nDate: Thu, 01 Jan \
+			 1970 00:00:00 +0000\r\nSubject: Tea\r\n\r\nBcc: is a word here\r\n",
+		)
+		.to_smtp()
+		.unwrap();
+		from.address.as_str().xpect_eq("ann@example.com");
+		recipients
+			.iter()
+			.map(|address| address.address.as_str())
+			.collect::<Vec<_>>()
+			.xpect_eq(vec![
+				"wren@example.com",
+				"finch@example.com",
+				"robin@example.com",
+			]);
+		String::from_utf8(mime.to_vec())
+			.unwrap()
+			.xpect_ends_with(
+				"From: Ann <ann@example.com>\r\nTo: \
+				 wren@example.com\r\nSubject: Tea\r\n\r\nBcc: is a word here\r\n",
+			)
+			.xpect_starts_with("Date: ")
+			.xnot()
+			.xpect_contains("1970");
+		draft("From: ann@example.com\r\n\r\nTo nobody\r\n")
+			.to_smtp()
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("is to nobody");
 	}
 
 	#[beet::test]

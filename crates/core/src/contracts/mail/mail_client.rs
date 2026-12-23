@@ -83,13 +83,17 @@ impl MailClient {
 		)
 	}
 
-	/// [`MailProvider::send_draft`], once for each token.
+	/// [`MailProvider::send_draft`], once for each token, which needs
+	/// [`MailAbility::Send`] too.
 	pub fn send_draft(
 		&self,
 		draft: DraftId,
 		token: CallToken,
 	) -> Reply<MailMessageId> {
-		if let Err(err) = self.require(MailAbility::Drafts) {
+		if let Err(err) = self
+			.require(MailAbility::Drafts)
+			.and_then(|()| self.require(MailAbility::Send))
+		{
 			return Box::pin(async move { Err(err.into()) });
 		}
 		let provider = self.provider.clone();
