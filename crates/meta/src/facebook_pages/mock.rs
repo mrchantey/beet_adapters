@@ -1,5 +1,6 @@
 //! [`FacebookMock`], a Page as its documentation has it, and the suite run over
 //! it.
+use crate::mock::*;
 use crate::prelude::*;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
@@ -58,90 +59,6 @@ struct StoredVideo {
 	asked: Option<usize>,
 }
 
-/// A refusal in the body of
-/// <https://developers.facebook.com/docs/graph-api/guides/error-handling>. No
-/// page gives the status beside each, which is assumed.
-struct MetaRefusal {
-	status: u16,
-	code: u32,
-	subcode: Option<u32>,
-	message: &'static str,
-}
-
-impl MetaRefusal {
-	const fn new(status: u16, code: u32, message: &'static str) -> Self {
-		Self {
-			status,
-			code,
-			subcode: None,
-			message,
-		}
-	}
-
-	const INVALID: Self = Self::new(400, 100, "Invalid parameter");
-	/// Its subcode is on no page, and assumed.
-	const NOT_FOUND: Self = Self {
-		subcode: Some(33),
-		..Self::new(
-			400,
-			100,
-			"Unsupported get request. Object with ID does not exist",
-		)
-	};
-
-	fn respond(&self) -> Response {
-		let mut error = json!({
-			"message": format!("(#{}) {}", self.code, self.message),
-			"type": "OAuthException",
-			"code": self.code,
-			"fbtrace_id": "EJplcsCHuLu",
-		});
-		if let Some(subcode) = self.subcode {
-			error["error_subcode"] = subcode.into();
-		}
-		Response::with_json(&json!({ "error": error }))
-			.unwrap()
-			.with_status(StatusCode::new(self.status))
-	}
-}
-
-/// The fields of a form, a file being one.
-struct Form(Vec<MultipartPart>);
-
-impl Form {
-	fn read(parts: &RequestParts, body: &[u8]) -> Result<Self, MetaRefusal> {
-		parts
-			.headers
-			.first_raw("content-type")
-			.filter(|content| content.starts_with("multipart/form-data"))
-			.and_then(|content| Multipart::parse(content, body).ok())
-			.map(|form| Self(form.into_parts()))
-			.ok_or(MetaRefusal::INVALID)
-	}
-	fn file(&self, name: &str) -> Result<Bytes, MetaRefusal> {
-		self.0
-			.iter()
-			.find(|part| part.name() == Some(name))
-			.filter(|part| part.filename().is_some())
-			.map(|part| part.media().bytes().clone())
-			.ok_or(MetaRefusal::INVALID)
-	}
-	fn text(&self, name: &str) -> Option<String> {
-		self.0
-			.iter()
-			.find(|part| part.name() == Some(name))
-			.map(|part| part.media().as_utf8().unwrap().to_string())
-	}
-	fn number<T: core::str::FromStr>(
-		&self,
-		name: &str,
-	) -> Result<T, MetaRefusal> {
-		self.text(name)
-			.and_then(|text| text.parse().ok())
-			.ok_or(MetaRefusal::INVALID)
-	}
-}
-
 impl StoredPost {
 	/// The `fields` asked for, and its id with any.
 	fn json(&self, parts: &RequestParts) -> Json {
@@ -152,7 +69,7 @@ impl StoredPost {
 			let value = match field {
 				"message" if self.message.is_empty() => continue,
 				"message" => self.message.as_str().into(),
-				"created_time" => Self::time(self.created).into(),
+				"created_time" => MetaRefusal::time(self.created).into(),
 				"permalink_url" => format!(
 					"https://www.facebook.com/{}",
 					self.id.replace('_', "/posts/")
@@ -170,13 +87,6 @@ impl StoredPost {
 			json[field] = value;
 		}
 		json
-	}
-
-	/// As every page's sample has one, ie `2019-01-02T18:31:28+0000`.
-	fn time(secs: i64) -> String {
-		Timestamp::from_secs(secs)
-			.format_iso8601_secs()
-			.replace('Z', "+0000")
 	}
 }
 
@@ -317,7 +227,7 @@ impl PageState {
 
 	/// `POST /{page-id}/photos`, unpublished
 	/// (<https://developers.facebook.com/docs/graph-api/reference/page/photos/>).
-	fn upload_photo(&mut self, form: &Form) -> Result<Json, MetaRefusal> {
+	fn upload_photo(&mut self, form: &MetaForm) -> Result<Json, MetaRefusal> {
 		let bytes = form.file("source")?;
 		if form.text("published").as_deref() != Some("false") {
 			return Err(MetaRefusal::INVALID);
@@ -342,7 +252,7 @@ impl PageState {
 	/// <https://developers.facebook.com/docs/graph-api/reference/page/videos/>
 	/// has them. No page walks through them, so which phase answers which is
 	/// assumed.
-	fn upload_video(&mut self, form: &Form) -> Result<Json, MetaRefusal> {
+	fn upload_video(&mut self, form: &MetaForm) -> Result<Json, MetaRefusal> {
 		let phase = form.text("upload_phase").ok_or(MetaRefusal::INVALID)?;
 		if phase == "start" {
 			let (id, session) = (self.next_id(), self.next_id());
@@ -505,13 +415,13 @@ impl FacebookMock {
 				state.publish(&new)
 			}
 			(_, HttpMethod::Post, ["v27.0", "me", "photos"]) => {
-				state.upload_photo(&Form::read(parts, body)?)
+				state.upload_photo(&MetaForm::read(parts, body)?)
 			}
 			(
 				"graph-video.facebook.com",
 				HttpMethod::Post,
 				["v27.0", "me", "videos"],
-			) => state.upload_video(&Form::read(parts, body)?),
+			) => state.upload_video(&MetaForm::read(parts, body)?),
 			(_, HttpMethod::Get, ["v27.0", id]) if id.contains('_') => state
 				.posts
 				.iter()
@@ -531,21 +441,8 @@ impl VendorMock for FacebookMock {
 		let this = self.clone();
 		Box::pin(async move {
 			let (parts, body) = request.into_parts();
-			let is_known = parts
-				.headers
-				.first_raw("authorization")
-				.and_then(|sent| sent.strip_prefix("Bearer "))
-				.is_some_and(|sent| {
-					sent.starts_with(MockTransport::CREDENTIAL)
-				});
-			if !is_known {
-				return MetaRefusal::new(
-					401,
-					190,
-					"Invalid OAuth 2.0 Access Token",
-				)
-				.respond()
-				.xok();
+			if let Err(refusal) = MetaRefusal::check_token(&parts) {
+				return refusal.respond().xok();
 			}
 			let body = body.into_bytes().await?;
 			match this.reply(&parts, &body) {
@@ -555,59 +452,8 @@ impl VendorMock for FacebookMock {
 		})
 	}
 
-	/// By <https://developers.facebook.com/docs/graph-api/guides/error-handling>
-	/// and
-	/// <https://developers.facebook.com/docs/graph-api/overview/rate-limiting>.
 	fn refuse(&self, _: &Request, refusal: MockRefusal) -> Option<Response> {
-		match refusal {
-			MockRefusal::LapsedToken => MetaRefusal {
-				subcode: Some(463),
-				..MetaRefusal::new(401, 190, "Access token has expired")
-			},
-			MockRefusal::RefusedScope => MetaRefusal::new(
-				403,
-				283,
-				"Requires extended permission: pages_read_engagement",
-			),
-			MockRefusal::Forbidden => MetaRefusal::new(
-				400,
-				368,
-				"The action attempted has been deemed abusive or is otherwise \
-				 disallowed",
-			),
-			// it is told in whole minutes, so never as seconds
-			MockRefusal::Throttled { wait } if wait.as_secs() < 60 => {
-				return None;
-			}
-			MockRefusal::Throttled { wait } => {
-				let usage = json!({ (Self::PAGE_ID): [{
-					"type": "pages",
-					"call_count": 100,
-					"total_cputime": 25,
-					"total_time": 25,
-					"estimated_time_to_regain_access": wait.as_secs() / 60,
-				}]});
-				return MetaRefusal::new(
-					400,
-					80001,
-					"There have been too many calls to this Page account. Wait \
-					 a bit and try again.",
-				)
-				.respond()
-				.with_header("x-business-use-case-usage", &usage.to_string())
-				.xsome();
-			}
-			MockRefusal::NotFound => MetaRefusal::NOT_FOUND,
-			MockRefusal::Unavailable => {
-				MetaRefusal::new(500, 2, "Service temporarily unavailable")
-			}
-			// on no page
-			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => {
-				return None;
-			}
-		}
-		.respond()
-		.xsome()
+		MetaRefusal::answer(refusal, "pages", 80001, Self::PAGE_ID)
 	}
 
 	/// Nothing here is watched.

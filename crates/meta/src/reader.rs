@@ -10,11 +10,11 @@ use std::collections::BTreeMap;
 /// |---|---|
 /// | 102, 104, 190 | [`Unauthorized`](ApiFailureKind::Unauthorized) |
 /// | 10, 200 to 299 | [`MissingScope`](ApiFailureKind::MissingScope) |
-/// | 3, 368, 1 with subcode 2853006 | [`Forbidden`](ApiFailureKind::Forbidden) |
+/// | 3, 368, 551, 1 with subcode 2853006, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
 /// | 4, 17, 32, 341, 613, 80000 to 80014 | [`Throttled`](ApiFailureKind::Throttled) |
 /// | 1, 2 | [`Unavailable`](ApiFailureKind::Unavailable) |
 /// | 506 | [`Conflict`](ApiFailureKind::Conflict) |
-/// | 100 with subcode 33 | [`NotFound`](ApiFailureKind::NotFound) |
+/// | 100 with subcode 33 or 2018001 | [`NotFound`](ApiFailureKind::NotFound) |
 /// | 100, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
 /// | any other | as its status reads |
 ///
@@ -56,6 +56,12 @@ impl MetaError {
 	/// The person behind the token may not see what was asked for (the same
 	/// page).
 	const NO_ROLE: u32 = 2853006;
+	/// The time to answer somebody ran out
+	/// ([Messenger error codes](https://developers.facebook.com/docs/messenger-platform/reference/send-api/error-codes)).
+	const PAST_WINDOW: [u32; 3] = [2018278, 2018065, 2534022];
+	/// The person cannot be written to, by their own settings, their region's
+	/// rules or another app holding the conversation (the same page).
+	const UNREACHABLE: [u32; 4] = [2018108, 2018300, 2018336, 1545041];
 
 	/// `None` for a code its status explains.
 	fn kind(&self) -> Option<ApiFailureKind> {
@@ -65,15 +71,21 @@ impl MetaError {
 			200 if Self::UNSUPPORTED.contains(&subcode) => {
 				ApiFailureKind::Invalid
 			}
+			10 | 200
+				if Self::PAST_WINDOW.contains(&subcode)
+					|| Self::UNREACHABLE.contains(&subcode) =>
+			{
+				ApiFailureKind::Forbidden
+			}
 			10 | 200..=299 => ApiFailureKind::MissingScope,
 			1 if subcode == Self::NO_ROLE => ApiFailureKind::Forbidden,
-			3 | 368 => ApiFailureKind::Forbidden,
+			3 | 368 | 551 => ApiFailureKind::Forbidden,
 			4 | 17 | 32 | 341 | 613 | 80000..=80014 => {
 				ApiFailureKind::Throttled
 			}
 			1 | 2 => ApiFailureKind::Unavailable,
 			506 => ApiFailureKind::Conflict,
-			100 if subcode == 33 => ApiFailureKind::NotFound,
+			100 if matches!(subcode, 33 | 2018001) => ApiFailureKind::NotFound,
 			100 => ApiFailureKind::Invalid,
 			_ => return None,
 		}
@@ -97,6 +109,14 @@ impl MetaError {
 }
 
 impl MetaReader {
+	/// Whether `code`, a failure's, says that nothing may be sent until the
+	/// other side writes again.
+	pub fn is_past_window(code: &str) -> bool {
+		MetaError::PAST_WINDOW
+			.iter()
+			.any(|subcode| code == format!("10/{subcode}"))
+	}
+
 	/// When to ask again, by the longest wait of a business's uses
 	/// ([Rate limits](https://developers.facebook.com/docs/graph-api/overview/rate-limiting#headers-2)).
 	/// `None` for a limit of the app's own, whose header names no time.
@@ -181,6 +201,10 @@ mod test {
 			(506, None, ApiFailureKind::Conflict),
 			(100, None, ApiFailureKind::Invalid),
 			(100, Some(33), ApiFailureKind::NotFound),
+			(100, Some(2018001), ApiFailureKind::NotFound),
+			(10, Some(2018278), ApiFailureKind::Forbidden),
+			(200, Some(1545041), ApiFailureKind::Forbidden),
+			(200, Some(2018028), ApiFailureKind::MissingScope),
 			// on no page, so as a `400` reads
 			(324, None, ApiFailureKind::Invalid),
 		] {

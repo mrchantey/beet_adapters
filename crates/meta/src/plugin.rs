@@ -14,6 +14,8 @@ impl Plugin for MetaPlugin {
 			.register_type::<MetaAccount>();
 		#[cfg(feature = "facebook_pages")]
 		app.register_type::<FacebookPages>();
+		#[cfg(feature = "messenger")]
+		app.register_type::<Messenger>();
 	}
 }
 
@@ -21,16 +23,25 @@ impl Plugin for MetaPlugin {
 mod test {
 	use super::*;
 
-	/// Every tag and prop of an example resolves.
-	#[cfg(feature = "facebook_pages")]
-	#[beet::test]
-	fn examples_load() {
+	/// Load `markup` as an entry does, failing on any tag or spread nothing
+	/// registers.
+	fn load(markup: &str) {
 		let mut app = App::new();
 		app.add_plugins((BeetPlugins, MetaPlugin));
-		BsxParser::spawn_checked(
-			app.world_mut(),
-			include_str!("../examples/facebook_pages_social.bsx"),
-		)
-		.unwrap();
+		BsxParser::spawn_checked(app.world_mut(), markup).unwrap();
+	}
+
+	#[cfg(feature = "facebook_pages")]
+	#[beet::test]
+	fn facebook_pages_loads() {
+		load(include_str!("../examples/facebook_pages_social.bsx"));
+	}
+
+	#[cfg(feature = "messenger")]
+	#[beet::test]
+	fn messenger_loads() {
+		load(include_str!("../examples/messenger_threads.bsx"));
+		load(include_str!("../examples/messenger_chatbot.bsx"));
+		load(include_str!("../examples/templates/VendorThread.bsx"));
 	}
 }

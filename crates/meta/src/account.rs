@@ -22,6 +22,10 @@ pub struct MetaAccount {
 	/// request not proven with it, so each is where it is given.
 	#[reflect(default)]
 	pub app_secret: Option<SmolStr>,
+	/// The app's id, beside its secret in the dashboard. With both a product
+	/// may have Meta post to it, by `changes/register`.
+	#[reflect(default)]
+	pub app_id: Option<SmolStr>,
 }
 
 impl MetaAccount {
@@ -134,6 +138,7 @@ mod test {
 			name: "garden".into(),
 			secret: "PAGE".into(),
 			app_secret: app_secret.map(SmolStr::new),
+			app_id: None,
 		}
 	}
 

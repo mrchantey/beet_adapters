@@ -1,0 +1,19 @@
+<!--
+The thread `messenger_chatbot.bsx` holds open for each person who writes to the
+Page. The route mounts and names it, so a message continues its conversation,
+and says each message in it. A turn ends once the agent answers without calling a
+function, and the next waits for a message.
+-->
+<Thread {Sequence}>
+	<CreateActor name="System" kind="System">
+		<CreatePost text="You answer the people who write to a community garden's Facebook Page. Say that you are an automated assistant as a conversation begins, and answer briefly, in plain text."/>
+	</CreateActor>
+	<Repeat>
+		<Sequence>
+			<Entity {UserInput}/>
+			<RepeatWhileFunctionCallOutput>
+				<CreateActor name="Garden" kind="Agent" {ModelStreamer{provider:OpenAi}}/>
+			</RepeatWhileFunctionCallOutput>
+		</Sequence>
+	</Repeat>
+</Thread>

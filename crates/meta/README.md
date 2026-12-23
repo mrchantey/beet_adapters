@@ -7,6 +7,7 @@ This crate is not Meta's, nor endorsed by it. Meta's names say what it works wit
 | Feature | Product | Contracts | Status |
 |---|---|---|---|
 | `facebook_pages` | [Facebook Pages](src/facebook_pages/README.md) | `social` | mocked |
+| `messenger` | [Messenger](src/messenger/README.md) | `vendor-threads` | mocked |
 
 `mocked` means tested against a stand-in written from the vendor's documentation, and never yet against Meta.
 
@@ -24,7 +25,7 @@ A `<MetaAccount/>` holds an access token of an app you make, one account for eac
 	secret="GARDEN_PAGE" app_secret="GARDEN_APP"/>
 ```
 
-`app_secret` names the secret holding the app's own secret, found in the dashboard under *App settings*. It may be left out. Where it is given, each request is [proven with it](https://developers.facebook.com/docs/graph-api/guides/secure-requests), so the app can be set to refuse a token that was stolen, and it is what Meta's webhooks are checked against.
+`app_secret` names the secret holding the app's own secret, found in the dashboard under *App settings*. It may be left out. Where it is given, each request is [proven with it](https://developers.facebook.com/docs/graph-api/guides/secure-requests), so the app can be set to refuse a token that was stolen, and it is what Meta's webhooks are checked against. A product that hears by webhook needs `app_id` too, the app's id beside it.
 
 ## Worth knowing
 

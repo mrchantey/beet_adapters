@@ -72,6 +72,36 @@ impl PostMarkup {
 		self.write(0..self.text.len(), spans)
 	}
 
+	/// The words alone, for a vendor that shows no markup: a link is followed
+	/// by its url where its words are not that already.
+	pub fn to_plain(&self) -> String {
+		let mut links = self
+			.spans
+			.iter()
+			.filter_map(|span| match &span.mark {
+				PostMark::Link(url) => {
+					Some((span.range.clone(), url.to_string()))
+				}
+				_ => None,
+			})
+			.filter(|(range, url)| {
+				self.text
+					.get(range.clone())
+					.is_some_and(|words| words != url)
+			})
+			.collect::<Vec<_>>();
+		links.sort_by_key(|(range, _)| range.end);
+		let mut plain = String::new();
+		let mut start = 0;
+		for (range, url) in links {
+			plain.push_str(&self.text[start..range.end]);
+			plain.push_str(&format!(" ({url})"));
+			start = range.end;
+		}
+		plain.push_str(&self.text[start..]);
+		plain
+	}
+
 	/// `markdown` with each mention that `is_held` refuses only words, and
 	/// otherwise as it was written.
 	pub fn keep_mentions(
@@ -530,6 +560,20 @@ mod test {
 			})
 			.collect();
 		(markup.text, spans)
+	}
+
+	#[beet::test]
+	fn plain_text_keeps_where_a_link_goes() {
+		PostMarkup::parse(
+			"**Open** [late](https://example.com/hours), see \
+			 [https://example.com/](https://example.com/) `now`",
+		)
+		.to_plain()
+		.xpect_eq(
+			"Open late (https://example.com/hours), see \
+			 https://example.com/ now",
+		);
+		PostMarkup::plain("a * b").to_plain().xpect_eq("a * b");
 	}
 
 	#[beet::test]
