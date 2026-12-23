@@ -1,14 +1,15 @@
 //! [`GoogleUpload`], a file and what is said of it in one request.
 use beet::prelude::*;
 
-/// A file sent to an `upload/` path beside the JSON its method takes, as
-/// `multipart/related`
-/// ([Uploads](https://developers.google.com/workspace/gmail/api/guides/uploads)).
+/// A file sent to an `upload/` path beside the JSON its method takes
+/// ([Uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads)).
 pub(crate) struct GoogleUpload;
 
 impl GoogleUpload {
-	/// A `POST` to `path` of `about` and the `bytes`, a file of `media_type`.
-	pub fn post(
+	/// A request to `path` of `about` and the `bytes`, a file of `media_type`,
+	/// as `multipart/related`.
+	pub fn whole(
+		method: HttpMethod,
 		path: Url,
 		about: &impl Serialize,
 		media_type: &str,
@@ -30,12 +31,28 @@ impl GoogleUpload {
 			format!("\r\n--{boundary}--\r\n").as_bytes(),
 		]
 		.concat();
-		Request::post(path.with_param("uploadType", "multipart"))
+		Request::new(method, path.with_param("uploadType", "multipart"))
 			.with_header_raw(
 				"content-type",
 				&format!("multipart/related; boundary=\"{boundary}\""),
 			)
 			.with_body(body)
 			.xok()
+	}
+
+	/// A request to `path` of `about`, for the address to send a file of this
+	/// `length` to, which its `location` header answers.
+	#[cfg(feature = "google_drive")]
+	pub fn session(
+		method: HttpMethod,
+		path: Url,
+		about: &impl Serialize,
+		media_type: &str,
+		length: usize,
+	) -> Result<Request> {
+		Request::new(method, path.with_param("uploadType", "resumable"))
+			.with_header_raw("x-upload-content-type", media_type)
+			.with_header_raw("x-upload-content-length", &length.to_string())
+			.with_json_body(about)
 	}
 }

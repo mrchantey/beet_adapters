@@ -3,6 +3,9 @@ use super::*;
 use crate::prelude::*;
 use beet::exports::futures_lite::StreamExt;
 use beet::prelude::*;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
 
 /// What a mock holds for the suite of [`Calendars`].
 #[derive(Debug, Clone)]
@@ -51,7 +54,6 @@ impl ContractSuite for Calendars {
 			let suite = CalendarSuite {
 				zone: calendar.zone.clone(),
 				checks,
-				mock,
 				handle,
 				ids,
 			};
@@ -68,7 +70,7 @@ impl ContractSuite for Calendars {
 					suite.attendees().await?;
 					suite.conditions().await?;
 					suite.removes().await?;
-					suite.lost_replies().await?;
+					suite.settles().await?;
 				}
 				false => suite.writes_nothing().await?,
 			}
@@ -146,7 +148,6 @@ impl MockSeries {
 
 struct CalendarSuite {
 	checks: ContractChecks,
-	mock: MockTransport,
 	handle: Calendars,
 	ids: CalendarMockIds,
 	/// The calendar's own.
@@ -743,63 +744,110 @@ impl CalendarSuite {
 		self.expect("remove` of a series", "absence", left.is_empty())
 	}
 
-	/// A change whose reply is lost is done, or says that it may be, and is
-	/// never refused for having been done itself.
-	async fn lost_replies(&self) -> Result {
-		let settles = |what: &str, answer: Option<BevyError>| match answer {
-			None => OK,
-			Some(err)
-				if err.downcast_ref::<ApiError>().is_some_and(|err| {
-					err.failure.kind == ApiFailureKind::OutcomeUnknown
-				}) =>
-			{
-				OK
-			}
-			Some(err) => bevybail!(
-				"`{what}` lost its reply and answered neither that it was \
-				 done nor `OutcomeUnknown` but: {err}"
-			),
-		};
-		let Self { handle, ids, .. } = self;
+	/// A change whose reply is lost or malformed is done, or says that it may
+	/// be, and is never refused for having been done itself.
+	async fn settles(&self) -> Result {
+		let Self {
+			checks,
+			handle,
+			ids,
+			..
+		} = self;
+		// 1. an event for each act, changed only while it is at the revision it
+		// was created at where that is asked for
 		let calendar = || ids.calendar.clone();
+		let notice = self.notice();
+		let made =
+			Arc::new(Mutex::new(HashMap::<usize, CalendarEvent>::default()));
+		let ready = |act| -> Reply {
+			let (made, handle, calendar) =
+				(made.clone(), handle.clone(), calendar());
+			let new = self.new_event(act);
+			Box::pin(async move {
+				let token = CallToken::mint();
+				let event =
+					handle.create(calendar, new?, notice, token).await?;
+				made.lock()
+					.unwrap_or_else(PoisonError::into_inner)
+					.insert(act, event);
+				OK
+			})
+		};
+		let event = |act| {
+			made.lock()
+				.unwrap_or_else(PoisonError::into_inner)
+				.get(&act)
+				.cloned()
+				.ok_or_else(|| bevyhow!("no event was created for act {act}"))
+		};
+		let find = |act| -> Reply<Option<CalendarEvent>> {
+			let (event, handle, calendar) =
+				(event(act), handle.clone(), calendar());
+			Box::pin(async move { handle.event(calendar, event?.id).await })
+		};
 		let has = handle.supports(CalendarAbility::ConditionalWrites);
 		for is_guarded in [false].into_iter().chain(has.then_some(true)) {
-			let new = self.new_event(self.checks.next_act())?;
-			let created = self.create(new).await?;
-			let id = created.id.clone();
-			let guard = |event: CalendarEvent| match is_guarded {
-				true => event.revision,
+			let revision = move |event: &CalendarEvent| match is_guarded {
+				true => event.revision.clone(),
 				false => None,
 			};
-			// 1. an update
-			let title = "Lost and found".to_string();
-			let update = EventUpdate {
-				title: Some(title.clone()),
-				..default()
-			};
-			let revision = guard(created);
-			self.mock.fail_next(MockFault::LoseReply);
-			let answer = handle
-				.update(calendar(), id.clone(), update, revision, self.notice())
-				.await;
-			settles("update", answer.err())?;
-			self.mock.settle_faults();
-			let read = self.read("event", &id).await?;
-			self.expect("update", "title once its reply was lost", {
-				read.title == title
-			})?;
-			// 2. a removal
-			let revision = guard(read);
-			self.mock.fail_next(MockFault::LoseReply);
-			let answer = handle
-				.remove(calendar(), id.clone(), revision, self.notice())
-				.await;
-			settles("remove", answer.err())?;
-			self.mock.settle_faults();
-			let left = self.find(&id).await?;
-			self.expect("remove", "absence once its reply was lost", {
-				left.is_none()
-			})?;
+			// 2. another title
+			let title = |act| format!("Found again {act}");
+			checks
+				.settles(
+					"update",
+					ready,
+					|act| {
+						let (event, handle, calendar) =
+							(event(act), handle.clone(), calendar());
+						Box::pin(async move {
+							let event = event?;
+							let revision = revision(&event);
+							let update = EventUpdate {
+								title: Some(title(act)),
+								..default()
+							};
+							handle
+								.update(
+									calendar, event.id, update, revision,
+									notice,
+								)
+								.await
+						})
+					},
+					|act| {
+						let found = find(act);
+						Box::pin(async move {
+							found
+								.await?
+								.is_some_and(|event| event.title == title(act))
+								.xok()
+						})
+					},
+				)
+				.await?;
+			// 3. a removal
+			checks
+				.settles(
+					"remove",
+					ready,
+					|act| {
+						let (event, handle, calendar) =
+							(event(act), handle.clone(), calendar());
+						Box::pin(async move {
+							let event = event?;
+							let revision = revision(&event);
+							handle
+								.remove(calendar, event.id, revision, notice)
+								.await
+						})
+					},
+					|act| {
+						let found = find(act);
+						Box::pin(async move { found.await?.is_none().xok() })
+					},
+				)
+				.await?;
 		}
 		OK
 	}

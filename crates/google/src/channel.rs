@@ -18,6 +18,16 @@ pub(crate) struct GoogleChannel {
 	pub stop: Url,
 	/// The methods that watch, ie `calendar/v3/calendars/primary/events/watch`.
 	pub watch: Vec<Url>,
+	/// The method that says where changes are read from as of now, for one that
+	/// watches from there, ie `drive/v3/changes/startPageToken`.
+	pub start: Option<Url>,
+}
+
+/// Where changes are read from as of now.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChannelStart {
+	start_page_token: SmolStr,
 }
 
 /// `Channel`, as watching answers it.
@@ -127,16 +137,30 @@ impl GoogleChannel {
 		url: &Url,
 		token: &str,
 	) -> Result<OpenedChannel> {
+		// 1. where to watch from
+		let mut watch = watch.clone();
+		if let Some(start) = &self.start {
+			let start = self
+				.api
+				.send(
+					"start watching",
+					Request::get(start.clone()),
+					Resend::Safe,
+				)
+				.await?
+				.json::<ChannelStart>()?;
+			watch = watch.with_param("pageToken", start.start_page_token);
+		}
+		// 2. watch
 		let lapses = Timestamp::now() + Self::DAY * Self::DAYS as u32;
-		let request = Request::post(watch.clone()).with_json_body(
-			&serde_json::json!({
+		let request =
+			Request::post(watch).with_json_body(&serde_json::json!({
 				"id": id,
 				"type": "web_hook",
 				"address": url.to_string(),
 				"token": token,
 				"expiration": lapses.millis().to_string(),
-			}),
-		)?;
+			}))?;
 		self.api
 			.send("watch", request, Resend::Once {
 				look: "register it again",

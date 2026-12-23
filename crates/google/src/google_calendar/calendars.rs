@@ -1,6 +1,7 @@
 //! [`GoogleCalendars`], a person's calendars on the contract.
 use super::api::*;
 use super::types::*;
+use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;
@@ -118,7 +119,7 @@ impl GoogleCalendars {
 	fn resend(unless_changed: Option<&EventRevision>) -> Resend {
 		match unless_changed {
 			Some(_) => Resend::Once { look: Self::LOOK },
-			None => Resend::Safe,
+			None => GoogleReader::repeatable(),
 		}
 	}
 
@@ -549,7 +550,8 @@ impl CalendarProvider for GoogleCalendars {
 			};
 			own.response_status = GoogleAttendee::status(&response).xsome();
 			let body = json!({"attendeesOmitted": true, "attendees": [own]});
-			this.patch(&calendar, &event, &body, None, notice, Resend::Safe)
+			let resend = GoogleReader::repeatable();
+			this.patch(&calendar, &event, &body, None, notice, resend)
 				.await
 				.map(drop)
 		})

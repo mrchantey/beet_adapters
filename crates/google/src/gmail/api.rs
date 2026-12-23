@@ -2,6 +2,7 @@
 use super::folder::*;
 use super::search::*;
 use super::types::*;
+use crate::prelude::*;
 use crate::upload::*;
 use base64::Engine;
 use base64::engine::DecodePaddingMode;
@@ -48,6 +49,19 @@ impl GmailApi {
 	) -> Result<T> {
 		self.api
 			.send(action, request, Resend::Safe)
+			.await?
+			.json::<T>()
+	}
+
+	/// What `request` leaves, being a write that ends the same however often it
+	/// is sent.
+	pub async fn change<T: DeserializeOwned>(
+		&self,
+		action: &'static str,
+		request: Request,
+	) -> Result<T> {
+		self.api
+			.send(action, request, GoogleReader::repeatable())
 			.await?
 			.json::<T>()
 	}
@@ -158,7 +172,8 @@ impl GmailApi {
 			}
 			.into());
 		}
-		GoogleUpload::post(
+		GoogleUpload::whole(
+			HttpMethod::Post,
 			Url::coerce(format!("upload/gmail/v1/users/me/{path}")),
 			about,
 			"message/rfc822",

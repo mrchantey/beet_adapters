@@ -1,0 +1,24 @@
+<!--
+Google Drive from the command line. In the `.env` beside this file, or the
+environment, put the secret of a client of the type `Desktop app` that you
+registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, and read:
+
+just cli --entry=crates/google/examples/google_drive_files.bsx accounts/login office
+just cli --entry=crates/google/examples/google_drive_files.bsx files/list/root
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleDrive account=$entity:office
+			verbs=["files", "files/create", "files/replace"]
+			watch=["files"]/>
+	</Router>
+</CliServer>

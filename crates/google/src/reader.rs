@@ -18,6 +18,19 @@ use beet::prelude::*;
 #[derive(Debug, Default, Clone, Copy)]
 pub struct GoogleReader;
 
+impl GoogleReader {
+	/// How to send a write that lands on the same result however often it is
+	/// sent, ie another title for one event.
+	///
+	/// [`Resend::Safe`] would have one that was made, and whose answer does not
+	/// read, said to have failed.
+	pub fn repeatable() -> Resend {
+		Resend::Keyed {
+			until: Timestamp::now() + Duration::from_secs(60 * 60),
+		}
+	}
+}
+
 /// What a refusal's body holds.
 #[derive(Deserialize)]
 struct GoogleRefusal {

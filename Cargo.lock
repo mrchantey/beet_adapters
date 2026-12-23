@@ -975,6 +975,7 @@ dependencies = [
 name = "beet_adapters_google"
 version = "0.1.0"
 dependencies = [
+ "async-lock",
  "base64 0.22.1",
  "beet",
  "beet_adapters_core",

@@ -16,6 +16,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<Gmail>();
 		#[cfg(feature = "google_calendar")]
 		app.register_type::<GoogleCalendar>();
+		#[cfg(feature = "google_drive")]
+		app.register_type::<GoogleDrive>();
 	}
 }
 
@@ -31,6 +33,8 @@ mod test {
 			include_str!("../examples/gmail_mail.bsx"),
 			#[cfg(feature = "google_calendar")]
 			include_str!("../examples/google_calendar_calendars.bsx"),
+			#[cfg(feature = "google_drive")]
+			include_str!("../examples/google_drive_files.bsx"),
 		] {
 			let mut app = App::new();
 			app.add_plugins((BeetPlugins, GooglePlugin));

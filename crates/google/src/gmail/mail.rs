@@ -31,7 +31,7 @@ impl GmailMail {
 		let path = GmailApi::path(["messages", id.as_str(), "modify"]);
 		let request = Request::post(path).with_json_body(&change)?;
 		// labels end the same however often they are set
-		self.api.read(action, request).await
+		self.api.change(action, request).await
 	}
 
 	/// What Gmail is told of `mail` beside its MIME.

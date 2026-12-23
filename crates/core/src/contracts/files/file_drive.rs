@@ -83,6 +83,8 @@ pub enum FileAbility {
 	/// A folder holds one item of a name.
 	UniqueNames,
 	Export,
+	/// A create whose reply is lost is sent again, the vendor taking it once.
+	Keyed,
 }
 
 #[derive(
@@ -382,7 +384,11 @@ mod test {
 
 	impl FileDriveProvider for OneFolder {
 		fn lacks(&self, ability: FileAbility) -> Option<&'static str> {
-			(ability == FileAbility::Export).then_some("it holds only files")
+			match ability {
+				FileAbility::UniqueNames => None,
+				FileAbility::Export => Some("it holds only files"),
+				FileAbility::Keyed => Some("it keeps no tokens"),
+			}
 		}
 		fn guard(&self) -> WriteGuard { WriteGuard::Atomic }
 		fn get(&self, _id: FileId) -> Reply<Option<FileEntry>> {

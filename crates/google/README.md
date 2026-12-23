@@ -8,6 +8,7 @@ This crate is not Google's, nor endorsed by it. Google's names say what it works
 |---|---|---|---|
 | `gmail` | [Gmail](src/gmail/README.md) | `mail` | mocked |
 | `google_calendar` | [Google Calendar](src/google_calendar/README.md) | `calendars` | mocked |
+| `google_drive` | [Google Drive](src/google_drive/README.md) | `files` | mocked |
 
 `mocked` means tested against a stand-in written from the vendor's documentation, and never yet against Google.
 

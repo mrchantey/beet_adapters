@@ -11,9 +11,9 @@ use std::sync::atomic::Ordering;
 ///
 /// 1. [`pages`](Self::pages), [`listing`](Self::listing): a listing read to its
 ///    end.
-/// 2. [`read`](Self::read): a lapsed token refreshed once and unseen, a second
-///    refusal answered.
-/// 3. [`read`](Self::read): a throttle obeyed to the vendor's own time, and one
+/// 2. [`read`](Self::read), and [`read_bytes`](Self::read_bytes) for a file's:
+///    a lapsed token refreshed once and unseen, a second refusal answered.
+/// 3. The same two: a throttle obeyed to the vendor's own time, and one
 ///    past the client's patience answered with it.
 /// 4. [`missing`](Self::missing), [`missing_parent`](Self::missing_parent), and
 ///    a refused scope by [`read`](Self::read).
@@ -77,6 +77,27 @@ impl ContractChecks {
 		what: &str,
 		ask: impl Fn() -> Reply<T> + Send + Sync,
 	) -> Result {
+		self.read_bytes(what, &ask).await?;
+
+		// 5. a reply the vendor does not document
+		self.mock.fail_next(MockFault::Malformed);
+		let answer = ask().await;
+		self.mock.settle_faults();
+		self.refusal(what, "a malformed reply", answer, &[
+			ApiFailureKind::Invalid,
+		])?;
+		// none of which spoils the next
+		self.ok(what, ask().await)?;
+		OK
+	}
+
+	/// Checks 2 to 4 alone, as [`read`](Self::read) has them, for one that
+	/// answers whatever bytes come, ie a file's.
+	pub async fn read_bytes<T: Send>(
+		&self,
+		what: &str,
+		ask: impl Fn() -> Reply<T> + Send + Sync,
+	) -> Result {
 		self.ok(what, ask().await)?;
 		self.lapsed_token(what, &ask).await?;
 		self.throttled(what, &ask).await?;
@@ -89,16 +110,6 @@ impl ContractChecks {
 				ApiFailureKind::Forbidden,
 			])?;
 		}
-
-		// 5. a reply the vendor does not document
-		self.mock.fail_next(MockFault::Malformed);
-		let answer = ask().await;
-		self.mock.settle_faults();
-		self.refusal(what, "a malformed reply", answer, &[
-			ApiFailureKind::Invalid,
-		])?;
-		// none of which spoils the next
-		self.ok(what, ask().await)?;
 		OK
 	}
 
