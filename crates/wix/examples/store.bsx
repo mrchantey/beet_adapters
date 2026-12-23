@@ -1,0 +1,25 @@
+<!--
+The store of one Wix site as commands: what it sells, what was bought, how it
+was paid and who by. Make a key of the account and find the site's id
+(`crates/wix/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/wix/examples/store.bsx secrets/set SITE_WIX
+    just cli --entry=crates/wix/examples/store.bsx catalog/list
+    just cli --entry=crates/wix/examples/store.bsx orders/list --since=2026-12-01
+    just cli --entry=crates/wix/examples/store.bsx payments/list --order=<order id>
+    just cli --entry=crates/wix/examples/store.bsx contacts/list
+    just cli --entry=crates/wix/examples/store.bsx changes/poll
+
+The key is kept as `SITE_WIX` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<WixAccount bx:ref="site" name="site" secret="SITE_WIX" site="6f3a1c52-0d4e-4b8a-9c71-2e5d8f60ab14"/>
+	<FsStore path="target/wix" {(JsonTableStore, PackageTableStore)}>
+		<Wix account=$entity:site verbs=["catalog", "orders", "payments", "contacts"] watch=["catalog", "orders", "payments", "contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>
