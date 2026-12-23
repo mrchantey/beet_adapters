@@ -50,6 +50,7 @@ impl Notion {
 	/// [rate limits](https://developers.notion.com/reference/request-limits#rate-limits).
 	const PACE: Pace = Pace {
 		at_once: 3,
+		per_second: 3,
 		per_minute: 180,
 	};
 }

@@ -75,6 +75,15 @@ impl NotionClient {
 		action: &'static str,
 		path: &str,
 	) -> Result<Vec<T>> {
+		self.listed(action, path).await?.0.xok()
+	}
+
+	/// [`Self::all`], with what the last page says of the property listed.
+	async fn listed<T: DeserializeOwned>(
+		&self,
+		action: &'static str,
+		path: &str,
+	) -> Result<(Vec<T>, Json)> {
 		let mut items = Vec::new();
 		let mut cursor = None::<SmolStr>;
 		loop {
@@ -87,7 +96,7 @@ impl NotionClient {
 			items.extend(list.results);
 			match list.next_cursor.filter(|_| list.has_more) {
 				Some(next) => cursor = Some(next),
-				None => return items.xok(),
+				None => return (items, list.property_item).xok(),
 			}
 		}
 	}
@@ -321,10 +330,15 @@ impl NotionClient {
 	}
 
 	/// What `page` holds with nothing left out, each value longer than a page
-	/// answers read by itself, by
+	/// answers read by itself, and what is worked out where a relation is cut
+	/// short, by
 	/// [retrieve a page property item](https://developers.notion.com/reference/retrieve-a-page-property).
 	pub async fn completed(&self, mut page: WirePage) -> Result<WirePage> {
 		let id = page.id.clone();
+		let is_cut = page
+			.properties
+			.values()
+			.any(|value| value["has_more"] == true);
 		for value in page.properties.values_mut() {
 			let kind = value["type"].as_str().unwrap_or_default().to_string();
 			let held = &value[&kind];
@@ -332,7 +346,8 @@ impl NotionClient {
 			let is_whole = match kind.as_str() {
 				"relation" => value["has_more"] != true,
 				"people" => len(held) < Self::INLINE,
-				"rollup" => len(&held["array"]) < Self::INLINE,
+				"rollup" => !is_cut && len(&held["array"]) < Self::INLINE,
+				"formula" => !is_cut,
 				"title" | "rich_text" => {
 					held.as_array()
 						.into_iter()
@@ -346,14 +361,27 @@ impl NotionClient {
 				continue;
 			}
 			let property = value["id"].as_str().unwrap_or_default();
-			let items = self
-				.all::<Json>(
-					"read page property",
-					&format!("pages/{id}/properties/{property}"),
-				)
-				.await?;
+			let path = format!("pages/{id}/properties/{property}");
+			// a formula is one item, whatever it is worked out from
+			if kind == "formula" {
+				let mut item = self
+					.ask::<Json>("read page property", Request::get(path))
+					.await?;
+				value[&kind] = item[&kind].take();
+				continue;
+			}
+			let (items, mut said) =
+				self.listed::<Json>("read page property", &path).await?;
 			match kind.as_str() {
-				"rollup" => value["rollup"]["array"] = items.into(),
+				"rollup" if value[&kind]["type"] == "array" => {
+					value[&kind]["array"] = items
+						.into_iter()
+						.map(Self::rolled)
+						.collect::<Vec<_>>()
+						.into();
+				}
+				// a number or a date, worked out by the last page
+				"rollup" => value[&kind] = said[&kind].take(),
 				_ => {
 					value[&kind] = items
 						.into_iter()
@@ -364,6 +392,21 @@ impl NotionClient {
 			}
 		}
 		page.xok()
+	}
+
+	/// An item of a rollup as a page holds one. A property item of text,
+	/// people or a relation holds one of them, not a list.
+	fn rolled(mut item: Json) -> Json {
+		let kind = item["type"].as_str().unwrap_or_default().to_string();
+		if matches!(
+			kind.as_str(),
+			"title" | "rich_text" | "people" | "relation"
+		) && item[&kind].is_object()
+		{
+			let one = item[&kind].take();
+			item[&kind] = json!([one]);
+		}
+		item
 	}
 
 	/// By [create a page](https://developers.notion.com/reference/post-page),

@@ -249,6 +249,8 @@ impl MockSource {
 					plain("fil", "Plans", "files"),
 					plain("uid", "Label", "unique_id"),
 					plain("mde", "Made", "created_time"),
+					plain("cnt", "Chore count", "rollup"),
+					plain("nam", "Chore names", "rollup"),
 				]
 				.into(),
 			},
@@ -494,8 +496,112 @@ impl MockPage {
 					.and_then(Json::as_f64)
 					.map(|rows| rows * 12.0),
 			}),
+			"rollup" => self.rollup(name, usize::MAX),
 			_ => Json::Null,
 		}
+	}
+
+	/// A rollup over the first `most` of its chores: how many they are, or
+	/// each by its title, which here is its id. By
+	/// [rollup](https://developers.notion.com/reference/page-property-values#rollup).
+	fn rollup(&self, name: &str, most: usize) -> Json {
+		let related = self
+			.held
+			.get("Chores")
+			.and_then(Json::as_array)
+			.into_iter()
+			.flatten()
+			.take(most)
+			.map(|page| page["id"].as_str().unwrap_or_default())
+			.collect::<Vec<_>>();
+		match name {
+			"Chore count" => json!({
+				"type": "number",
+				"number": related.len(),
+				"function": "count",
+			}),
+			_ => json!({
+				"type": "array",
+				"array": related
+					.into_iter()
+					.map(|id| json!({ "type": "title", "title": [rich_text(id)] }))
+					.collect::<Vec<_>>(),
+				"function": "show_original",
+			}),
+		}
+	}
+
+	/// By
+	/// [property items](https://developers.notion.com/reference/property-item-object):
+	/// one item, else a page of them.
+	fn property_item(
+		&self,
+		name: &str,
+		property: &Json,
+		parts: &RequestParts,
+	) -> MockAnswer {
+		let kind = property["type"].as_str().unwrap();
+		let item = |kind: &str, held: Json| {
+			json!({
+				"object": "property_item",
+				"id": property["id"],
+				"type": kind,
+				kind: held,
+			})
+		};
+		let value = self.value(name, property);
+		let listed = |held: &Json| {
+			held.as_array()
+				.expect("only what is listed is asked for")
+				.iter()
+				.map(|held| item(kind, held.clone()))
+				.collect::<Vec<_>>()
+		};
+		let (items, calculated) = match kind {
+			"formula" => return Ok(item(kind, value)),
+			"title" | "rich_text" | "people" | "relation" => {
+				(listed(&value), json!({}))
+			}
+			// its values each by itself, a piece of text at a time
+			"rollup" if value["type"] == "array" => (
+				value["array"]
+					.as_array()
+					.unwrap()
+					.iter()
+					.flat_map(|held| held["title"].as_array().unwrap())
+					.map(|piece| item("title", piece.clone()))
+					.collect(),
+				json!({
+					"type": "array",
+					"array": [],
+					"function": "show_original",
+				}),
+			),
+			// what it is worked out from, beside what it came to
+			"rollup" => (
+				self.held
+					.get("Chores")
+					.and_then(Json::as_array)
+					.into_iter()
+					.flatten()
+					.map(|held| item("relation", held.clone()))
+					.collect(),
+				value,
+			),
+			_ => panic!("only what is listed is asked for"),
+		};
+		let mut answer = MockWorkspace::list_by_param(items, parts)?;
+		let calculated = match kind == "rollup" && answer["has_more"] == true {
+			true => json!({ "type": "incomplete", "incomplete": {} }),
+			false => calculated,
+		};
+		answer["type"] = "property_item".into();
+		answer["property_item"] = json!({
+			"id": property["id"],
+			"type": kind,
+			kind: calculated,
+		});
+		Ok(answer)
 	}
 
 	/// By [page](https://developers.notion.com/reference/page), with the
@@ -513,7 +619,10 @@ impl MockPage {
 			})
 			.map(|(name, property)| {
 				let kind = property["type"].as_str().unwrap();
-				let mut value = self.value(name, property);
+				let mut value = match kind {
+					"rollup" => self.rollup(name, 25),
+					_ => self.value(name, property),
+				};
 				let mut answer = json!({ "id": property["id"], "type": kind });
 				if matches!(kind, "people" | "relation") {
 					let items = value.as_array_mut().unwrap();
@@ -811,22 +920,7 @@ impl MockWorkspace {
 							.replace("%3D", "=") == *named
 					})
 					.ok_or_else(missing)?;
-				let kind = property["type"].as_str().unwrap();
-				let items = page
-					.value(name, property)
-					.as_array()
-					.expect("only what is listed is asked for")
-					.iter()
-					.map(|item| {
-						json!({
-							"object": "property_item",
-							"id": property["id"],
-							"type": kind,
-							kind: item,
-						})
-					})
-					.collect();
-				Self::list_by_param(items, parts)
+				page.property_item(name, property, parts)
 			}
 			(HttpMethod::Post, ["pages"]) => self.create(body),
 			// reference/patch-page
@@ -949,14 +1043,14 @@ impl MockWorkspace {
 				.collect(),
 			body,
 		)?;
-		answer["request_status"] =
-			match is_cut_short && answer["has_more"] == false {
-				true => json!({
-					"type": "incomplete",
-					"incomplete_reason": "query_result_limit_reached",
-				}),
-				false => json!({ "type": "complete" }),
-			};
+		// said on every page of a capped result, not on its last alone
+		answer["request_status"] = match is_cut_short {
+			true => json!({
+				"type": "incomplete",
+				"incomplete_reason": "query_result_limit_reached",
+			}),
+			false => json!({ "type": "complete" }),
+		};
 		Ok(answer)
 	}
 
@@ -1462,14 +1556,15 @@ mod test {
 	#[beet::test]
 	async fn reads_a_long_value_whole() {
 		let mock = MockNotion::default();
-		let related = (0..60)
-			.map(|number| json!({ "id": id(2, number + 1) }))
-			.collect::<Vec<_>>();
+		// more than a page of property items holds
+		let ids = (0..130).map(|number| id(2, number + 1)).collect::<Vec<_>>();
+		let related =
+			ids.iter().map(|id| json!({ "id": id })).collect::<Vec<_>>();
 		mock.edit(&beds(), 0, "Chores", related.into());
 		let people =
 			(0..30).map(|_| user(&wren()).unwrap()).collect::<Vec<_>>();
 		mock.edit(&beds(), 0, "Growers", people.into());
-		with_tables(&mock, async |tables| {
+		with_tables(&mock, async move |tables| {
 			let row = tables
 				.find(table(), "Crop".into(), "Crop 0".into())
 				.await?
@@ -1478,7 +1573,12 @@ mod test {
 				Value::List(items) => items.len(),
 				_ => 0,
 			};
-			(len("Chores"), len("Growers")).xpect_eq((60, 30));
+			(len("Chores"), len("Growers")).xpect_eq((130, 30));
+			// what is worked out over them is read whole as well
+			row.cells.get("Chore count")?.xpect_eq(Value::Int(130));
+			row.cells.get("Chore names")?.xpect_eq(Value::List(
+				ids.into_iter().map(|id| Value::Str(id.into())).collect(),
+			));
 			OK
 		})
 		.await;
