@@ -232,7 +232,7 @@ impl MetaAppMock {
 				let object = text("object")?;
 				let fields = text("fields")?
 					.split(',')
-					.map(|name| json!({ "name": name, "version": "v27.0" }))
+					.map(Json::from)
 					.collect::<Vec<_>>();
 				held.retain(|held| held["object"] != object);
 				held.push(json!({

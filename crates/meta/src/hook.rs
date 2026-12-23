@@ -29,9 +29,21 @@ struct Subscription {
 	fields: Vec<SubscribedField>,
 }
 
+/// A field told of, a string by the reference's type of `fields`, and also read
+/// where it is an object naming one.
 #[derive(Deserialize)]
-struct SubscribedField {
-	name: SmolStr,
+#[serde(untagged)]
+enum SubscribedField {
+	Name(SmolStr),
+	Versioned { name: SmolStr },
+}
+
+impl SubscribedField {
+	fn into_name(self) -> SmolStr {
+		match self {
+			Self::Name(name) | Self::Versioned { name } => name,
+		}
+	}
 }
 
 impl MetaHook {
@@ -138,7 +150,7 @@ impl MetaHook {
 			fields.extend(
 				held.fields
 					.into_iter()
-					.map(|field| field.name)
+					.map(SubscribedField::into_name)
 					.filter(|name| name != self.field),
 			);
 		}
@@ -219,5 +231,32 @@ impl HookVerifier for MetaProof {
 			)
 			.xok()
 		})
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+	use serde_json::json;
+
+	#[beet::test]
+	fn reads_the_fields_told_of() {
+		for fields in [
+			json!(["feed"]),
+			json!([{"name": "feed", "version": "v27.0"}]),
+		] {
+			serde_json::from_value::<Subscription>(json!({
+				"object": "page",
+				"callback_url": "https://us.example.com/changes/hook",
+				"active": true,
+				"fields": fields,
+			}))
+			.unwrap()
+			.fields
+			.into_iter()
+			.map(SubscribedField::into_name)
+			.collect::<Vec<_>>()
+			.xpect_eq(vec![SmolStr::new("feed")]);
+		}
 	}
 }

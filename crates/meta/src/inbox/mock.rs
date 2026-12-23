@@ -517,15 +517,13 @@ impl InboxMock {
 					.collect();
 				State::page(held, param("after"), limit).xok()
 			}
-			(HttpMethod::Get, [id, "attachments"]) => state
-				.messages
-				.iter()
-				.find(|said| said.id == *id)
-				.ok_or(MetaRefusal::NOT_FOUND)
-				.map(|said| match said.held["attachments"].clone() {
-					Json::Null => json!({ "data": [] }),
-					attachments => attachments,
-				}),
+			// https://developers.facebook.com/documentation/business-messaging/messenger-platform/conversations#get-information-about-a-message
+			// its `attachments` edge is a Page's alone, and not answered:
+			// https://developers.facebook.com/docs/graph-api/reference/message/attachments
+			(HttpMethod::Get, [id]) => {
+				let said = state.messages.iter().find(|said| said.id == *id)?;
+				Ok(state.message(said, param("fields").unwrap()))
+			}
 			(HttpMethod::Post, ["me", "messages"]) => state.send(parts, body),
 			_ => return None,
 		}
