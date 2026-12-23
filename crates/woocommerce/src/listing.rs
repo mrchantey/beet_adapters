@@ -143,6 +143,19 @@ impl WooCommerceShop {
 				 the key for one who may read everything",
 			));
 		}
+		let told = cursor.iter().flat_map(|cursor| &cursor.told);
+		if told
+			.into_iter()
+			.any(|id| rows.iter().any(|row| row.id() == *id))
+		{
+			// which would otherwise be told without end
+			return Err(Self::failure(
+				action,
+				ApiFailureKind::Invalid,
+				"the shop does not heed `exclude`, so what is after the rows \
+				 it has told cannot be asked for",
+			));
+		}
 		let seconds = rows
 			.iter()
 			.map(|row| (row.id(), row.time(by).secs()))

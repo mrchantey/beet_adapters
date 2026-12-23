@@ -265,6 +265,11 @@ async fn walks_through_one_second() {
 			seen.sort();
 			seen.dedup();
 			seen.len().xpect_eq(MANY as usize);
+			// a shop that does not heed what to leave out says so
+			books.shop().ignores_exclude = true;
+			let next = catalog.list(Some(since), None).await?.next;
+			let answer = catalog.list(Some(since), next).await;
+			kind(answer.unwrap_err()).xpect_eq(ApiFailureKind::Invalid);
 			OK
 		})
 		.await

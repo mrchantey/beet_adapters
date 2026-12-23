@@ -78,6 +78,9 @@ pub struct MockShop {
 	/// Whether the key's user is an administrator, who alone is shown meta
 	/// data.
 	pub is_admin: bool,
+	/// Whether something in the shop drops the rows to leave out, which would
+	/// be paged without end.
+	pub ignores_exclude: bool,
 	last_id: u64,
 }
 
@@ -514,6 +517,7 @@ impl Default for MockWooCommerce {
 			customers,
 			webhooks: Vec::new(),
 			is_admin: true,
+			ignores_exclude: false,
 			last_id: 10_000,
 		})))
 	}
@@ -887,7 +891,11 @@ impl MockShop {
 				"No route was found matching the URL and request method.",
 			);
 		};
-		let params = parts.url().params();
+		let mut params = parts.url().params().clone();
+		if self.ignores_exclude {
+			params.remove("exclude");
+		}
+		let params = &params;
 		let json = || serde_json::from_slice::<Json>(body).unwrap();
 		match (*parts.method(), path) {
 			(HttpMethod::Get, ["data", "currencies", "current"]) => ok(json!({
