@@ -48,8 +48,9 @@ impl<T> GraphPage<T> {
 	}
 }
 
-/// A time as the Graph API writes one, ie `2019-01-02T18:31:28+0000`, for
-/// serde's `deserialize_with`.
+/// A time as the Graph API writes one, ie `2019-01-02T18:31:28+0000`, or as
+/// seconds, which the pages of Instagram's conversations have a placeholder
+/// for, for serde's `deserialize_with`.
 pub(crate) struct GraphTime;
 
 impl GraphTime {
@@ -61,8 +62,11 @@ impl GraphTime {
 			.ok_or_else(|| D::Error::custom("no time as the Graph API has one"))
 	}
 
-	/// RFC 3339 but for the colon of its offset.
+	/// Seconds, or RFC 3339 but for the colon of its offset.
 	fn parse(text: &str) -> Option<Timestamp> {
+		if let Ok(secs) = text.parse::<i64>() {
+			return Timestamp::from_secs(secs).xsome();
+		}
 		let (time, minutes) =
 			text.split_at_checked(text.len().checked_sub(2)?)?;
 		Timestamp::parse_rfc3339(&format!("{time}:{minutes}"))
@@ -83,7 +87,11 @@ mod test {
 			.unwrap()
 			.format_iso8601_secs()
 			.xpect_eq("2019-01-03T02:01:28Z");
-		for text in ["", "0", "yesterday", "2019-01-02"] {
+		GraphTime::parse("1546453888")
+			.unwrap()
+			.format_iso8601_secs()
+			.xpect_eq("2019-01-02T18:31:28Z");
+		for text in ["", "yesterday", "2019-01-02"] {
 			GraphTime::parse(text).xpect_none();
 		}
 	}

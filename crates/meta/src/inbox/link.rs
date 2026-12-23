@@ -1,31 +1,34 @@
-//! [`MessengerLink`], what the parts of a [`Messenger`] tag share.
+//! [`MetaInbox`], the conversations of a Page or an Instagram account.
+use super::platform::*;
 use super::types::*;
 use crate::graph::*;
-use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;
 
-/// One Page's clients, and who it is, shared by the handle, the feed and the
-/// hook of its tag.
+/// One business's clients, and who it is, shared by the handle, the feed and
+/// the hook of its tag.
 ///
 /// A thread goes by the person in it, whose id is what a send takes and what a
 /// conversation is found by.
 #[derive(Clone)]
-pub(super) struct MessengerLink {
+pub(crate) struct MetaInbox {
+	platform: &'static InboxPlatform,
 	graph: ApiClient,
-	/// The same, held to the pace a Page's conversations are read at.
+	/// The same, held to the pace conversations are read at.
 	conversations: ApiClient,
 	/// The account's name.
 	account: SmolStr,
-	page: Arc<Mutex<Option<MessengerPerson>>>,
+	owner: Arc<Mutex<Option<InboxPerson>>>,
 }
 
-impl MessengerLink {
+impl MetaInbox {
 	/// "Your app can make 2 calls per second per Facebook Page"
-	/// ([Rate limits](https://developers.facebook.com/documentation/business-messaging/messenger-platform/overview/rate-limiting#conversations-api)).
+	/// ([Rate limits](https://developers.facebook.com/documentation/business-messaging/messenger-platform/overview/rate-limiting#conversations-api)),
+	/// and as many for an Instagram account
+	/// ([Overview](https://developers.facebook.com/documentation/instagram-platform/overview#rate-limiting)).
 	pub const PACE: Pace = Pace {
 		at_once: 0,
 		per_minute: 120,
@@ -33,46 +36,55 @@ impl MessengerLink {
 	/// Conversations on a page of them.
 	const PAGE: &'static str = "50";
 
+	/// The inbox of the token `graph` is authorized by.
 	pub fn new(
+		platform: &'static InboxPlatform,
+		mount: &ProductMount,
 		graph: ApiClient,
-		conversations: ApiClient,
-		account: impl Into<SmolStr>,
-	) -> Self {
+	) -> Result<Self> {
 		Self {
+			platform,
+			conversations: mount.paced(graph.clone(), Self::PACE)?,
 			graph,
-			conversations,
-			account: account.into(),
-			page: default(),
+			account: mount.account()?.name().into(),
+			owner: default(),
 		}
+		.xok()
 	}
 
+	pub fn platform(&self) -> &'static InboxPlatform { self.platform }
 	pub fn graph(&self) -> &ApiClient { &self.graph }
-	pub fn describe(&self) -> String { format!("messenger `{}`", self.account) }
+	pub fn describe(&self) -> String {
+		format!("{} `{}`", self.platform.product, self.account)
+	}
 
-	/// The Page itself, asked for once a run.
-	pub async fn page(&self) -> Result<MessengerPerson> {
-		let held = || self.page.lock().unwrap_or_else(PoisonError::into_inner);
-		if let Some(page) = held().clone() {
-			return page.xok();
+	/// The Page or the account itself, asked for once a run.
+	pub async fn owner(&self) -> Result<InboxPerson> {
+		let held = || self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+		if let Some(owner) = held().clone() {
+			return owner.xok();
 		}
-		let request = Request::get("me").with_param("fields", "id,name");
-		let page = self
+		let request =
+			Request::get("me").with_param("fields", self.platform.owner_fields);
+		let owner = self
 			.graph
 			.send("get me", request, Resend::Safe)
 			.await?
-			.json::<MessengerPerson>()?;
-		*held() = Some(page.clone());
-		page.xok()
+			.json::<InboxOwner>()?
+			.into_person()?;
+		*held() = Some(owner.clone());
+		owner.xok()
 	}
 
 	// ---- conversations ----
 
-	/// Those of the Page, the last written in first.
+	/// All of them, the last written in first.
 	pub async fn conversations(
 		&self,
 		page: Option<PageCursor>,
 	) -> Result<Paged<Conversation>> {
-		let mut request = Self::listing()
+		let mut request = self
+			.listing()
 			.with_param("fields", Conversation::FIELDS)
 			.with_param("limit", Self::PAGE);
 		if let Some(page) = page {
@@ -88,14 +100,15 @@ impl MessengerLink {
 	/// The one with `person`, `fields` of it.
 	///
 	/// # Errors
-	/// Errors as not found where they never wrote to the Page.
+	/// Errors as not found where they never wrote.
 	pub async fn conversation_with(
 		&self,
 		person: &str,
 		fields: &str,
 	) -> Result<Conversation> {
 		const ACTION: &str = "find conversation";
-		let request = Self::listing()
+		let request = self
+			.listing()
 			.with_param("user_id", person)
 			.with_param("fields", fields);
 		self.conversations
@@ -108,19 +121,20 @@ impl MessengerLink {
 			.next()
 			.ok_or_else(|| {
 				ApiError {
-					product: Messenger::ID.into(),
+					product: self.platform.product.into(),
 					action: ACTION.into(),
 					failure: ApiFailure::new(
 						ApiFailureKind::NotFound,
-						"the Page has no conversation with that person",
+						"there is no conversation with that person",
 					),
 				}
 				.into()
 			})
 	}
 
-	fn listing() -> Request {
-		Request::get("me/conversations").with_param("platform", "messenger")
+	fn listing(&self) -> Request {
+		Request::get("me/conversations")
+			.with_param("platform", self.platform.product)
 	}
 
 	/// A conversation with what was last said in it.
@@ -166,12 +180,12 @@ impl MessengerLink {
 	pub async fn attachments(
 		&self,
 		message: &str,
-	) -> Result<Vec<MessengerAttachment>> {
+	) -> Result<Vec<InboxAttachment>> {
 		let path = Url::coerce("").push(message).push("attachments");
 		self.conversations
 			.send("list attachments", Request::get(path), Resend::Safe)
 			.await?
-			.json::<GraphPage<MessengerAttachment>>()?
+			.json::<GraphPage<InboxAttachment>>()?
 			.paged(Ok)?
 			.items
 			.xok()
@@ -179,10 +193,8 @@ impl MessengerLink {
 
 	// ---- as the contract has them ----
 
-	/// Everybody in it, the Page among them.
-	pub fn people(
-		conversation: &mut Conversation,
-	) -> Result<Vec<MessengerPerson>> {
+	/// Everybody in it, the owner among them.
+	pub fn people(conversation: &mut Conversation) -> Result<Vec<InboxPerson>> {
 		match conversation.participants.take() {
 			Some(people) => people.paged(Ok)?.items,
 			None => Vec::new(),
@@ -190,15 +202,15 @@ impl MessengerLink {
 		.xok()
 	}
 
-	/// The thread with whoever is not the Page, `None` where Meta names nobody.
+	/// The thread with whoever is not the owner, `None` where Meta names nobody.
 	pub async fn thread(
 		&self,
 		conversation: &mut Conversation,
 	) -> Result<Option<VendorThread>> {
-		let page = self.page().await?;
+		let owner = self.owner().await?;
 		Self::people(conversation)?
 			.into_iter()
-			.find(|person| person.id != page.id)
+			.find(|person| person.id != owner.id)
 			.map(|person| {
 				VendorThread {
 					id: Self::thread_id(&person.id)?,
@@ -218,16 +230,16 @@ impl MessengerLink {
 	pub fn person_of(thread: &VendorThreadId) -> Result<SmolStr> {
 		match thread.parts().as_slice() {
 			[person] => person.clone().xok(),
-			_ => bevybail!("`{thread}` is no thread of Messenger's"),
+			_ => bevybail!("`{thread}` is no thread of Meta's"),
 		}
 	}
 
-	pub async fn actor(&self, person: &MessengerPerson) -> Result<Actor> {
-		let is_page = self.page().await?.id == person.id;
+	pub async fn actor(&self, person: &InboxPerson) -> Result<Actor> {
+		let is_owner = self.owner().await?.id == person.id;
 		Actor::new_with_id(
-			VendorActor::id(Messenger::ID, &person.id)?,
+			VendorActor::id(self.platform.product, &person.id)?,
 			person.name.as_ref().unwrap_or(&person.id).as_str(),
-			match is_page {
+			match is_owner {
 				true => ActorKind::Agent,
 				false => ActorKind::User,
 			},
@@ -239,7 +251,7 @@ impl MessengerLink {
 	/// newest first.
 	pub async fn posts(
 		&self,
-		messages: Vec<MessengerMessage>,
+		messages: Vec<InboxMessage>,
 	) -> Result<Vec<VendorPost>> {
 		let mut posts = Vec::with_capacity(messages.len());
 		for message in messages.into_iter().rev() {
@@ -249,10 +261,7 @@ impl MessengerLink {
 	}
 
 	/// `None` for what says nothing, ie a sticker.
-	async fn post(
-		&self,
-		message: MessengerMessage,
-	) -> Result<Option<VendorPost>> {
+	async fn post(&self, message: InboxMessage) -> Result<Option<VendorPost>> {
 		let Some(author) = &message.from else {
 			return None.xok();
 		};
@@ -263,7 +272,7 @@ impl MessengerLink {
 		.into_iter()
 		.filter(|file| file.url().is_some() && !file.is_sticker())
 		.map(|file| VendorFile {
-			reference: MessengerFileRef::write(&message.id, &file.id),
+			reference: InboxFileRef::write(&message.id, &file.id),
 			name: file.name,
 			media_type: file.mime_type.as_deref().map(MediaType::from),
 			size: file.size,
@@ -296,7 +305,8 @@ impl MessengerLink {
 			sent: message.created_time,
 			reply_to: message
 				.reply_to
-				.map(|quoted| VendorPostId::parse(&quoted.mid))
+				.and_then(|quoted| quoted.mid)
+				.map(|post| VendorPostId::parse(&post))
 				.transpose()?,
 			thread: None,
 		}
@@ -314,8 +324,8 @@ impl MessengerLink {
 		markup.to_markdown()
 	}
 
-	/// `post` as the change it lands as, `None` for the Page's own. Everything
-	/// said to a Page is to the account.
+	/// `post` as the change it lands as, `None` for the owner's own. Everything
+	/// said to it is to the account.
 	pub async fn change(
 		&self,
 		thread: &VendorThread,
@@ -326,7 +336,7 @@ impl MessengerLink {
 		}
 		let id = post.id.as_str().into();
 		PostArrival {
-			product: Messenger::ID.into(),
+			product: self.platform.product.into(),
 			account: self.account.clone(),
 			thread: thread.clone(),
 			event: PostEvent::Posted(post),
@@ -340,9 +350,9 @@ impl MessengerLink {
 
 /// A file by its message and its own id, never by its address, which lapses
 /// and which whoever is asked for one could be given another in place of.
-pub(super) struct MessengerFileRef;
+pub(crate) struct InboxFileRef;
 
-impl MessengerFileRef {
+impl InboxFileRef {
 	pub fn write(message: &str, file: &str) -> SmolStr {
 		format!("{message}:{file}").into()
 	}
@@ -351,6 +361,6 @@ impl MessengerFileRef {
 	pub fn read(reference: &str) -> Result<(&str, &str)> {
 		reference
 			.rsplit_once(':')
-			.ok_or_else(|| bevyhow!("`{reference}` is no file of Messenger's"))
+			.ok_or_else(|| bevyhow!("`{reference}` is no file of a message's"))
 	}
 }

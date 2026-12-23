@@ -1,7 +1,6 @@
 //! [`MessengerHook`], what Meta posts as somebody writes.
-use super::link::*;
-use super::posts::*;
 use crate::hook::*;
+use crate::inbox::*;
 use crate::prelude::*;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
@@ -11,7 +10,7 @@ use beet_adapters_core::prelude::*;
 /// nor its files as the conversation has them
 /// ([Webhooks](https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks)).
 pub(super) struct MessengerHook {
-	pub link: MessengerLink,
+	pub inbox: MetaInbox,
 	pub hook: MetaHook,
 }
 
@@ -23,7 +22,7 @@ impl MessengerHook {
 
 	/// Install the app on the Page, with whatever it hears of there already
 	/// ([Page subscribed apps](https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps)).
-	async fn install(link: &MessengerLink, app_id: &str) -> Result {
+	async fn install(inbox: &MetaInbox, app_id: &str) -> Result {
 		#[derive(Deserialize)]
 		struct Answer {
 			data: Vec<Installed>,
@@ -35,7 +34,7 @@ impl MessengerHook {
 			subscribed_fields: Vec<SmolStr>,
 		}
 		const PATH: &str = "me/subscribed_apps";
-		let mut fields = link
+		let mut fields = inbox
 			.graph()
 			.send("list installed apps", Request::get(PATH), Resend::Safe)
 			.await?
@@ -51,7 +50,8 @@ impl MessengerHook {
 		fields.push(Self::FIELD.into());
 		let request = Request::post(PATH)
 			.with_param("subscribed_fields", &fields.join(","));
-		link.graph()
+		inbox
+			.graph()
 			.send("install app", request, Resend::Safe)
 			.await?;
 		OK
@@ -60,25 +60,25 @@ impl MessengerHook {
 
 impl ProductProvider for MessengerHook {
 	fn id(&self) -> &'static str { Messenger::ID }
-	fn describe(&self) -> String { format!("{} webhook", self.link.describe()) }
+	fn describe(&self) -> String {
+		format!("{} webhook", self.inbox.describe())
+	}
 }
 
 impl ChangeHook for MessengerHook {
-	fn resources(&self) -> Vec<SmolStr> {
-		vec![MessengerPosts::RESOURCE.into()]
-	}
+	fn resources(&self) -> Vec<SmolStr> { vec![InboxPosts::RESOURCE.into()] }
 
 	fn proof(&self, minted: StoredSecret) -> HookProof {
 		self.hook.proof(minted)
 	}
 
 	fn read(&self, parts: RequestParts, body: Bytes) -> Reply<HookDelivery> {
-		let (link, hook) = (self.link.clone(), self.hook.clone());
+		let (inbox, hook) = (self.inbox.clone(), self.hook.clone());
 		Box::pin(async move {
 			if let Some(answer) = MetaHook::handshake(&parts) {
 				return answer.xok();
 			}
-			let page = link.page().await?;
+			let page = inbox.owner().await?;
 			match hook.tells_of(&body, &page.id)? {
 				true => HookDelivery::Wake,
 				false => HookDelivery::Changes(default()),
@@ -93,10 +93,10 @@ impl ChangeHook for MessengerHook {
 		url: Url,
 		minted: StoredSecret,
 	) -> Reply<Option<Timestamp>> {
-		let (link, hook) = (self.link.clone(), self.hook.clone());
+		let (inbox, hook) = (self.inbox.clone(), self.hook.clone());
 		Box::pin(async move {
 			hook.register(&url, minted).await?;
-			Self::install(&link, hook.app_id()).await?;
+			Self::install(&inbox, hook.app_id()).await?;
 			None.xok()
 		})
 	}

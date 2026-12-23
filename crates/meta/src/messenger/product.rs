@@ -1,10 +1,8 @@
 //! [`Messenger`], the tag.
 use super::hook::*;
-use super::link::*;
-use super::posts::*;
-use super::vendor_threads::*;
 use crate::files::*;
 use crate::hook::*;
+use crate::inbox::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -32,6 +30,30 @@ pub struct Messenger {
 	/// has it asked at once.
 	#[reflect(default)]
 	pub every: Option<Duration>,
+}
+
+impl Messenger {
+	pub(super) const INBOX: InboxPlatform = InboxPlatform {
+		product: Self::ID,
+		name: "Messenger",
+		owner_fields: "id,name",
+		// "Message text (UTF-8, max 2000 characters)"
+		// (https://developers.facebook.com/documentation/business-messaging/messenger-platform/reference/messenger-platform-send-api)
+		text_limit: TextLimit {
+			chars: 2_000,
+			..TextLimit::UNLIMITED
+		},
+		// "up to 25 MB in size"
+		// (https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages/saving-assets#supported-asset-types)
+		largest_file: Some(25 * 1024 * 1024),
+		// a person wrote first, or there is no thread
+		messaging_type: Some("RESPONSE"),
+		// a Page has 200 calls a day for each person it may message, so asked
+		// more often one with a single such person would run out, and could
+		// send nothing either
+		// (https://developers.facebook.com/documentation/business-messaging/messenger-platform/overview/rate-limiting#messenger-api)
+		interval: Duration::from_secs(10 * 60),
+	};
 }
 
 impl ProductTag for Messenger {
@@ -76,21 +98,17 @@ impl ProductTag for Messenger {
 			Audience::Account,
 			MetaReader,
 		)?;
-		let link = MessengerLink::new(
-			graph.clone(),
-			mount.paced(graph, MessengerLink::PACE)?,
-			mount.account()?.name(),
-		);
-		mount.feed(MessengerPosts(link.clone()));
+		let inbox = MetaInbox::new(&Self::INBOX, mount, graph)?;
+		mount.feed(InboxPosts(inbox.clone()));
 		let hook =
 			MetaHook::new(mount, MessengerHook::OBJECT, MessengerHook::FIELD)?;
 		if let Some(hook) = hook {
 			mount.hook(MessengerHook {
-				link: link.clone(),
+				inbox: inbox.clone(),
 				hook,
 			});
 		}
 		let files = MetaFiles::new(mount)?;
-		mount.contract(VendorThreads::new(MessengerThreads { link, files }))
+		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))
 	}
 }

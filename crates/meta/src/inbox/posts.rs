@@ -1,19 +1,18 @@
-//! [`MessengerPosts`], what people write to a Page.
+//! [`InboxPosts`], what people write to a Page or an Instagram account.
 use super::link::*;
 use super::types::*;
-use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
-/// Every message to the Page, asked for: the conversations written in since the
+/// Every message to its owner, asked for: the conversations written in since the
 /// last time, and what was said in each.
 ///
 /// A cursor is a second and every message in it or after is read, times being
 /// told in whole ones. A message read twice is dropped by its id.
 #[derive(Clone)]
-pub(super) struct MessengerPosts(pub MessengerLink);
+pub(crate) struct InboxPosts(pub MetaInbox);
 
-impl MessengerPosts {
+impl InboxPosts {
 	/// The word `watch` names it by.
 	pub const RESOURCE: &'static str = "posts";
 	/// How long a message may take to show, so a poll begins no nearer to now
@@ -97,8 +96,8 @@ impl MessengerPosts {
 		changes.xok()
 	}
 
-	/// Whether `err` is of one conversation, rather than of the Page or the
-	/// moment.
+	/// Whether `err` is of one conversation, rather than of the whole inbox or
+	/// the moment.
 	fn is_closed(err: &BevyError) -> bool {
 		err.downcast_ref::<ApiError>().is_some_and(|err| {
 			matches!(
@@ -109,12 +108,12 @@ impl MessengerPosts {
 	}
 }
 
-impl ProductProvider for MessengerPosts {
-	fn id(&self) -> &'static str { Messenger::ID }
+impl ProductProvider for InboxPosts {
+	fn id(&self) -> &'static str { self.0.platform().product }
 	fn describe(&self) -> String { format!("{} posts", self.0.describe()) }
 }
 
-impl ChangeFeedProvider for MessengerPosts {
+impl ChangeFeedProvider for InboxPosts {
 	fn lacks(&self, ability: ChangeAbility) -> Option<&'static str> {
 		match ability {
 			ChangeAbility::Removals => Some(
@@ -129,7 +128,7 @@ impl ChangeFeedProvider for MessengerPosts {
 				Some("a conversation is no queue, and is read from a time")
 			}
 			ChangeAbility::Waits => {
-				Some("the webhook says when, and a request is answered at once")
+				Some("a request is answered at once, with what there is")
 			}
 			ChangeAbility::PollsBesideHook => None,
 		}
@@ -139,14 +138,10 @@ impl ChangeFeedProvider for MessengerPosts {
 
 	fn scope(&self) -> Reply<SmolStr> {
 		let link = self.0.clone();
-		Box::pin(async move { link.page().await?.id.xok() })
+		Box::pin(async move { link.owner().await?.id.xok() })
 	}
 
-	/// A Page has 200 calls a day for each person it may message, so asked
-	/// more often one with a single such person would run out, and could send
-	/// nothing either
-	/// ([Rate limits](https://developers.facebook.com/documentation/business-messaging/messenger-platform/overview/rate-limiting#messenger-api)).
-	fn interval(&self) -> Duration { Duration::from_secs(10 * 60) }
+	fn interval(&self) -> Duration { self.0.platform().interval }
 
 	fn start(&self) -> Reply<ChangeCursor> {
 		Box::pin(async { Self::write(Timestamp::now()).xok() })
@@ -212,11 +207,10 @@ mod test {
 	/// The last message is read again while others may yet show, and never once
 	/// they have.
 	#[beet::test]
-	fn a_quiet_page_is_read_no_more() {
+	fn a_quiet_inbox_is_read_no_more() {
 		let now = Timestamp::from_secs(1_700_000_000);
 		let ago = |secs: i64| Timestamp::from_secs(1_700_000_000 - secs);
-		let next =
-			|cursor, newest| MessengerPosts::next(ago(cursor), newest, now);
+		let next = |cursor, newest| InboxPosts::next(ago(cursor), newest, now);
 		next(60, Some(ago(1))).xpect_eq(ago(10));
 		next(60, Some(ago(30))).xpect_eq(ago(29));
 		next(29, None).xpect_eq(ago(29));

@@ -1,0 +1,17 @@
+<!--
+An Instagram account's posts as commands. Put its access token, which
+`crates/meta/src/instagram/README.md` says how to get, in the secrets document
+beside this file as `GARDEN_INSTAGRAM`, where its renewals are kept, then run it
+through this repo's binary:
+
+    just cli --entry=crates/meta/examples/instagram_social.bsx accounts/check garden
+    just cli --entry=crates/meta/examples/instagram_social.bsx social/list
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<InstagramAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
+	<Instagram account=$entity:garden verbs=["social", "social/publish"]/>
+</Router>
+</CliServer>

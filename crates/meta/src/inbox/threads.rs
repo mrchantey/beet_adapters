@@ -1,5 +1,6 @@
-//! [`MessengerThreads`], a Page's conversations as [`VendorThreads`].
+//! [`InboxThreads`], the conversations of an inbox as [`VendorThreads`].
 use super::link::*;
+use super::platform::*;
 use super::types::*;
 use crate::files::*;
 use crate::prelude::*;
@@ -7,40 +8,24 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::json;
 
-/// What people wrote to a Page, and its answers.
+/// What people wrote, and the answers they had.
 #[derive(Clone)]
-pub(super) struct MessengerThreads {
-	pub link: MessengerLink,
+pub(crate) struct InboxThreads {
+	pub inbox: MetaInbox,
 	pub files: MetaFiles,
 }
 
-/// One message to be made, Messenger holding words and files apart.
+/// One message to be made, Meta holding words and files apart.
 #[derive(Debug, PartialEq)]
-enum MessengerSend {
+enum InboxSend {
 	Text(String),
 	File { name: String, media: MediaBytes },
 }
 
-impl MessengerThreads {
-	/// "Message text (UTF-8, max 2000 characters)"
-	/// ([Send API](https://developers.facebook.com/documentation/business-messaging/messenger-platform/reference/messenger-platform-send-api)).
-	const LONGEST: usize = 2_000;
-	/// "up to 25 MB in size"
-	/// ([Saving assets](https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages/saving-assets#supported-asset-types)).
-	const LARGEST_FILE: usize = 25 * 1024 * 1024;
-	/// Where what became of a send would show.
-	const LOOK: &'static str = "look in the conversation";
-
-	fn limit() -> TextLimit {
-		TextLimit {
-			chars: Self::LONGEST,
-			..default()
-		}
-	}
-
-	/// `posts` as the messages they are, the words first. Messenger documents
-	/// no markup, so they go plain.
-	fn messages(posts: Vec<IntoPost>) -> Result<Vec<MessengerSend>> {
+impl InboxPlatform {
+	/// `posts` as the messages they are, the words first. Meta documents no
+	/// markup, so they go plain.
+	fn messages(&self, posts: Vec<IntoPost>) -> Result<Vec<InboxSend>> {
 		let mut words = Vec::new();
 		let mut files = Vec::new();
 		for post in posts {
@@ -50,13 +35,14 @@ impl MessengerThreads {
 				}
 				IntoPost::Url { url, .. } => words.push(url),
 				IntoPost::Bytes { bytes, .. } if bytes.is_empty() => {
-					bevybail!("Messenger takes no empty file")
+					bevybail!("{} takes no empty file", self.name)
 				}
 				IntoPost::Bytes { bytes, .. }
-					if bytes.len() > Self::LARGEST_FILE =>
+					if let Some(limit) = self.largest_file
+						&& bytes.len() > limit =>
 				{
 					return Err(VendorThreadError::FileTooLarge {
-						limit: Self::LARGEST_FILE,
+						limit,
 						found: bytes.len(),
 					}
 					.into());
@@ -65,23 +51,23 @@ impl MessengerThreads {
 					media_type,
 					bytes,
 					file_stem,
-				} => files.push(MessengerSend::File {
+				} => files.push(InboxSend::File {
 					name: Self::file_name(&media_type, file_stem.as_deref()),
 					media: MediaBytes::new(media_type, bytes),
 				}),
-				_ => bevybail!("Messenger is sent a text, a url or a file"),
+				_ => bevybail!("{} is sent no such post", self.name),
 			}
 		}
 		let text = words.join("\n\n");
-		if let Some(found) = Self::limit().exceeded_by(&text) {
+		if let Some(found) = self.text_limit.exceeded_by(&text) {
 			return Err(VendorThreadError::TooLong {
-				limit: Self::limit(),
+				limit: self.text_limit,
 				found,
 			}
 			.into());
 		}
 		if !text.trim().is_empty() {
-			files.insert(0, MessengerSend::Text(text));
+			files.insert(0, InboxSend::Text(text));
 		}
 		match files.is_empty() {
 			true => bevybail!("there is nothing to send"),
@@ -103,28 +89,29 @@ impl MessengerThreads {
 	/// The request making one message
 	/// ([Send a message](https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages)).
 	fn request(
+		&self,
 		person: &str,
-		message: MessengerSend,
+		message: InboxSend,
 		reply_to: Option<&VendorPostId>,
 	) -> Result<Request> {
 		const PATH: &str = "me/messages";
-		// a person wrote first, or there is no thread
-		const TYPE: &str = "RESPONSE";
 		let recipient = json!({ "id": person });
 		let reply_to = reply_to.map(|post| json!({ "mid": post.as_str() }));
 		match message {
-			MessengerSend::Text(text) => {
+			InboxSend::Text(text) => {
 				let mut body = json!({
 					"recipient": recipient,
-					"messaging_type": TYPE,
 					"message": { "text": text },
 				});
+				if let Some(kind) = self.messaging_type {
+					body["messaging_type"] = kind.into();
+				}
 				if let Some(reply_to) = reply_to {
 					body["reply_to"] = reply_to;
 				}
 				Request::post(PATH).with_json_body(&body)
 			}
-			MessengerSend::File { name, media } => {
+			InboxSend::File { name, media } => {
 				let kind = match media.media_type() {
 					media if media.is_image() => "image",
 					media if media.is_video() => "video",
@@ -138,11 +125,13 @@ impl MessengerThreads {
 						"recipient",
 						recipient.to_string(),
 					))
-					.with_part(MultipartPart::field("messaging_type", TYPE))
 					.with_part(MultipartPart::field(
 						"message",
 						message.to_string(),
 					));
+				if let Some(kind) = self.messaging_type {
+					form.push(MultipartPart::field("messaging_type", kind));
+				}
 				if let Some(reply_to) = reply_to {
 					form.push(MultipartPart::field(
 						"reply_to",
@@ -162,6 +151,11 @@ impl MessengerThreads {
 			}
 		}
 	}
+}
+
+impl InboxThreads {
+	/// Where what became of a send would show.
+	const LOOK: &'static str = "look in the conversation";
 
 	async fn say(&self, request: Request) -> Result<VendorPostId> {
 		#[derive(Deserialize)]
@@ -169,7 +163,7 @@ impl MessengerThreads {
 			message_id: SmolStr,
 		}
 		let answer = self
-			.link
+			.inbox
 			.graph()
 			.send("send message", request, Resend::Once { look: Self::LOOK })
 			.await
@@ -198,12 +192,12 @@ impl MessengerThreads {
 		thread: VendorThreadId,
 		action: &'static str,
 	) -> Result {
-		let person = MessengerLink::person_of(&thread)?;
+		let person = MetaInbox::person_of(&thread)?;
 		let request = Request::post("me/messages").with_json_body(&json!({
 			"recipient": { "id": person },
 			"sender_action": action,
 		}))?;
-		self.link
+		self.inbox
 			.graph()
 			.send(action, request, Resend::Safe)
 			.await
@@ -212,22 +206,29 @@ impl MessengerThreads {
 	}
 }
 
-impl ProductProvider for MessengerThreads {
-	fn id(&self) -> &'static str { Messenger::ID }
-	fn describe(&self) -> String { self.link.describe() }
+impl ProductProvider for InboxThreads {
+	fn id(&self) -> &'static str { self.inbox.platform().product }
+	fn describe(&self) -> String { self.inbox.describe() }
 }
 
-impl VendorThreadProvider for MessengerThreads {
+impl VendorThreadProvider for InboxThreads {
 	fn lacks(&self, ability: VendorThreadAbility) -> Option<&'static str> {
 		match ability {
 			VendorThreadAbility::OlderHistory => Some(
 				"only the last 20 messages of a conversation are told of, an \
 				 older one answering that it was deleted",
 			),
-			VendorThreadAbility::Open => Some(
-				"a person writes to a Page first, which can begin no \
-				 conversation",
-			),
+			VendorThreadAbility::Open => {
+				Some("a person writes first, and no call begins a conversation")
+			}
+			VendorThreadAbility::SendFiles
+				if self.inbox.platform().largest_file.is_none() =>
+			{
+				Some(
+					"a file is sent by a public address alone, and what a \
+					 post holds has none",
+				)
+			}
 			VendorThreadAbility::Revise => {
 				Some("no call edits a message or takes one back")
 			}
@@ -242,11 +243,11 @@ impl VendorThreadProvider for MessengerThreads {
 		}
 	}
 
-	fn text_limit(&self) -> TextLimit { Self::limit() }
+	fn text_limit(&self) -> TextLimit { self.inbox.platform().text_limit }
 
 	fn me(&self) -> Reply<Actor> {
-		let link = self.link.clone();
-		Box::pin(async move { link.actor(&link.page().await?).await })
+		let inbox = self.inbox.clone();
+		Box::pin(async move { inbox.actor(&inbox.owner().await?).await })
 	}
 
 	fn send(
@@ -258,17 +259,21 @@ impl VendorThreadProvider for MessengerThreads {
 	) -> Reply<Vec<VendorPostId>> {
 		let this = self.clone();
 		Box::pin(async move {
-			let person = MessengerLink::person_of(&thread)?;
+			let person = MetaInbox::person_of(&thread)?;
 			let mut sent = Vec::new();
-			for message in Self::messages(posts)? {
+			let platform = this.inbox.platform();
+			for message in platform.messages(posts)? {
 				// the first of them answers, and the rest follow it
 				let reply_to = reply_to.as_ref().filter(|_| sent.is_empty());
-				let request = Self::request(&person, message, reply_to)?;
+				let request = platform.request(&person, message, reply_to)?;
 				match this.say(request).await {
 					Ok(id) => sent.push(id),
 					Err(err) if sent.is_empty() => return Err(err),
 					Err(err) => {
-						warn!("a part of a send to Messenger failed: {err}");
+						warn!(
+							"a part of a send to {} failed: {err}",
+							platform.name
+						);
 						return Err(
 							VendorThreadError::PartlySent { sent }.into()
 						);
@@ -282,9 +287,9 @@ impl VendorThreadProvider for MessengerThreads {
 	fn read_file(&self, file: VendorFile) -> Reply<MediaBytes> {
 		let this = self.clone();
 		Box::pin(async move {
-			let (message, id) = MessengerFileRef::read(&file.reference)?;
+			let (message, id) = InboxFileRef::read(&file.reference)?;
 			let held = this
-				.link
+				.inbox
 				.attachments(message)
 				.await?
 				.into_iter()
@@ -294,18 +299,18 @@ impl VendorThreadProvider for MessengerThreads {
 				})?;
 			let url = held
 				.url()
-				.ok_or_else(|| bevyhow!("Messenger names no file to read"))?;
+				.ok_or_else(|| bevyhow!("Meta names no file to read"))?;
 			this.files.read(url).await
 		})
 	}
 
 	fn list(&self, page: Option<PageCursor>) -> Reply<Paged<VendorThread>> {
-		let link = self.link.clone();
+		let inbox = self.inbox.clone();
 		Box::pin(async move {
-			let held = link.conversations(page).await?;
+			let held = inbox.conversations(page).await?;
 			let mut items = Vec::with_capacity(held.items.len());
 			for mut conversation in held.items {
-				items.extend(link.thread(&mut conversation).await?);
+				items.extend(inbox.thread(&mut conversation).await?);
 			}
 			Paged {
 				items,
@@ -320,10 +325,10 @@ impl VendorThreadProvider for MessengerThreads {
 		thread: VendorThreadId,
 		_: Option<PageCursor>,
 	) -> Reply<Paged<VendorPost>> {
-		let link = self.link.clone();
+		let inbox = self.inbox.clone();
 		Box::pin(async move {
-			let person = MessengerLink::person_of(&thread)?;
-			let held = link
+			let person = MetaInbox::person_of(&thread)?;
+			let held = inbox
 				.conversation_with(
 					&person,
 					&Conversation::fields_with_messages(),
@@ -333,7 +338,7 @@ impl VendorThreadProvider for MessengerThreads {
 				Some(messages) => messages.paged(Ok)?.items,
 				None => Vec::new(),
 			};
-			Paged::whole(link.posts(messages).await?).xok()
+			Paged::whole(inbox.posts(messages).await?).xok()
 		})
 	}
 
@@ -342,21 +347,21 @@ impl VendorThreadProvider for MessengerThreads {
 		thread: VendorThreadId,
 		_: Option<PageCursor>,
 	) -> Reply<Paged<Actor>> {
-		let link = self.link.clone();
+		let inbox = self.inbox.clone();
 		Box::pin(async move {
-			let person = MessengerLink::person_of(&thread)?;
-			let mut held = link
+			let person = MetaInbox::person_of(&thread)?;
+			let mut held = inbox
 				.conversation_with(&person, Conversation::FIELDS)
 				.await?;
 			let mut actors = Vec::new();
-			for person in MessengerLink::people(&mut held)? {
-				actors.push(link.actor(&person).await?);
+			for person in MetaInbox::people(&mut held)? {
+				actors.push(inbox.actor(&person).await?);
 			}
 			Paged::whole(actors).xok()
 		})
 	}
 
-	/// Messenger marks a whole conversation, whatever came after `post` with
+	/// A whole conversation is marked, whatever came after `post` with
 	/// it.
 	fn mark_read(&self, thread: VendorThreadId, _: VendorPostId) -> Reply {
 		let this = self.clone();
@@ -373,6 +378,20 @@ impl VendorThreadProvider for MessengerThreads {
 mod test {
 	use super::*;
 
+	const LARGEST_FILE: usize = 25;
+	const PLATFORM: InboxPlatform = InboxPlatform {
+		product: "messenger",
+		name: "Messenger",
+		owner_fields: "id,name",
+		text_limit: TextLimit {
+			chars: 100,
+			..TextLimit::UNLIMITED
+		},
+		largest_file: Some(LARGEST_FILE),
+		messaging_type: None,
+		interval: Duration::ZERO,
+	};
+
 	fn file(stem: &str, bytes: usize) -> IntoPost {
 		IntoPost::Bytes {
 			media_type: MediaType::Png,
@@ -384,15 +403,16 @@ mod test {
 	/// The words go first and plain, then each file alone.
 	#[beet::test]
 	fn words_and_files_are_apart() {
-		let sends = MessengerThreads::messages(vec![
-			file("a\"b", 3),
-			"**look** at [this](https://example.com/a)".into(),
-		])
-		.unwrap();
-		sends[0].xpect_eq(MessengerSend::Text(
+		let sends = PLATFORM
+			.messages(vec![
+				file("a\"b", 3),
+				"**look** at [this](https://example.com/a)".into(),
+			])
+			.unwrap();
+		sends[0].xpect_eq(InboxSend::Text(
 			"look at this (https://example.com/a)".into(),
 		));
-		let MessengerSend::File { name, .. } = &sends[1] else {
+		let InboxSend::File { name, .. } = &sends[1] else {
 			panic!("the file is a message of its own");
 		};
 		name.as_str().xpect_eq("a_b.png");
@@ -400,11 +420,9 @@ mod test {
 
 	#[beet::test]
 	fn refuses_what_is_too_large() {
-		let err = MessengerThreads::messages(vec![
-			"hello".into(),
-			file("cat", MessengerThreads::LARGEST_FILE + 1),
-		])
-		.unwrap_err();
+		let err = PLATFORM
+			.messages(vec!["hello".into(), file("cat", LARGEST_FILE + 1)])
+			.unwrap_err();
 		matches!(
 			err.downcast_ref::<VendorThreadError>(),
 			Some(VendorThreadError::FileTooLarge { .. })

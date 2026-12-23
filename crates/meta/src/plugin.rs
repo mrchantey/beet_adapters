@@ -14,6 +14,9 @@ impl Plugin for MetaPlugin {
 			.register_type::<MetaAccount>();
 		#[cfg(feature = "facebook_pages")]
 		app.register_type::<FacebookPages>();
+		#[cfg(feature = "instagram")]
+		app.register_type::<InstagramAccount>()
+			.register_type::<Instagram>();
 		#[cfg(feature = "messenger")]
 		app.register_type::<Messenger>();
 	}
@@ -35,6 +38,13 @@ mod test {
 	#[beet::test]
 	fn facebook_pages_loads() {
 		load(include_str!("../examples/facebook_pages_social.bsx"));
+	}
+
+	#[cfg(feature = "instagram")]
+	#[beet::test]
+	fn instagram_loads() {
+		load(include_str!("../examples/instagram_social.bsx"));
+		load(include_str!("../examples/instagram_threads.bsx"));
 	}
 
 	#[cfg(feature = "messenger")]

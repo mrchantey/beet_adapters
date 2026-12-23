@@ -117,19 +117,19 @@ impl MockTransport {
 	/// Meet the next request with this. A call for a token never meets one.
 	pub fn fail_next(&self, fault: MockFault) { self.fail_after(0, fault); }
 
+	/// Let `passed` requests by, and meet the one after with `fault`, counted
+	/// from the last fault asked for.
+	pub fn fail_after(&self, passed: usize, fault: MockFault) {
+		self.state()
+			.faults
+			.push_back(WaitingFault { passed, fault });
+	}
+
 	/// Every request so far, as each stood before it was authorized.
 	pub fn calls(&self) -> Vec<MockCall> { self.state().calls.clone() }
 
 	/// Add the adapter's plugin.
 	pub(super) fn install(&self, app: &mut App) { self.mock.install(app); }
-
-	/// Let `passed` requests by, and meet the one after with `fault`, counted
-	/// from the last fault asked for.
-	pub(super) fn fail_after(&self, passed: usize, fault: MockFault) {
-		self.state()
-			.faults
-			.push_back(WaitingFault { passed, fault });
-	}
 
 	/// Forget the faults still waiting, answering what became of those asked
 	/// for since the last time.

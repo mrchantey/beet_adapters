@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 /// |---|---|
 /// | 102, 104, 190 | [`Unauthorized`](ApiFailureKind::Unauthorized) |
 /// | 10, 200 to 299 | [`MissingScope`](ApiFailureKind::MissingScope) |
-/// | 3, 368, 551, 1 with subcode 2853006, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
+/// | 3, 25, 368, 551, 1 with subcode 2853006, 4 with subcode 2207051, a [closed conversation](Self::is_past_window) | [`Forbidden`](ApiFailureKind::Forbidden) |
 /// | 4, 17, 32, 341, 613, 80000 to 80014 | [`Throttled`](ApiFailureKind::Throttled) |
-/// | 1, 2 | [`Unavailable`](ApiFailureKind::Unavailable) |
+/// | 9 | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | -2, -1, 1, 2 | [`Unavailable`](ApiFailureKind::Unavailable) |
 /// | 506 | [`Conflict`](ApiFailureKind::Conflict) |
-/// | 100 with subcode 33 or 2018001 | [`NotFound`](ApiFailureKind::NotFound) |
+/// | 24, 100 with subcode 33 or 2018001 | [`NotFound`](ApiFailureKind::NotFound) |
 /// | 100, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
 /// | any other | as its status reads |
 ///
@@ -35,7 +36,8 @@ struct MetaRefusal {
 struct MetaError {
 	#[serde(default)]
 	message: String,
-	code: Option<u32>,
+	/// Below zero for some of Instagram's.
+	code: Option<i64>,
 	error_subcode: Option<u32>,
 	/// What to show a person, more exact than the message where there is one.
 	error_user_msg: Option<String>,
@@ -63,6 +65,10 @@ impl MetaError {
 	/// rules or another app holding the conversation (the same page).
 	const UNREACHABLE: [u32; 4] = [2018108, 2018300, 2018336, 1545041];
 
+	/// Instagram takes the act for spam, however long it is waited
+	/// ([Instagram error codes](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes)).
+	const SPAM: u32 = 2207051;
+
 	/// `None` for a code its status explains.
 	fn kind(&self) -> Option<ApiFailureKind> {
 		let subcode = self.error_subcode.unwrap_or_default();
@@ -79,12 +85,18 @@ impl MetaError {
 			}
 			10 | 200..=299 => ApiFailureKind::MissingScope,
 			1 if subcode == Self::NO_ROLE => ApiFailureKind::Forbidden,
-			3 | 368 | 551 => ApiFailureKind::Forbidden,
+			4 if subcode == Self::SPAM => ApiFailureKind::Forbidden,
+			// 25 is an account Instagram restricts
+			3 | 25 | 368 | 551 => ApiFailureKind::Forbidden,
+			// a day's posts
+			9 => ApiFailureKind::QuotaSpent,
 			4 | 17 | 32 | 341 | 613 | 80000..=80014 => {
 				ApiFailureKind::Throttled
 			}
-			1 | 2 => ApiFailureKind::Unavailable,
+			-2 | -1 | 1 | 2 => ApiFailureKind::Unavailable,
 			506 => ApiFailureKind::Conflict,
+			// a container that lapsed, or was never made
+			24 => ApiFailureKind::NotFound,
 			100 if matches!(subcode, 33 | 2018001) => ApiFailureKind::NotFound,
 			100 => ApiFailureKind::Invalid,
 			_ => return None,
@@ -164,7 +176,7 @@ mod test {
 	use super::*;
 
 	fn read(
-		code: u32,
+		code: i64,
 		subcode: Option<u32>,
 		usage: Option<&str>,
 	) -> ApiFailure {
@@ -207,6 +219,13 @@ mod test {
 			(200, Some(2018028), ApiFailureKind::MissingScope),
 			// on no page, so as a `400` reads
 			(324, None, ApiFailureKind::Invalid),
+			// Instagram's own
+			(-1, Some(2207001), ApiFailureKind::Unavailable),
+			(4, None, ApiFailureKind::Throttled),
+			(4, Some(2207051), ApiFailureKind::Forbidden),
+			(9, Some(2207042), ApiFailureKind::QuotaSpent),
+			(24, Some(2207008), ApiFailureKind::NotFound),
+			(36003, Some(2207009), ApiFailureKind::Invalid),
 		] {
 			read(code, subcode, None).kind.xpect_eq(kind);
 		}

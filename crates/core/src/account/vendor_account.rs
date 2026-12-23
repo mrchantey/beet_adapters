@@ -378,6 +378,14 @@ impl VendorAccount {
 					scopes,
 				}
 			}
+			SignIn::Renewed { placement, renewal } => {
+				Credential::Custom(Arc::new(RenewedKey::new(
+					secret.clone(),
+					placement,
+					renewal,
+					transport.clone(),
+				)))
+			}
 			SignIn::Custom(auth) => Credential::Custom(auth),
 		};
 		let tag = Arc::new(tag);

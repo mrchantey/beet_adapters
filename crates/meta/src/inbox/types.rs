@@ -1,19 +1,19 @@
-//! What a Page's conversations answer.
+//! What the conversations of a Page or an Instagram account answer.
 use crate::graph::*;
 use beet::prelude::*;
 
 /// The fields asked for of a
 /// [Conversation](https://developers.facebook.com/docs/graph-api/reference/conversation),
-/// which is between a Page and one person.
+/// which is between the business and one person.
 #[derive(Deserialize)]
-pub(super) struct Conversation {
+pub(crate) struct Conversation {
 	pub id: SmolStr,
 	/// When the last message was added.
 	#[serde(deserialize_with = "GraphTime::deserialize")]
 	pub updated_time: Timestamp,
-	pub participants: Option<GraphPage<MessengerPerson>>,
+	pub participants: Option<GraphPage<InboxPerson>>,
 	/// The newest first.
-	pub messages: Option<GraphPage<MessengerMessage>>,
+	pub messages: Option<GraphPage<InboxMessage>>,
 }
 
 impl Conversation {
@@ -30,41 +30,86 @@ impl Conversation {
 			"{},messages.limit({}){{{}}}",
 			Self::FIELDS,
 			Self::TOLD,
-			MessengerMessage::FIELDS
+			InboxMessage::FIELDS
 		)
 	}
 }
 
-/// A person or a Page. Its `email` is never read.
+/// A person, a Page or an Instagram account. Its `email` is never read.
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct MessengerPerson {
-	/// The Page's id, or a person's for this Page alone.
+#[serde(try_from = "PersonFields")]
+pub(crate) struct InboxPerson {
+	/// The business's own id, or a person's for this business alone.
 	pub id: SmolStr,
+	/// Their username on Instagram.
 	pub name: Option<SmolStr>,
+}
+
+#[derive(Deserialize)]
+struct PersonFields {
+	id: Option<SmolStr>,
+	/// What the owner of an Instagram token is known by in its conversations,
+	/// its `id` being for the app alone
+	/// ([Get started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started#fields)).
+	user_id: Option<SmolStr>,
+	name: Option<SmolStr>,
+	username: Option<SmolStr>,
+}
+
+impl TryFrom<PersonFields> for InboxPerson {
+	type Error = &'static str;
+	fn try_from(fields: PersonFields) -> Result<Self, Self::Error> {
+		Ok(Self {
+			id: fields.user_id.or(fields.id).ok_or("a person has no id")?,
+			name: fields.username.or(fields.name),
+		})
+	}
+}
+
+/// Who a token is of, in a list of one where the documentation of Instagram's
+/// has it so.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum InboxOwner {
+	Listed { data: Vec<InboxPerson> },
+	Alone(InboxPerson),
+}
+
+impl InboxOwner {
+	pub fn into_person(self) -> Result<InboxPerson> {
+		match self {
+			Self::Alone(person) => person.xok(),
+			Self::Listed { data } => data
+				.into_iter()
+				.next()
+				.ok_or_else(|| bevyhow!("the token is of nobody")),
+		}
+	}
 }
 
 /// The fields asked for of a
 /// [Message](https://developers.facebook.com/docs/graph-api/reference/message),
 /// each left out where it is empty.
 #[derive(Deserialize)]
-pub(super) struct MessengerMessage {
+pub(crate) struct InboxMessage {
 	pub id: SmolStr,
 	#[serde(deserialize_with = "GraphTime::deserialize")]
 	pub created_time: Timestamp,
-	pub from: Option<MessengerPerson>,
+	pub from: Option<InboxPerson>,
 	#[serde(default)]
 	pub message: String,
-	pub reply_to: Option<MessengerQuote>,
-	pub attachments: Option<GraphPage<MessengerAttachment>>,
-	pub shares: Option<GraphPage<MessengerShare>>,
+	pub reply_to: Option<InboxQuote>,
+	pub attachments: Option<GraphPage<InboxAttachment>>,
+	pub shares: Option<GraphPage<InboxShare>>,
 }
 
 #[derive(Deserialize)]
-pub(super) struct MessengerQuote {
-	pub mid: SmolStr,
+pub(crate) struct InboxQuote {
+	/// `None` for what is no message, ie a story.
+	pub mid: Option<SmolStr>,
 }
 
-impl MessengerMessage {
+impl InboxMessage {
 	/// The fields of a share are named, as it is answered without any
 	/// otherwise.
 	pub const FIELDS: &'static str = "id,created_time,from,message,reply_to,\
@@ -73,7 +118,7 @@ impl MessengerMessage {
 
 /// A file of a message, or a sticker.
 #[derive(Deserialize)]
-pub(super) struct MessengerAttachment {
+pub(crate) struct InboxAttachment {
 	pub id: SmolStr,
 	pub name: Option<SmolStr>,
 	/// On no page, and read where it is there.
@@ -81,18 +126,18 @@ pub(super) struct MessengerAttachment {
 	/// On no page either.
 	pub size: Option<u64>,
 	file_url: Option<Url>,
-	image_data: Option<MessengerPicture>,
-	video_data: Option<MessengerPicture>,
+	image_data: Option<InboxPicture>,
+	video_data: Option<InboxPicture>,
 }
 
 #[derive(Deserialize)]
-struct MessengerPicture {
+struct InboxPicture {
 	url: Option<Url>,
 	#[serde(default)]
 	render_as_sticker: bool,
 }
 
-impl MessengerAttachment {
+impl InboxAttachment {
 	/// Where it is for now, `None` for what is no file, ie a template.
 	pub fn url(&self) -> Option<&Url> {
 		self.file_url.as_ref().or_else(|| {
@@ -112,14 +157,14 @@ impl MessengerAttachment {
 
 /// Something shared from elsewhere, ie a reel.
 #[derive(Deserialize)]
-pub(super) struct MessengerShare {
+pub(crate) struct InboxShare {
 	pub name: Option<SmolStr>,
 	#[serde(rename = "type")]
 	kind: Option<SmolStr>,
 	url: Option<Url>,
 }
 
-impl MessengerShare {
+impl InboxShare {
 	/// What a share with an address is of, a sticker being a share too.
 	const KINDS: [&'static str; 4] = ["post", "reel", "ig_post", "ig_reel"];
 
