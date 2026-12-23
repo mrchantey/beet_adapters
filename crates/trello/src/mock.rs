@@ -44,6 +44,9 @@ struct MockAccount {
 	webhooks: Vec<Json>,
 	/// How many ids have been made.
 	made: usize,
+	/// When it was made, in seconds. Its clock stands there but for `ahead`, so
+	/// what a test has happen in one second never falls across two.
+	started: i64,
 	/// How far ahead its clock is, for what happens over a while.
 	ahead: i64,
 }
@@ -147,6 +150,7 @@ impl Default for MockAccount {
 			})],
 			webhooks: default(),
 			made: 0,
+			started: Timestamp::now().secs(),
 			ahead: 0,
 		}
 	}
@@ -156,7 +160,7 @@ impl MockAccount {
 	/// An id made now.
 	fn id(&mut self) -> String {
 		self.made += 1;
-		id_at(Timestamp::now().secs() + self.ahead, self.made)
+		id_at(self.started + self.ahead, self.made)
 	}
 
 	fn members() -> Json {
