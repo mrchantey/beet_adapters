@@ -241,7 +241,6 @@ impl MockStudio {
 		(Date::parse(day).unwrap(), part(0) * 60 + part(1))
 	}
 
-	fn now() -> Json { json!(Timestamp::now().format_iso8601()) }
 
 	/// Somebody's record, with what no verb may read.
 	fn client(id: &str, asked: &Json) -> Json {

@@ -956,6 +956,7 @@ dependencies = [
 name = "beet_adapters_employment_hero"
 version = "0.1.0"
 dependencies = [
+ "async-lock",
  "beet",
  "beet_adapters_core",
  "serde",

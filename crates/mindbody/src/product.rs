@@ -177,6 +177,9 @@ impl MindbodyDesk {
 		all.xok()
 	}
 
+	/// Shared with a feed, which answers as its product does.
+	pub fn shared(&self) -> Arc<dyn ProductProvider> { Arc::new(self.clone()) }
+
 	/// A read of the same.
 	fn again(request: &Request) -> Request {
 		Request::from_parts(request.request_parts().clone(), default())

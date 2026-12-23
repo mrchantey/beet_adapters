@@ -1,0 +1,24 @@
+<!--
+The roster of one organization at Employment Hero as commands, and what has
+changed in it. Set the client id below to your own application's
+(`crates/employment_hero/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/employment_hero/examples/roster.bsx accounts/login cafe
+    just cli --entry=crates/employment_hero/examples/roster.bsx staff/people
+    just cli --entry=crates/employment_hero/examples/roster.bsx staff/areas
+    just cli --entry=crates/employment_hero/examples/roster.bsx changes/poll
+
+The session is kept as `CAFE_EMPLOYMENT_HERO` in the secrets document beside this
+file, and `Harbor` is a work site that keeps another time than the rest.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<EmploymentHeroAccount bx:ref="cafe" name="cafe" client_id="YOUR_CLIENT_ID" secret="CAFE_EMPLOYMENT_HERO" client_secret="EMPLOYMENT_HERO_CLIENT_SECRET"/>
+	<FsStore path="target/employment_hero" {(JsonTableStore, PackageTableStore)}>
+		<EmploymentHero account=$entity:cafe zones=[{workplace:"Harbor", zone:"Australia/Perth"}] verbs=["staff", "staff/create-shift"] watch=["shifts"]/>
+	</FsStore>
+</Router>
+</CliServer>

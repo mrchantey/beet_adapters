@@ -24,7 +24,8 @@ pub trait StaffProvider: ProductProvider {
 	fn shift(&self, shift: ShiftId) -> Reply<Option<Shift>>;
 	/// Staff cannot see it until it is published.
 	fn create_shift(&self, new: NewShift, token: CallToken) -> Reply<Shift>;
-	/// Staff may see a published one change at once.
+	/// Staff may see a published one change at once. One somebody has is left
+	/// open only by [`StaffAbility::Unassign`].
 	fn update_shift(&self, shift: ShiftId, new: NewShift) -> Reply<Shift>;
 	/// Off the roster, as one already gone is.
 	fn remove_shift(&self, shift: ShiftId) -> Reply;
@@ -35,7 +36,7 @@ pub trait StaffProvider: ProductProvider {
 		token: CallToken,
 	) -> Reply<Vec<Shift>>;
 	/// Whatever overlaps the filter's range, one still running being worked
-	/// until now.
+	/// until now, by [`StaffAbility::RunningTimesheets`].
 	fn timesheets(
 		&self,
 		filter: RosterFilter,
@@ -70,6 +71,10 @@ pub trait StaffProvider: ProductProvider {
 pub enum StaffAbility {
 	ApproveTimesheets,
 	Absences,
+	/// Take somebody off a shift and leave it open.
+	Unassign,
+	/// List the hours somebody clocked on for before they clock off.
+	RunningTimesheets,
 }
 
 vendor_ids! {

@@ -32,6 +32,9 @@ pub struct StaffMockIds {
 	/// Those of `timesheets` nobody has approved, sixteen or more, empty where
 	/// the product lacks [`StaffAbility::ApproveTimesheets`].
 	pub finished: Vec<TimesheetId>,
+	/// Whether the mock has somebody working, `None` where the product has
+	/// [`StaffAbility::RunningTimesheets`], whose `timesheets` tell.
+	pub working: Option<Arc<dyn Fn(&StaffId) -> bool + Send + Sync>>,
 	/// One whose hours have gone to payroll unapproved, `None` where the
 	/// product has none.
 	pub processed: Option<TimesheetId>,
@@ -215,6 +218,19 @@ impl StaffSuite {
 					..self.new_shift(checks.next_act())?
 				};
 				let answer = handle.update_shift(made.id.clone(), new.clone());
+				if new.person.is_none()
+					&& !handle.supports(StaffAbility::Unassign)
+				{
+					let before = self.shift(&made.id).await?;
+					checks.ability("update shift", false, answer).await?;
+					let is_same = self.shift(&made.id).await? == before;
+					self.expect(
+						"update shift",
+						"shift as it was, being refused",
+						is_same,
+					)?;
+					continue;
+				}
 				let updated = checks.ok("update shift", answer.await)?;
 				self.is_as_asked("update shift", &updated, &new)?;
 				let is_same = updated.id == made.id;
@@ -427,6 +443,13 @@ impl StaffSuite {
 	/// Somebody's day begins once and ends once.
 	async fn clocks(&self) -> Result {
 		let Self { checks, .. } = self;
+		let tells = self.handle.supports(StaffAbility::RunningTimesheets);
+		if tells == self.ids.working.is_some() {
+			bevybail!(
+				"give the mock `working` where its product lacks \
+				 `RunningTimesheets`, and none where it has it"
+			);
+		}
 		// 1. on and off, neither twice
 		let already = |answer: Result, on: bool| match answer {
 			Err(err)
@@ -686,10 +709,13 @@ impl StaffSuite {
 		self.handle.clock_off(self.ids.people[0].id.clone())
 	}
 
-	/// Every timesheet of the first person that holds the present.
+	/// Whether a timesheet of the first person holds the present.
 	async fn is_working(&self) -> Result<bool> {
 		const MINUTE: Duration = Duration::from_secs(60);
 		let person = self.ids.people[0].id.clone();
+		if let Some(working) = &self.ids.working {
+			return working(&person).xok();
+		}
 		let ask = |page| {
 			let now = Timestamp::now();
 			let filter = RosterFilter {
@@ -796,6 +822,9 @@ mod test {
 		HidesChanges,
 		/// Whether somebody is working already is not looked at.
 		ClocksTwice,
+		/// A shift nobody can be taken off is changed for the rest, and said to
+		/// be as asked.
+		LeavesAssigned,
 	}
 
 	/// The roster on the wall of a diner, which knows nothing of who is away.
@@ -883,6 +912,10 @@ mod test {
 			match ability {
 				StaffAbility::ApproveTimesheets => None,
 				StaffAbility::Absences => Some("nobody writes it down"),
+				StaffAbility::Unassign => (self.flaw
+					== DinerFlaw::LeavesAssigned)
+					.then_some("names are written in ink"),
+				StaffAbility::RunningTimesheets => None,
 			}
 		}
 		fn people(
@@ -1024,6 +1057,7 @@ mod test {
 					.iter()
 					.map(|sheet| sheet.id.clone())
 					.collect(),
+				working: None,
 				processed: None,
 				away: DateRange::days(
 					Date::from_civil(2027, 3, 1).unwrap(),
@@ -1370,5 +1404,12 @@ mod test {
 		found(DinerFlaw::ClocksTwice)
 			.await
 			.xpect_contains("did not answer `AlreadyClocked`");
+	}
+
+	#[beet::test(timeout_ms = 60_000)]
+	async fn finds_somebody_still_on_a_shift() {
+		found(DinerFlaw::LeavesAssigned)
+			.await
+			.xpect_contains("though its product lacks what it needs");
 	}
 }

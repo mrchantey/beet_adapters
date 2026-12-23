@@ -819,6 +819,7 @@ mod test {
 				})
 				.collect(),
 			finished: (1..=FINISHED).map(sheet).collect(),
+			working: None,
 			processed: Some(sheet(EXPORTED)),
 			// from the second day of the first to the first day of the last
 			away: DateRange::days(

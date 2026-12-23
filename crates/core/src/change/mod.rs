@@ -18,7 +18,8 @@
 //!
 //! - [`Change`] is what a feed answers and a handler is told of.
 //! - [`ChangeFeedProvider`] is a resource asked for, [`ModifiedFeed`] one made
-//!   of a listing by modified time.
+//!   of a listing by modified time, [`SnapshotFeed`] one of a listing that
+//!   tells no time.
 //! - [`ChangeSocket`] and [`ChangeHook`] are a resource sent.
 //! - [`ChangeFeed`] lands all three, and sends what landed.
 //! - [`ChangeServer`] runs every feed beneath it, and [`ChangeRoutes`] does so
@@ -42,6 +43,7 @@ mod modified_feed;
 mod post_gate;
 mod routes;
 mod server;
+mod snapshot_feed;
 mod socket;
 mod watched;
 
@@ -56,4 +58,5 @@ pub use hook_proof::*;
 pub use modified_feed::*;
 pub use routes::*;
 pub use server::*;
+pub use snapshot_feed::*;
 pub use socket::*;

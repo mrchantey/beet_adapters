@@ -1,0 +1,23 @@
+<!--
+The time clock of one organization at Employment Hero as commands: who clocks
+on, and who off. Set the client id below to your own application's
+(`crates/employment_hero/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/employment_hero/examples/time_clock.bsx accounts/login cafe
+    just cli --entry=crates/employment_hero/examples/time_clock.bsx staff/people
+    just cli --entry=crates/employment_hero/examples/time_clock.bsx staff/clock-on/<person id>/<area id>
+    just cli --entry=crates/employment_hero/examples/time_clock.bsx staff/clock-off/<person id>
+
+The session is kept as `CAFE_EMPLOYMENT_HERO` in the secrets document beside this
+file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<EmploymentHeroAccount bx:ref="cafe" name="cafe" client_id="YOUR_CLIENT_ID" secret="CAFE_EMPLOYMENT_HERO" client_secret="EMPLOYMENT_HERO_CLIENT_SECRET"/>
+	<FsStore path="target/employment_hero" {(JsonTableStore, PackageTableStore)}>
+		<EmploymentHero account=$entity:cafe verbs=["staff", "staff/clock-on", "staff/clock-off"]/>
+	</FsStore>
+</Router>
+</CliServer>
