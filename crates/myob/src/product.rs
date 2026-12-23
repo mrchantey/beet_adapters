@@ -48,6 +48,23 @@ pub(crate) struct MyobCompanyFile {
 	pub form_template: Option<SmolStr>,
 }
 
+/// A list of a company file, and which of it is asked for, by
+/// [retrieving data](https://developer.myob.com/apis/business/api-overview/retrieving-data/).
+#[derive(Debug, Clone)]
+pub(crate) struct MyobList<'a> {
+	pub path: &'a str,
+	pub filter: Option<String>,
+}
+
+impl<'a> MyobList<'a> {
+	/// The whole of the list at `path`.
+	pub fn new(path: &'a str) -> Self { Self { path, filter: None } }
+	pub fn with_filter(mut self, filter: impl Into<String>) -> Self {
+		self.filter = Some(filter.into());
+		self
+	}
+}
+
 impl Myob {
 	/// The code of a line with no tax to report.
 	pub const UNTAXED: &'static str = "N-T";
@@ -84,7 +101,11 @@ impl ProductTag for Myob {
 			// the settings hold whom it is from and what it says
 			("accounting/email-invoice", "sme-sales sme-company-settings"),
 			("accounting/delete-invoice", BOTH_SIDES),
-			("watch/invoices", BOTH_SIDES),
+			// the journal says when a bill was entered
+			(
+				"watch/invoices",
+				"sme-sales sme-purchases sme-general-ledger",
+			),
 			("accounting/payments", BOTH_SIDES),
 			("accounting/record-payment", BOTH_SIDES),
 			("accounting/remove-payment", BOTH_SIDES),
@@ -187,70 +208,65 @@ impl MyobCompanyFile {
 			.is_some_and(|err| codes.contains(&err.failure.code.as_str()))
 	}
 
-	/// The page `page` names of the lists at `paths`, one list after another as
-	/// if they were one, and which of them it is of.
-	///
-	/// `filter` is as
-	/// [retrieving data](https://developer.myob.com/apis/business/api-overview/retrieving-data/)
-	/// has it.
+	/// The page `page` names of `lists`, one after another as if they were one,
+	/// and which of them it is of.
 	pub async fn page<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
-		paths: &[&str],
-		filter: Option<&str>,
+		lists: &[MyobList<'_>],
 		page: Option<PageCursor>,
 	) -> Result<(Paged<T>, usize)> {
 		// 1. which list, and how far into it
-		let (at, skip) = match &page {
+		let (index, skip) = match &page {
 			None => (0, 0),
 			Some(page) => page
 				.as_str()
 				.split_once(':')
-				.and_then(|(at, skip)| {
-					Some((at.parse::<usize>().ok()?, skip.parse().ok()?))
+				.and_then(|(index, skip)| {
+					Some((index.parse::<usize>().ok()?, skip.parse().ok()?))
 				})
-				.filter(|(at, _)| *at < paths.len())
+				.filter(|(index, _)| *index < lists.len())
 				.ok_or_else(|| {
 					bevyhow!("`{}` is no page of this list", page.as_str())
 				})?,
 		};
 		// 2. ask
-		let mut request = Request::get(paths[at])
+		let list = &lists[index];
+		let mut request = Request::get(list.path)
 			.with_param("$top", &Self::PAGE.to_string())
 			.with_param("$skip", &skip.to_string());
-		if let Some(filter) = filter {
+		if let Some(filter) = &list.filter {
 			request = request.with_param("$filter", filter);
 		}
-		let list = self
+		let answer = self
 			.api
 			.send(action, request, Resend::Safe)
 			.await?
 			.json::<WireList<T>>()?;
 		// 3. on through this one, then the next
-		let next = match (list.next_page_link, at + 1 < paths.len()) {
-			(Some(_), _) => Some(format!("{at}:{}", skip + Self::PAGE)),
-			(None, true) => Some(format!("{}:0", at + 1)),
+		let next = match (answer.next_page_link, index + 1 < lists.len()) {
+			(Some(_), _) => Some(format!("{index}:{}", skip + Self::PAGE)),
+			(None, true) => Some(format!("{}:0", index + 1)),
 			(None, false) => None,
 		};
 		let paged = Paged {
-			items: list.items,
+			items: answer.items,
 			next: next.map(PageCursor::new),
 		};
-		(paged, at).xok()
+		(paged, index).xok()
 	}
 
-	/// Every record of the list at `path`.
+	/// Every record of `list`.
 	pub async fn all<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
-		path: &str,
-		filter: Option<&str>,
+		list: MyobList<'_>,
 	) -> Result<Vec<T>> {
+		let lists = [list];
 		let mut found = Vec::new();
 		let mut page = None;
 		loop {
-			let (answer, _) =
-				self.page::<T>(action, &[path], filter, page).await?;
+			let (answer, _) = self.page::<T>(action, &lists, page).await?;
 			found.extend(answer.items);
 			match answer.next {
 				Some(next) => page = Some(next),
@@ -324,17 +340,10 @@ impl MyobCompanyFile {
 		format!("'{}'", text.replace('\'', "''"))
 	}
 
-	/// Those modified at or after `since`. `day` also names a day of the record
-	/// to go by, for one MYOB may not date the changes of.
-	pub fn since(since: Timestamp, day: Option<&str>) -> String {
+	/// A filter of those whose `field`, a time, is `since` or after.
+	pub fn since(field: &str, since: Timestamp) -> String {
 		let since = since.format_iso8601_secs();
-		let since = format!("datetime'{}'", since.trim_end_matches('Z'));
-		match day {
-			Some(day) => {
-				format!("(LastModified ge {since} or {day} ge {since})")
-			}
-			None => format!("LastModified ge {since}"),
-		}
+		format!("{field} ge datetime'{}'", since.trim_end_matches('Z'))
 	}
 
 	/// Shared with a feed, which answers as its product does.

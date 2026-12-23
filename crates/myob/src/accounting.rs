@@ -36,7 +36,8 @@ impl MyobCompanyFile {
 		}
 		let documents = MyobLedger::of(invoice.direction).documents;
 		let filter = format!("UID eq guid'{id}'");
-		self.page::<WireInvoice>(action, &[documents], Some(&filter), None)
+		let list = MyobList::new(documents).with_filter(filter);
+		self.page::<WireInvoice>(action, &[list], None)
 			.await?
 			.0
 			.items
@@ -137,7 +138,8 @@ impl MyobCompanyFile {
 	/// The tax code a line without tax is written with, every line needing one.
 	async fn untaxed_code(&self, action: &'static str) -> Result<SmolStr> {
 		let filter = format!("Code eq {}", Self::quote(&self.untaxed_code));
-		self.all::<WireTaxCode>(action, Self::TAX_CODES, Some(&filter))
+		let list = MyobList::new(Self::TAX_CODES).with_filter(filter);
+		self.all::<WireTaxCode>(action, list)
 			.await?
 			.into_iter()
 			.find(|code| code.code == self.untaxed_code)
@@ -255,10 +257,10 @@ impl MyobCompanyFile {
 		number: Option<&SmolStr>,
 	) -> Result<Json> {
 		let forms = preferences.reports_and_forms;
-		let sender = forms.company_send_email_profile.unwrap_or_default();
-		let email = forms
-			.email_defaults
-			.and_then(|defaults| defaults.sales)
+		let defaults = forms.email_defaults.unwrap_or_default();
+		let sender = defaults.company_send_email_profile.unwrap_or_default();
+		let email = defaults
+			.sales
 			.and_then(|sales| sales.invoice)
 			.unwrap_or_default();
 		let filled = |what: &str, text: Option<String>| {
@@ -327,16 +329,19 @@ impl AccountingProvider for MyobCompanyFile {
 				wanted.push(format!("{}/UID eq guid'{uid}'", ledger.party));
 			}
 			if let Some(since) = filter.since {
-				wanted.push(Self::since(since, Some("Date")));
+				wanted.push(Self::since(ledger.changed, since));
 			}
-			let wanted = wanted.join(" and ");
+			let wanted = (!wanted.is_empty()).then(|| wanted.join(" and "));
+			let lists = ledger
+				.layouts
+				.iter()
+				.map(|path| MyobList {
+					path,
+					filter: wanted.clone(),
+				})
+				.collect::<Vec<_>>();
 			let (page, _) = this
-				.page::<WireInvoice>(
-					"list invoices",
-					ledger.layouts,
-					Some(wanted.as_str()).filter(|wanted| !wanted.is_empty()),
-					page,
-				)
+				.page::<WireInvoice>("list invoices", &lists, page)
 				.await?;
 			Paged {
 				items: page
@@ -385,7 +390,10 @@ impl AccountingProvider for MyobCompanyFile {
 				),
 			};
 			let listed = this
-				.all::<WireInvoice>(action, ledger.documents, Some(&filter))
+				.all::<WireInvoice>(
+					action,
+					MyobList::new(ledger.documents).with_filter(filter),
+				)
 				.await?;
 			let mut found = Vec::new();
 			for held in listed {
@@ -474,15 +482,12 @@ impl AccountingProvider for MyobCompanyFile {
 		let this = self.clone();
 		Box::pin(async move {
 			let ledger = MyobLedger::of(filter.direction);
-			let wanted =
-				filter.since.map(|since| Self::since(since, Some("Date")));
+			let list = MyobList {
+				path: ledger.payments,
+				filter: filter.since.map(|since| Self::since("Date", since)),
+			};
 			let (page, _) = this
-				.page::<WirePayment>(
-					"list payments",
-					&[ledger.payments],
-					wanted.as_deref(),
-					page,
-				)
+				.page::<WirePayment>("list payments", &[list], page)
 				.await?;
 			Paged {
 				items: page
@@ -626,8 +631,7 @@ impl AccountingProvider for MyobCompanyFile {
 		Box::pin(async move {
 			this.all::<WireAccount>(
 				"list accounts",
-				"GeneralLedger/Account",
-				None,
+				MyobList::new("GeneralLedger/Account"),
 			)
 			.await?
 			.into_iter()
@@ -640,11 +644,14 @@ impl AccountingProvider for MyobCompanyFile {
 	fn tax_codes(&self) -> Reply<Vec<TaxCode>> {
 		let this = self.clone();
 		Box::pin(async move {
-			this.all::<WireTaxCode>("list tax codes", Self::TAX_CODES, None)
-				.await?
-				.into_iter()
-				.map(WireTaxCode::read)
-				.collect::<Result<Vec<_>>>()
+			this.all::<WireTaxCode>(
+				"list tax codes",
+				MyobList::new(Self::TAX_CODES),
+			)
+			.await?
+			.into_iter()
+			.map(WireTaxCode::read)
+			.collect::<Result<Vec<_>>>()
 		})
 	}
 
@@ -652,7 +659,11 @@ impl AccountingProvider for MyobCompanyFile {
 		let this = self.clone();
 		Box::pin(async move {
 			let (page, _) = this
-				.page::<WireItem>("list items", &["Inventory/Item"], None, page)
+				.page::<WireItem>(
+					"list items",
+					&[MyobList::new("Inventory/Item")],
+					page,
+				)
 				.await?;
 			Paged {
 				items: page

@@ -28,7 +28,11 @@ impl MyobCompanyFile {
 	) -> Result<Paged<Contact>> {
 		let name = name.unwrap_or_default().to_lowercase();
 		let (page, _) = self
-			.page::<WireContact>(action, &[ledger.contacts], None, page)
+			.page::<WireContact>(
+				action,
+				&[MyobList::new(ledger.contacts)],
+				page,
+			)
 			.await?;
 		Paged {
 			items: page
@@ -269,7 +273,6 @@ impl ContactProvider for MyobCompanyFile {
 			let terms = this
 				.preferences(action)
 				.await?
-				.reports_and_forms
 				.sales
 				.and_then(|sales| sales.terms)
 				.unwrap_or_default();
@@ -346,8 +349,8 @@ impl ContactProvider for MyobCompanyFile {
 			let (page, _) = this
 				.page::<WireContact>(
 					"list updated contacts",
-					&[ledger.contacts],
-					Some(&Self::since(since, None)),
+					&[MyobList::new(ledger.contacts)
+						.with_filter(Self::since("LastModified", since))],
 					page,
 				)
 				.await?;

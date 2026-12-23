@@ -2,6 +2,10 @@
 //! [its endpoints](https://developer.myob.com/apis/business/v2/). A field every
 //! record has is required, so a reply that is not one is an error and never an
 //! empty record.
+//!
+//! Where an endpoint's table and MYOB's own
+//! [recorded answers](https://accountrightapi.myob.cloud/) differ, the answers
+//! are followed.
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
@@ -16,6 +20,9 @@ pub(crate) struct MyobLedger {
 	pub contacts: &'static str,
 	/// Whom an invoice is with.
 	pub party: &'static str,
+	/// The time an invoice is asked for by, the nearest MYOB has to when it
+	/// changed.
+	pub changed: &'static str,
 	/// The family of a contact's id.
 	family: &'static str,
 }
@@ -34,6 +41,7 @@ impl MyobLedger {
 		payments: "Sale/CustomerPayment",
 		contacts: "Contact/Customer",
 		party: "Customer",
+		changed: "LastModified",
 		family: "customer",
 	};
 	pub const PURCHASES: Self = Self {
@@ -48,6 +56,7 @@ impl MyobLedger {
 		payments: "Purchase/SupplierPayment",
 		contacts: "Contact/Supplier",
 		party: "Supplier",
+		changed: "Date",
 		family: "supplier",
 	};
 
@@ -113,11 +122,10 @@ impl WireTime {
 	/// The day it names, which for a day is sent with any time of it.
 	pub fn day(self) -> Date { self.0.into() }
 
-	/// The time, `None` for the first a database can hold, which stands for one
-	/// nobody recorded.
+	/// The time, `None` for the first of a database, `1753-01-01`, or of a
+	/// clock, `1970-01-01`, either standing for one nobody recorded.
 	fn known(self) -> Option<Timestamp> {
-		(self.day() > Date::from_civil(1753, 1, 1).unwrap_or_default())
-			.then_some(self.0)
+		(self.day() > Date::default()).then_some(self.0)
 	}
 
 	/// A day as it is written.
@@ -182,8 +190,7 @@ pub(crate) struct WireInvoice {
 	balance_due_amount_foreign: Option<Decimal>,
 	#[serde(default)]
 	foreign_currency: Option<WireLink>,
-	/// On the page of invoices and not on that of bills, though the SDK has it
-	/// of every record.
+	/// Of an invoice, and in no answer of a bill.
 	#[serde(default)]
 	last_modified: Option<WireTime>,
 	/// `Service`, in the list of every layout alone.
@@ -248,10 +255,9 @@ impl WireInvoice {
 		self.last_modified.and_then(WireTime::known)
 	}
 
-	/// When it changed, its own day standing in where MYOB does not say.
+	/// When it changed, its own date standing in where MYOB does not say.
 	pub fn updated(&self) -> Timestamp {
-		self.modified()
-			.unwrap_or_else(|| self.date.day().timestamp())
+		self.modified().unwrap_or(self.date.0)
 	}
 
 	pub fn is_foreign(&self) -> bool { self.foreign_currency.is_some() }
@@ -455,9 +461,6 @@ pub(crate) struct WirePayment {
 	applied: Vec<WireApplied>,
 	#[serde(default)]
 	foreign_currency: Option<WireLink>,
-	/// On neither page, though the SDK has it of every record.
-	#[serde(default)]
-	last_modified: Option<WireTime>,
 }
 
 #[derive(Deserialize)]
@@ -479,12 +482,8 @@ struct WireApplied {
 }
 
 impl WirePayment {
-	/// When it changed, its own day standing in where MYOB does not say.
-	pub fn updated(&self) -> Timestamp {
-		self.last_modified
-			.and_then(WireTime::known)
-			.unwrap_or_else(|| self.date.day().timestamp())
-	}
+	/// Its own date, since MYOB does not say when one changed.
+	pub fn updated(&self) -> Timestamp { self.date.0 }
 
 	/// The payment, `None` for one of no invoice, ie of an order.
 	pub fn read(
@@ -539,6 +538,24 @@ impl WirePayment {
 		.xsome()
 		.xok()
 	}
+}
+
+/// An entry of the journal, the one place that says when a bill was entered.
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub(crate) struct WireJournal {
+	pub source_transaction: WireSource,
+	pub date_posted: WireTime,
+}
+
+/// What an entry of the journal is of.
+#[derive(Deserialize)]
+pub(crate) struct WireSource {
+	#[serde(rename = "UID")]
+	pub uid: SmolStr,
+	/// `Bill`, or a payment of one.
+	#[serde(default, rename = "TransactionType")]
+	pub kind: Option<SmolStr>,
 }
 
 /// A customer's or a supplier's card, a person's or a company's.
@@ -723,6 +740,8 @@ pub(crate) struct WirePreferences {
 	system: WireSystem,
 	#[serde(default)]
 	pub reports_and_forms: WireForms,
+	#[serde(default)]
+	pub sales: Option<WireSales>,
 }
 
 #[derive(Deserialize)]
@@ -736,9 +755,7 @@ struct WireSystem {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct WireForms {
-	pub sales: Option<WireSales>,
 	pub email_defaults: Option<WireEmailDefaults>,
-	pub company_send_email_profile: Option<WireSender>,
 }
 
 #[derive(Default, Deserialize)]
@@ -759,6 +776,7 @@ pub(crate) struct WireSalesTerms {
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct WireEmailDefaults {
 	pub sales: Option<WireSalesEmails>,
+	pub company_send_email_profile: Option<WireSender>,
 }
 
 #[derive(Default, Deserialize)]
@@ -812,7 +830,9 @@ mod test {
 			.to_string()
 			.xpect_eq("2013-08-11");
 		read("yesterday").unwrap_err();
-		read("1753-01-01T00:00:00").unwrap().known().xpect_eq(None);
+		for unknown in ["1753-01-01T00:00:00", "1970-01-01T00:00:00"] {
+			read(unknown).unwrap().known().xpect_eq(None);
+		}
 	}
 
 	fn invoice(rest: &str) -> Invoice {

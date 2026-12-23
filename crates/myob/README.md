@@ -2,7 +2,7 @@
 
 The books and contacts of a MYOB company file: its invoices, bills and payments through the `accounting/` verbs, its customers through `contacts/`. An independent project, neither made nor endorsed by MYOB.
 
-State: `mocked`. Every verb is tested against a mock written from MYOB's published documentation, and none has been run against a real company file.
+State: `mocked`. Every verb is tested against a mock written from MYOB's published documentation and its recorded answers, and none has been run against a real company file.
 
 ```bsx
 <MyobAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" secret="BOOKS_MYOB" client_secret="MYOB_CLIENT_SECRET"/>
@@ -25,9 +25,9 @@ A company file with users of its own takes a login too. Store it as `user:passwo
 
 | verbs | scope |
 |---|---|
-| `accounting/{invoices,invoice,find-invoice,delete-invoice}`, `watch=["invoices"]` | `sme-sales` and `sme-purchases` |
+| `accounting/{invoices,invoice,find-invoice,delete-invoice}` | `sme-sales` and `sme-purchases` |
 | `accounting/{payments,record-payment,remove-payment}` | `sme-sales` and `sme-purchases` |
-| `accounting/create-invoice` | `sme-sales`, `sme-purchases` and `sme-general-ledger` |
+| `accounting/create-invoice`, `watch=["invoices"]` | `sme-sales`, `sme-purchases` and `sme-general-ledger` |
 | `accounting/invoice-pdf` | `sme-sales` |
 | `accounting/email-invoice` | `sme-sales` and `sme-company-settings` |
 | `accounting/{accounts,tax-codes}` | `sme-general-ledger` |
@@ -63,7 +63,7 @@ A company file with users of its own takes a login too. Store it as `user:passwo
 
 - MYOB honors no key against a repeat. An act whose reply was lost answers `OutcomeUnknown` and is not sent again, so look before asking anew.
 - A change is told by the time MYOB last changed the record itself. A payment may not change its invoice's, and nothing says that a record was deleted.
-- MYOB documents no such time for a bill or a payment. Where it sends none, each goes by its own day, so a later change to one is not told.
+- MYOB says no such time of a bill or a payment. A bill is told once, when the journal has it entered, and a later change to one is not told. A list of either `since` a time goes by its own date.
 - MYOB names no time zone, and its times are read as UTC.
 - Freight and discounts are in an invoice's totals, and in no line.
 - An invoice brought from an older file is found by its id or number with no lines, and is in no list.

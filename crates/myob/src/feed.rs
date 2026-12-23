@@ -3,6 +3,7 @@ use crate::product::*;
 use crate::types::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+use serde_json::Value as Json;
 
 /// What [`Myob`](crate::prelude::Myob) watches.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,40 +56,60 @@ impl MyobCompanyFile {
 		}
 	}
 
-	/// By the lists of every layout, which leave out the lines.
+	/// By the lists of every layout, which leave out the lines. MYOB dates no
+	/// change to a bill, so those `since` are the ones the journal has entered.
 	async fn changed_invoices(
 		&self,
 		since: Option<Timestamp>,
 		page: Option<PageCursor>,
 	) -> Result<Paged<ModifiedItem>> {
 		let sides = [&MyobLedger::SALES, &MyobLedger::PURCHASES];
-		let filter = since.map(|since| Self::since(since, Some("Date")));
-		let (page, at) = self
-			.page::<WireInvoice>(
-				"list changed invoices",
-				&sides.map(|side| side.documents),
-				filter.as_deref(),
-				page,
-			)
+		let lists = match since {
+			None => sides.map(|side| MyobList::new(side.documents)),
+			Some(since) => [
+				MyobList::new(MyobLedger::SALES.documents)
+					.with_filter(Self::since("LastModified", since)),
+				MyobList::new("GeneralLedger/JournalTransaction").with_filter(
+					format!(
+						"JournalType eq 'Purchase' and {}",
+						Self::since("DatePosted", since)
+					),
+				),
+			],
+		};
+		let (page, index) = self
+			.page::<Json>("list changed invoices", &lists, page)
 			.await?;
-		let direction = sides[at].direction;
-		Paged {
-			items: page
-				.items
-				.into_iter()
-				.map(|held| {
-					ModifiedItem {
-						modified: held.updated(),
-						id: InvoiceRef {
-							direction,
-							id: InvoiceId::parse(&held.uid)?,
-						}
-						.to_string()
-						.into(),
+		let direction = sides[index].direction;
+		let mut items = Vec::with_capacity(page.items.len());
+		for held in page.items {
+			let (uid, modified) = match (direction, since) {
+				(InvoiceDirection::Payable, Some(_)) => {
+					let entry = serde_json::from_value::<WireJournal>(held)?;
+					if entry.source_transaction.kind.as_deref() != Some("Bill")
+					{
+						continue;
 					}
-					.xok()
-				})
-				.collect::<Result<Vec<_>>>()?,
+					(entry.source_transaction.uid, entry.date_posted.0)
+				}
+				_ => {
+					let held = serde_json::from_value::<WireInvoice>(held)?;
+					let updated = held.updated();
+					(held.uid.into(), updated)
+				}
+			};
+			items.push(ModifiedItem {
+				modified,
+				id: InvoiceRef {
+					direction,
+					id: InvoiceId::parse(&uid)?,
+				}
+				.to_string()
+				.into(),
+			});
+		}
+		Paged {
+			items,
 			next: page.next,
 		}
 		.xok()
@@ -99,14 +120,12 @@ impl MyobCompanyFile {
 		since: Option<Timestamp>,
 		page: Option<PageCursor>,
 	) -> Result<Paged<ModifiedItem>> {
-		let filter = since.map(|since| Self::since(since, None));
+		let list = MyobList {
+			path: MyobLedger::SALES.contacts,
+			filter: since.map(|since| Self::since("LastModified", since)),
+		};
 		let (page, _) = self
-			.page::<WireContact>(
-				"list changed contacts",
-				&[MyobLedger::SALES.contacts],
-				filter.as_deref(),
-				page,
-			)
+			.page::<WireContact>("list changed contacts", &[list], page)
 			.await?;
 		Paged {
 			items: page

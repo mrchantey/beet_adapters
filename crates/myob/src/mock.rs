@@ -7,6 +7,10 @@
 //! listed by what brings each on. What a write answers, which the documentation
 //! leaves out, is by MYOB's own
 //! [SDK](https://github.com/MYOB-Technology/AccountRight_Live_API_.Net_SDK).
+//! Where a table and MYOB's
+//! [recorded answers](https://accountrightapi.myob.cloud/) differ, ie on where
+//! the preferences keep the terms of a sale and whether a bill says when it
+//! changed, the answers are followed.
 use crate::prelude::*;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
@@ -63,6 +67,8 @@ struct MockFile {
 #[derive(Clone)]
 struct MockDocument {
 	layout: &'static str,
+	/// When it was entered, which a bill alone does not say itself.
+	posted: Timestamp,
 	body: Json,
 }
 
@@ -231,14 +237,17 @@ impl MockFilter<'_> {
 		self.rest = &rest[end..];
 		let is_kind = match path.rsplit('/').next().unwrap_or_default() {
 			"UID" => kind == "guid",
-			"Date" | "LastModified" => kind == "datetime",
+			"Date" | "DatePosted" | "LastModified" => kind == "datetime",
 			_ => kind.is_empty(),
 		};
 		if !is_kind {
 			return Err(Refused::unread("a value is of another kind"));
 		}
-		let held = self.record.pointer(&format!("/{path}"));
-		let held = held.and_then(Json::as_str);
+		let held = self
+			.record
+			.pointer(&format!("/{path}"))
+			.ok_or_else(|| Refused::unread(&format!("there is no `{path}`")))?
+			.as_str();
 		match verb {
 			"eq" => Ok(held == Some(value.as_str())),
 			// both written alike, so in order as text
@@ -338,7 +347,7 @@ impl Default for MockFile {
 				InvoiceDirection::Payable,
 				layout,
 				json!({
-					"Date": format!("2026-03-{:02}T00:00:00", 5 * (index + 1)),
+					"Date": format!("2026-03-{:02}T12:00:00", 5 * (index + 1)),
 					"SupplierInvoiceNumber": format!("BILL-{index}"),
 					"Supplier": { "UID": match index {
 						0 | 1 => SUPPLIER,
@@ -347,7 +356,10 @@ impl Default for MockFile {
 					"Lines": [Self::first_line(layout, COSTS)],
 				}),
 			);
-			this.bills.push(bill);
+			this.bills.push(MockDocument {
+				posted: hours(48),
+				..bill
+			});
 		}
 		// 4. a receivable paid in full and one in part, and a bill paid
 		for (is_sale, index, amount) in
@@ -565,7 +577,11 @@ impl MockFile {
 				body["AppliedToDate"] = json!(0);
 			}
 		}
-		MockDocument { layout, body }
+		MockDocument {
+			layout,
+			posted: Timestamp::now(),
+			body,
+		}
 	}
 
 	/// Those of a side in the list of `path`, each as that list has it.
@@ -603,21 +619,57 @@ impl MockFile {
 					"Subject": "Invoice",
 					"Message": "Please find the invoice enclosed.",
 					"IncludeNumberInSubject": true,
-				} } },
-				"CompanySendEmailProfile": {
+				} }, "CompanySendEmailProfile": {
 					"OnlineEmailingEnabled": true,
 					"FromName": "Gateway Motors",
 					"ReplyToEmail": "accounts@example.com",
-				},
-				"Sales": { "Terms": {
-					"PaymentIsDue": "DayOfMonthAfterEOM",
-					"BalanceDueDate": 30,
-					"TaxCode": code,
-					"FreightTaxCode": code,
 				} },
 			},
+			"Sales": { "Terms": {
+				"PaymentIsDue": "DayOfMonthAfterEOM",
+				"BalanceDueDate": 30,
+				"TaxCode": code,
+				"FreightTaxCode": code,
+			} },
 			"RowVersion": "-3991596644733812736",
 		})
+	}
+
+	/// An entry for each document, and for each payment to a supplier.
+	fn journal(&self) -> Vec<Json> {
+		let entry = |journal: &str, kind: &str, uid: &Json, posted: String| {
+			json!({
+				"UID": uid,
+				"DisplayID": "PJ000001",
+				"JournalType": journal,
+				"SourceTransaction": {
+					"UID": uid,
+					"TransactionType": kind,
+					"URI": null,
+				},
+				"DateOccurred": "2026-03-01T00:00:00",
+				"DatePosted": posted,
+				"Lines": [],
+			})
+		};
+		let side = |documents: &[MockDocument], journal: &str, kind: &str| {
+			documents
+				.iter()
+				.map(|held| {
+					let posted = wire_time(held.posted);
+					entry(journal, kind, &held.body["UID"], posted)
+				})
+				.collect::<Vec<_>>()
+		};
+		let mut entries = side(&self.invoices, "Sale", "Invoice");
+		entries.extend(side(&self.bills, "Purchase", "Bill"));
+		entries.push(entry(
+			"Purchase",
+			"DebitSettlement",
+			&json!(DOLLAR),
+			wire_time(Timestamp::now()),
+		));
+		entries
 	}
 
 	fn accounts() -> Vec<Json> {
@@ -691,6 +743,7 @@ impl MockFile {
 			"Contact/Supplier" => self.suppliers.clone(),
 			"GeneralLedger/Account" => Self::accounts(),
 			"GeneralLedger/TaxCode" => Self::tax_codes(),
+			"GeneralLedger/JournalTransaction" => self.journal(),
 			"Inventory/Item" => Self::items(),
 			_ => return None,
 		}
@@ -1612,8 +1665,8 @@ mod test {
 			.unwrap();
 	}
 
-	/// A bill has no time of a change, so one is told by its own day, and one of
-	/// a day to come at once and never again.
+	/// A bill has no time of a change, so one is told once, as the journal has
+	/// it entered, whatever day it is dated.
 	#[beet::test]
 	async fn feeds_a_bill() {
 		let mock = MockMyob::default();
@@ -1622,20 +1675,19 @@ mod test {
 			.run(&scene(r#"watch=["invoices"]"#), async move |scene| {
 				let feed = scene.feed("invoices").await?;
 				feed.pass().await?.landed.xpect_eq(0);
-				let enter = |uid: &str, date: &str| {
+				let enter = |uid: &str| {
 					let mut file = file.file();
 					let mut bill = file.bills[0].clone();
 					bill.body["UID"] = json!(uid);
-					bill.body["Date"] = json!(date);
+					bill.posted = Timestamp::now();
 					file.bills.push(bill);
 				};
-				enter(HOUR, "2099-01-01T00:00:00");
+				enter(HOUR);
 				for _ in 0..2 {
 					feed.pass().await?.landed.xpect_eq(1);
 				}
-				// what the README owns to
-				enter(BANK, "2026-01-01T00:00:00");
-				feed.pass().await?.landed.xpect_eq(1);
+				enter(BANK);
+				feed.pass().await?.landed.xpect_eq(2);
 				OK
 			})
 			.await
@@ -1806,6 +1858,18 @@ mod test {
 				old.lines.len().xpect_eq(0);
 				old.total.to_string().xpect_eq("44.00 AUD");
 				books.delete_invoice(receivable(&uid)).await.xpect_err();
+				// 4. a payment of either kind, by its date
+				for direction in
+					[InvoiceDirection::Receivable, InvoiceDirection::Payable]
+				{
+					for (year, is_listed) in [(2000, true), (2100, false)] {
+						let since = Date::from_civil(year, 1, 1).unwrap();
+						let since = since.timestamp().xsome();
+						let filter = LedgerPaymentFilter { direction, since };
+						let listed = books.payments(filter, None).await?;
+						(!listed.items.is_empty()).xpect_eq(is_listed);
+					}
+				}
 				OK
 			})
 			.await
