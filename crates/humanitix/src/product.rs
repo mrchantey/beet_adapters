@@ -49,6 +49,7 @@ impl Humanitix {
 	const PACE: Pace = Pace {
 		at_once: 4,
 		per_minute: 200,
+		..Pace::UNLIMITED
 	};
 }
 

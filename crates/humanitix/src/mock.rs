@@ -68,7 +68,10 @@ struct Refused(u16, &'static str);
 type Answer = std::result::Result<Json, Refused>;
 
 impl Refused {
-	const MISSING: Self = Self(404, "not_found");
+	const NO_EVENT: Self = Self(404, "event_not_found");
+	const NO_ORDER: Self = Self(404, "order_not_found");
+	const NO_TICKET: Self = Self(404, "ticket_not_found");
+	const NO_ROUTE: Self = Self(404, "route_not_found");
 
 	fn respond(&self) -> Response {
 		Response::from_status_body(
@@ -252,12 +255,12 @@ impl MockBoxOffice {
 			.unwrap()
 	}
 
-	fn find(records: &[Json], key: &str) -> Answer {
+	fn find(records: &[Json], key: &str, missing: Refused) -> Answer {
 		records
 			.iter()
 			.find(|held| held["_id"] == key)
 			.cloned()
-			.ok_or(Refused::MISSING)
+			.ok_or(missing)
 	}
 
 	/// A page of `records` as the schema's lists are.
@@ -312,7 +315,7 @@ impl MockBoxOffice {
 			return Self::page("events", events.cloned().collect(), parts);
 		}
 		let ["events", event, rest @ ..] = path else {
-			return Err(Refused::MISSING);
+			return Err(Refused::NO_ROUTE);
 		};
 		// every id is checked before it is looked for
 		if path.iter().any(|part| {
@@ -322,31 +325,35 @@ impl MockBoxOffice {
 		}) {
 			return Err(Refused(400, "invalid_request"));
 		}
-		let held = Self::find(&self.events, event)?;
+		let held = Self::find(&self.events, event, Refused::NO_EVENT)?;
 		match rest {
 			[] => Ok(held),
 			["orders"] => Self::page("orders", of(&self.orders, event), parts),
 			["tickets"] => {
 				Self::page("tickets", of(&self.tickets, event), parts)
 			}
-			["orders", order] => Self::find(&of(&self.orders, event), order),
-			["tickets", ticket] => {
-				Self::find(&of(&self.tickets, event), ticket)
+			["orders", order] => {
+				Self::find(&of(&self.orders, event), order, Refused::NO_ORDER)
 			}
-			_ => Err(Refused::MISSING),
+			["tickets", ticket] => Self::find(
+				&of(&self.tickets, event),
+				ticket,
+				Refused::NO_TICKET,
+			),
+			_ => Err(Refused::NO_ROUTE),
 		}
 	}
 
 	fn act(&mut self, path: &[&str], body: &[u8]) -> Answer {
 		let ["events", event, "tickets", ticket, act] = path else {
-			return Err(Refused::MISSING);
+			return Err(Refused::NO_ROUTE);
 		};
 		let made = self.made + 1;
 		let held = self
 			.tickets
 			.iter_mut()
 			.find(|held| held["_id"] == *ticket && held["eventId"] == *event)
-			.ok_or(Refused::MISSING)?;
+			.ok_or(Refused::NO_TICKET)?;
 		let is_complete = held["status"] == "complete";
 		let is_in = held["checkIn"]["checkedIn"] == true;
 		let now = Self::ago(0);
@@ -387,7 +394,7 @@ impl MockBoxOffice {
 				ticket["orderEditLink"] = json!("");
 				Ok(ticket)
 			}
-			_ => Err(Refused::MISSING),
+			_ => Err(Refused::NO_ROUTE),
 		}
 	}
 }
@@ -447,7 +454,7 @@ impl VendorMock for MockHumanitix {
 			let path =
 				parts.path().iter().map(SmolStr::as_str).collect::<Vec<_>>();
 			let ["v1", path @ ..] = path.as_slice() else {
-				return Refused::MISSING.respond().xok();
+				return Refused::NO_ROUTE.respond().xok();
 			};
 			let mut office = this.office();
 			let answer = match parts.method().as_str() {
@@ -471,8 +478,8 @@ impl VendorMock for MockHumanitix {
 		match refusal {
 			MockRefusal::LapsedToken => Refused(401, "api_key_revoked"),
 			MockRefusal::RefusedScope => Refused(403, "scope_required"),
-			MockRefusal::Forbidden => Refused(403, "account_disabled"),
-			MockRefusal::NotFound => Refused::MISSING,
+			MockRefusal::Forbidden => Refused(401, "account_disabled"),
+			MockRefusal::NotFound => Refused::NO_EVENT,
 			MockRefusal::Unavailable => Refused(503, "service_unavailable"),
 			MockRefusal::Throttled { wait } => {
 				return Refused(429, "rate_limited")
