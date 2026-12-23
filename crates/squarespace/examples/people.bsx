@@ -1,0 +1,23 @@
+<!--
+The people of one Squarespace site as commands: who it knows, and who may be
+mailed its newsletter. Make a key in the site
+(`crates/squarespace/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/squarespace/examples/people.bsx secrets/set SITE_SQUARESPACE
+    just cli --entry=crates/squarespace/examples/people.bsx contacts/list
+    just cli --entry=crates/squarespace/examples/people.bsx newsletter/audiences
+    just cli --entry=crates/squarespace/examples/people.bsx changes/poll
+
+The key is kept as `SITE_SQUARESPACE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SquarespaceAccount bx:ref="site" name="site" secret="SITE_SQUARESPACE"/>
+	<FsStore path="target/squarespace" {(JsonTableStore, PackageTableStore)}>
+		<Squarespace account=$entity:site verbs=["contacts", "contacts/create", "contacts/update", "newsletter", "newsletter/subscribe", "newsletter/unsubscribe"] watch=["subscriptions"]/>
+	</FsStore>
+</Router>
+</CliServer>

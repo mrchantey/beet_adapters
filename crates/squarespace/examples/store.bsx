@@ -1,0 +1,25 @@
+<!--
+The store of one Squarespace site as commands: what it sells and how many of it
+there are, what was bought, and how it was paid. Make a key in the site
+(`crates/squarespace/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/squarespace/examples/store.bsx secrets/set SITE_SQUARESPACE
+    just cli --entry=crates/squarespace/examples/store.bsx catalog/list
+    just cli --entry=crates/squarespace/examples/store.bsx squarespace/stock/<variant id>
+    just cli --entry=crates/squarespace/examples/store.bsx orders/list --since=2026-12-01
+    just cli --entry=crates/squarespace/examples/store.bsx payments/list --order=<order id>
+    just cli --entry=crates/squarespace/examples/store.bsx changes/poll
+
+The key is kept as `SITE_SQUARESPACE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SquarespaceAccount bx:ref="site" name="site" secret="SITE_SQUARESPACE"/>
+	<FsStore path="target/squarespace" {(JsonTableStore, PackageTableStore)}>
+		<Squarespace account=$entity:site verbs=["catalog", "orders", "payments", "squarespace/stock"] watch=["catalog", "orders", "payments"]/>
+	</FsStore>
+</Router>
+</CliServer>
