@@ -1,0 +1,24 @@
+<!--
+The files of one Dropbox as commands, and what has changed among them. Register
+an app and put its key below (`crates/dropbox/README.md`), then run it through
+this repo's binary:
+
+    just cli --entry=crates/dropbox/examples/files.bsx accounts/login office
+    just cli --entry=crates/dropbox/examples/files.bsx files/list/root
+    just cli --entry=crates/dropbox/examples/files.bsx files/read/<file id>
+    just cli --entry=crates/dropbox/examples/files.bsx changes/poll
+
+The session is kept as `OFFICE_DROPBOX` in the secrets document beside this
+file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<DropboxAccount bx:ref="office" name="office" client_id="YOUR_APP_KEY" secret="OFFICE_DROPBOX"/>
+	<FsStore path="target/dropbox" {(JsonTableStore, PackageTableStore)}>
+		<Dropbox account=$entity:office verbs=["files", "files/create", "files/replace"] watch=["files"]/>
+	</FsStore>
+</Router>
+</CliServer>
