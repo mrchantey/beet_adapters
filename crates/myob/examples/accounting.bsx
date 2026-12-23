@@ -1,0 +1,22 @@
+<!--
+The books of one MYOB company file as commands: what is owed, what was paid, and
+an invoice entered and printed. Set the client id below to your own app's
+(`crates/myob/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/myob/examples/accounting.bsx accounts/login books
+    just cli --entry=crates/myob/examples/accounting.bsx accounting/invoices/receivable --open-only
+    just cli --entry=crates/myob/examples/accounting.bsx accounting/invoice-pdf/receivable:<invoice id>
+
+The session is kept as `BOOKS_MYOB`, and the app's own secret read as
+`MYOB_CLIENT_SECRET`, in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MyobAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" secret="BOOKS_MYOB" client_secret="MYOB_CLIENT_SECRET"/>
+	<FsStore path="target/myob" {(JsonTableStore, PackageTableStore)}>
+		<Myob account=$entity:books currency="AUD" verbs=["accounting", "accounting/create-invoice", "accounting/record-payment"]/>
+	</FsStore>
+</Router>
+</CliServer>
