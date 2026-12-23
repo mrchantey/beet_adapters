@@ -1,0 +1,20 @@
+<!--
+The calendars of one Zoom user as commands, and what has changed in one of them.
+Put the public client id of your own app and your own email below
+(`crates/zoom/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/zoom/examples/calendars.bsx accounts/login office
+    just cli --entry=crates/zoom/examples/calendars.bsx calendars/list
+    just cli --entry=crates/zoom/examples/calendars.bsx changes/poll
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<ZoomAccount bx:ref="office" name="office" client_id="PublicClientId" secret="OFFICE_ZOOM"/>
+	<FsStore path="target/zoom" {(JsonTableStore, PackageTableStore)}>
+		<Zoom account=$entity:office verbs=["calendars", "calendars/create", "calendars/respond"] watch=["calendar-events"] calendars=["ann@example.com"]/>
+	</FsStore>
+</Router>
+</CliServer>
