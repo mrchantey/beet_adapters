@@ -156,6 +156,19 @@ impl ProductMount {
 		.xok()
 	}
 
+	/// Hold `client` and its clones to the pace its vendor publishes, unless a
+	/// [`VendorTransport`] stands in for that vendor, counting nothing.
+	///
+	/// # Errors
+	/// Errors for a product worked through a browser.
+	pub fn paced(&self, client: ApiClient, pace: Pace) -> Result<ApiClient> {
+		match self.transport.is_some() || self.account()?.is_transported() {
+			true => client,
+			false => client.with_pace(pace),
+		}
+		.xok()
+	}
+
 	/// Insert the handle, its receipts with it, and mount those of its verbs
 	/// asked for.
 	///
@@ -740,6 +753,55 @@ mod test {
 				.xpect_contains(offered);
 			world.entity(tag).contains::<Songs>().xpect_false();
 			world.entity(tag).contains::<Children>().xpect_false();
+		}
+	}
+
+	/// A mock counts nothing, so what a vendor allows once a minute is asked of
+	/// it at will.
+	#[beet::test]
+	async fn paces_no_mock() {
+		let mut world = world();
+		let secrets = SecretStore::new(MemorySecretStore::default());
+		secrets
+			.overwrite(&SecretRef::new("office"), "key-1", None, None)
+			.await
+			.unwrap();
+		let transport: ApiTransport =
+			Arc::new(|_| Box::pin(async { Response::ok().xok() }));
+		let root = world
+			.spawn((secrets.clone(), VendorTransport(transport)))
+			.id();
+		let account = world
+			.spawn((ChildOf(root), BeetmaniaAccount::office()))
+			.id();
+		let tag = world.spawn(UsesVendorAccount(account)).id();
+		world.flush();
+		let mount = ProductMount {
+			product: "beetmania",
+			tag: world.resource::<AsyncWorld>().entity(tag),
+			source: MountSource::Account(
+				world.get::<VendorAccount>(account).unwrap().clone(),
+			),
+			secrets,
+			transport: None,
+			declared_tenant: None,
+			tenant: default(),
+			every: None,
+			offers: default(),
+		};
+		let url = Url::parse("https://api.beet.example").unwrap();
+		let client = mount.api(url, Audience::Account, StatusReader).unwrap();
+		let client = mount
+			.paced(client, Pace {
+				at_once: 1,
+				per_minute: 1,
+			})
+			.unwrap();
+		for _ in 0..3 {
+			client
+				.send("list songs", Request::get("songs"), Resend::Safe)
+				.await
+				.unwrap();
 		}
 	}
 }

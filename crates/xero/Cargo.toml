@@ -9,7 +9,6 @@ description = "Xero for Beet: invoices, payments and contacts"
 [dependencies]
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }
-base64 = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 
@@ -26,6 +25,8 @@ beet = { workspace = true, features = [
 	"fs",
 ] }
 beet_adapters_core = { workspace = true, features = ["testing"] }
+# the mock signs a delivery as Xero does
+base64 = { workspace = true }
 
 # the beet harness main is `beet::test_main!()` in `lib.rs`
 [lib]

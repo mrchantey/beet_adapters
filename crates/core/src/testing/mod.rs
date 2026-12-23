@@ -22,7 +22,9 @@
 //! - [`MockScene`]: a scene running over it, every account signed in.
 //! - [`ContractSuite`]: a contract's suite, written with [`ContractChecks`].
 //! - [`ChangeChecks`]: the same for a feed and a hook.
+mod accounting_suite;
 mod change_checks;
+mod contacts_suite;
 mod contract_checks;
 mod contract_suite;
 mod mail_suite;
@@ -33,7 +35,9 @@ mod task_suite;
 mod vendor_mock;
 mod vendor_threads_suite;
 
+pub use accounting_suite::*;
 pub use change_checks::*;
+pub use contacts_suite::*;
 pub use contract_checks::*;
 pub use contract_suite::*;
 pub use mail_suite::*;

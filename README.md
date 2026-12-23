@@ -22,6 +22,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | --- | --- |
 | [`discord`](https://github.com/mrchantey/beet_adapters/tree/main/crates/discord) | a Discord bot on the `vendor-threads` contract, its commands requests to a router, mocked |
 | [`gmail`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a Gmail mailbox on the `mail` contract, mocked |
+| [`xero`](https://github.com/mrchantey/beet_adapters/tree/main/crates/xero) | a Xero organization's invoices, payments and contacts on the `accounting` and `contacts` contracts, mocked |
 
 ## Running
 

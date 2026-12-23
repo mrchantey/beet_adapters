@@ -1,0 +1,22 @@
+<!--
+The contacts of one Xero organization as commands, and what has changed among
+them. Set the client id below to your own app's (`crates/xero/README.md`), then
+run it through this repo's binary:
+
+    just cli --entry=crates/xero/examples/contacts.bsx accounts/login books
+    just cli --entry=crates/xero/examples/contacts.bsx contacts/list
+    just cli --entry=crates/xero/examples/contacts.bsx changes/poll
+
+The session is kept as `BOOKS_XERO` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<XeroAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" secret="BOOKS_XERO"/>
+	<FsStore path="target/xero" {(JsonTableStore, PackageTableStore)}>
+		<Xero account=$entity:books verbs=["contacts", "contacts/create", "contacts/update"] watch=["contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>

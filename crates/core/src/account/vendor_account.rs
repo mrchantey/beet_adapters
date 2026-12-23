@@ -52,7 +52,8 @@ pub enum SignOut {
 }
 
 /// What every request of the accounts and products at or beneath it is sent
-/// through, in place of the network, ie a mock's.
+/// through, in place of the network, ie a mock's. No vendor counts what goes
+/// through it, so no client is held to a [`Pace`].
 #[derive(Clone, Component)]
 pub struct VendorTransport(pub ApiTransport);
 
@@ -305,6 +306,9 @@ impl VendorAccount {
 			None => client,
 		}
 	}
+
+	/// Whether it has a transport of its own, see [`VendorTransport`].
+	pub(crate) fn is_transported(&self) -> bool { self.transport.is_some() }
 
 	/// Read the tag, and land every product waiting on it.
 	fn land<T: Component + Clone + VendorAccountProvider>(

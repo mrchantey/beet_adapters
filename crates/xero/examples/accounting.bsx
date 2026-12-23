@@ -1,0 +1,22 @@
+<!--
+The books of one Xero organization as commands: what is owed, what was paid,
+and an invoice drafted for a person to approve. Set the client id below to your
+own app's (`crates/xero/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/xero/examples/accounting.bsx accounts/login books
+    just cli --entry=crates/xero/examples/accounting.bsx accounting/invoices/receivable --open-only
+    just cli --entry=crates/xero/examples/accounting.bsx accounting/invoice-pdf/receivable:<invoice id>
+    just cli --entry=crates/xero/examples/accounting.bsx xero/approve-invoice/receivable:<invoice id>
+
+The session is kept as `BOOKS_XERO` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<XeroAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" secret="BOOKS_XERO"/>
+	<FsStore path="target/xero" {(JsonTableStore, PackageTableStore)}>
+		<Xero account=$entity:books verbs=["accounting", "accounting/create-invoice", "accounting/record-payment", "accounting/email-invoice", "xero/draft-invoice", "xero/approve-invoice"]/>
+	</FsStore>
+</Router>
+</CliServer>

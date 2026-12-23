@@ -243,27 +243,8 @@ impl AccountingClient {
 
 	/// Refuse what the books could not hold, or this product cannot say.
 	fn check_invoice(&self, invoice: &NewInvoice) -> Result {
-		let Some(first) = invoice.lines.first() else {
-			bevybail!("an invoice needs at least one line");
-		};
-		let by_account = first.booking.is_account();
-		for line in &invoice.lines {
-			if line.booking.is_account() != by_account {
-				return Err(AccountingError::MixedBooking.into());
-			}
-			if line.unit_price.currency != first.unit_price.currency {
-				bevybail!("every line of an invoice is in one currency");
-			}
-			if line.tax_code.is_none() && invoice.price_tax != PriceTax::Untaxed
-			{
-				bevybail!(
-					"the line `{}` needs a tax code, unless the whole invoice \
-					 is untaxed",
-					line.description
-				);
-			}
-		}
-		if by_account {
+		invoice.check()?;
+		if invoice.lines.iter().any(|line| line.booking.is_account()) {
 			self.require(AccountingAbility::AccountLines(invoice.direction))?;
 		}
 		if invoice.price_tax == PriceTax::Included {

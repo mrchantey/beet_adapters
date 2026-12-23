@@ -200,6 +200,36 @@ pub struct LedgerItem {
 	pub name: SmolStr,
 }
 
+impl NewInvoice {
+	/// Refuse what no books could hold, for a product's own verb that takes
+	/// one. [`AccountingClient::create_invoice`] checks its own.
+	///
+	/// # Errors
+	/// Errors where it has no lines, lines booked two ways or in two
+	/// currencies, or a taxed line with no tax code.
+	pub fn check(&self) -> Result {
+		let Some(first) = self.lines.first() else {
+			bevybail!("an invoice needs at least one line");
+		};
+		for line in &self.lines {
+			if line.booking.is_account() != first.booking.is_account() {
+				return Err(AccountingError::MixedBooking.into());
+			}
+			if line.unit_price.currency != first.unit_price.currency {
+				bevybail!("every line of an invoice is in one currency");
+			}
+			if line.tax_code.is_none() && self.price_tax != PriceTax::Untaxed {
+				bevybail!(
+					"the line `{}` needs a tax code, unless the whole invoice \
+					 is untaxed",
+					line.description
+				);
+			}
+		}
+		OK
+	}
+}
+
 impl LineBooking {
 	pub fn is_account(&self) -> bool { matches!(self, Self::Account(_)) }
 }
