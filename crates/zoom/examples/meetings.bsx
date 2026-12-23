@@ -1,0 +1,21 @@
+<!--
+The meetings of one Zoom user as commands: those of a time, what was recorded of
+them, and a new one once a person allows it. Put the public client id of your
+own app below (`crates/zoom/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/zoom/examples/meetings.bsx accounts/login office
+    just cli --entry=crates/zoom/examples/meetings.bsx zoom/meetings --since=2026-12-24 --until=2026-12-31
+    just cli --entry=crates/zoom/examples/meetings.bsx zoom/recordings --since=2026-12-01 --until=2026-12-24
+
+What each new meeting was asked for with is kept beneath `target/zoom`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ZoomAccount bx:ref="office" name="office" client_id="PublicClientId" secret="OFFICE_ZOOM"/>
+	<FsStore path="target/zoom" {(JsonTableStore, PackageTableStore)}>
+		<Zoom account=$entity:office verbs=["zoom/meetings", "zoom/recordings", "zoom/create-meeting"]/>
+	</FsStore>
+</Router>
+</CliServer>
