@@ -176,7 +176,7 @@ impl MockTransport {
 		let (parts, body) = request.into_parts();
 		let body = body.into_bytes().await?;
 		// 2. a token, answered as RFC 6749 has it, or as the vendor does
-		if MockToken::is_asked(&body) {
+		if MockToken::is_asked(&parts, &body) {
 			let count = {
 				let mut state = self.state();
 				state.tokens += 1;
@@ -323,8 +323,12 @@ struct MockToken;
 impl MockToken {
 	const ACTION: &'static str = "token";
 
-	/// Whether `body` asks for a token, as a form or as json.
-	fn is_asked(body: &Bytes) -> bool {
+	/// Whether a request asks for a token, in its address, or in its `body` as a
+	/// form or as json.
+	fn is_asked(parts: &RequestParts, body: &Bytes) -> bool {
+		if parts.get_param("grant_type").is_some() {
+			return true;
+		}
 		let Ok(body) = core::str::from_utf8(body) else {
 			return false;
 		};
@@ -482,5 +486,22 @@ mod test {
 		let calls = mock.calls();
 		calls[0].action.as_str().xpect_eq("token");
 		calls[1].path.as_str().xpect_eq("/getMe");
+	}
+
+	/// A vendor may read the grant in the address, its secrets in the form.
+	#[beet::test]
+	async fn hands_a_token_to_a_grant_in_the_address() {
+		let mock = MockTransport::new(Counter::default());
+		let token = Request::post("https://api.example.com/token")
+			.with_param("grant_type", "refresh_token")
+			.with_body("client_id=1");
+		ask(&mock, token)
+			.await
+			.unwrap()
+			.text()
+			.await
+			.unwrap()
+			.xpect_contains(MockTransport::CREDENTIAL);
+		mock.calls()[0].action.as_str().xpect_eq("token");
 	}
 }
