@@ -849,7 +849,10 @@ impl MockFile {
 
 	/// By the tables of
 	/// [a service sale](https://developer.myob.com/apis/business/v2/sale/invoice/invoice-service/)
-	/// and its three siblings.
+	/// and its three siblings. A bill names a tax code for its freight too, by
+	/// [a service bill](https://developer.myob.com/apis/business/v2/purchase/bill/bill-service/)
+	/// and
+	/// [an item bill](https://developer.myob.com/apis/business/v2/purchase/bill/bill-item/).
 	fn enter(
 		&mut self,
 		direction: InvoiceDirection,
@@ -876,9 +879,16 @@ impl MockFile {
 		let mut allowed =
 			vec!["Date", party, "Terms", "IsTaxInclusive", "Lines"];
 		allowed.extend(own);
+		if !is_sale {
+			allowed.push("FreightTaxCode");
+		}
 		only(&sent, &allowed)?;
 		Self::open_day(&sent)?;
 		Self::linked(&sent[party], contacts, party)?;
+		if !is_sale {
+			let freight = &sent["FreightTaxCode"];
+			Self::linked(freight, &Self::tax_codes(), "FreightTaxCode")?;
+		}
 		only(&sent["Terms"], &["PaymentIsDue", "BalanceDueDate"])?;
 		if sent["Number"]
 			.as_str()

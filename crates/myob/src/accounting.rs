@@ -195,6 +195,11 @@ impl MyobCompanyFile {
 			}
 		};
 		body[delivery] = json!("Nothing");
+		// a bill must name a tax code for its freight, of which it has none
+		if invoice.direction == InvoiceDirection::Payable {
+			let freight = body["Lines"][0]["TaxCode"].clone();
+			body["FreightTaxCode"] = freight;
+		}
 		if let Some(quoted) = &invoice.number {
 			body[number] = json!(quoted);
 		}
@@ -257,8 +262,12 @@ impl MyobCompanyFile {
 		number: Option<&SmolStr>,
 	) -> Result<Json> {
 		let forms = preferences.reports_and_forms;
+		let beside = forms.company_send_email_profile;
 		let defaults = forms.email_defaults.unwrap_or_default();
-		let sender = defaults.company_send_email_profile.unwrap_or_default();
+		let sender = defaults
+			.company_send_email_profile
+			.or(beside)
+			.unwrap_or_default();
 		let email = defaults
 			.sales
 			.and_then(|sales| sales.invoice)

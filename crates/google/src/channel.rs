@@ -36,7 +36,26 @@ struct ChannelStart {
 struct OpenedChannel {
 	resource_id: SmolStr,
 	/// Epoch milliseconds.
-	expiration: Option<SmolStr>,
+	expiration: Option<ChannelMillis>,
+}
+
+/// A string by the discovery document, and a number in the examples of
+/// [Calendar's guide](https://developers.google.com/workspace/calendar/api/guides/push).
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ChannelMillis {
+	Text(SmolStr),
+	Number(i64),
+}
+
+impl ChannelMillis {
+	fn time(&self) -> Option<Timestamp> {
+		match self {
+			Self::Text(millis) => millis.parse().ok(),
+			Self::Number(millis) => Some(*millis),
+		}
+		.map(Timestamp::from_millis)
+	}
 }
 
 impl GoogleChannel {
@@ -80,10 +99,7 @@ impl GoogleChannel {
 		let mut lapses = None::<Timestamp>;
 		for watch in &self.watch {
 			let opened = self.open_one(watch, url, token.expose()).await?;
-			let lapse = opened
-				.expiration
-				.and_then(|millis| millis.parse::<i64>().ok())
-				.map(Timestamp::from_millis);
+			let lapse = opened.expiration.and_then(|millis| millis.time());
 			lapses = lapses.into_iter().chain(lapse).min();
 		}
 		lapses.xok()

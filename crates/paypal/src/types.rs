@@ -241,11 +241,37 @@ impl WireOrder {
 	}
 }
 
-/// A link [made to be paid at](https://developer.paypal.com/api/payment-links-and-buttons/v1/).
+/// A link [made to be paid at](https://developer.paypal.com/api/payment-links-buttons/).
 #[derive(Deserialize)]
 pub(crate) struct WirePaymentLink {
 	pub id: SmolStr,
-	pub payment_link: String,
+	/// In the schema and in a link read back, not in the examples of one just
+	/// made, which name it among `links` alone.
+	payment_link: Option<String>,
+	#[serde(default)]
+	links: Vec<WireLink>,
+}
+
+impl WirePaymentLink {
+	/// Where it is paid.
+	pub fn url(&self) -> Result<Url> {
+		let href = self
+			.payment_link
+			.as_deref()
+			.or_else(|| {
+				self.links
+					.iter()
+					.find(|link| link.rel == "payment_link")
+					.map(|link| link.href.as_str())
+			})
+			.ok_or_else(|| {
+				bevyhow!(
+					"PayPal made the link `{}` and did not say where it is",
+					self.id
+				)
+			})?;
+		Url::parse(href)?.xok()
+	}
 }
 
 /// A page of [events](https://developer.paypal.com/api/webhooks/v1/).
@@ -312,6 +338,33 @@ mod test {
 				.xpect_eq("2024-10-14T21:58:34Z");
 		}
 		WireTime::parse("yesterday").xpect_none();
+	}
+
+	/// Named beside the link, among its links, or both.
+	#[beet::test]
+	fn finds_where_a_link_is_paid() {
+		const URL: &str = "https://www.sandbox.paypal.com/ncp/payment/PLB-MOCK";
+		let links = serde_json::json!([
+			{ "href": "https://api-m.sandbox.paypal.com/x", "rel": "self" },
+			{ "href": URL, "rel": "payment_link" },
+		]);
+		for made in [
+			serde_json::json!({ "id": "PLB-MOCK", "payment_link": URL }),
+			serde_json::json!({ "id": "PLB-MOCK", "links": links }),
+		] {
+			serde_json::from_value::<WirePaymentLink>(made)
+				.unwrap()
+				.url()
+				.unwrap()
+				.to_string()
+				.xpect_eq(URL);
+		}
+		serde_json::from_value::<WirePaymentLink>(
+			serde_json::json!({ "id": "PLB-MOCK" }),
+		)
+		.unwrap()
+		.url()
+		.xpect_err();
 	}
 
 	#[beet::test]

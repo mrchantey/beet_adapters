@@ -209,6 +209,28 @@ impl State {
 		json
 	}
 
+	/// The files of `said` as their own edge lists them, each with its type
+	/// and size, by
+	/// <https://developers.facebook.com/docs/graph-api/reference/message/attachments>.
+	fn attachments(&self, said: &Said) -> Json {
+		let mut json = match said.held["attachments"].clone() {
+			Json::Null => json!({ "data": [] }),
+			attachments => attachments,
+		};
+		for file in json["data"].as_array_mut().into_iter().flatten() {
+			let url = file["file_url"]
+				.as_str()
+				.or(file["image_data"]["url"].as_str());
+			if let Some((kind, bytes)) =
+				url.and_then(|url| self.files.get(url))
+			{
+				file["mime_type"] = kind.as_str().into();
+				file["size"] = bytes.len().into();
+			}
+		}
+		json
+	}
+
 	fn person(&self, id: &str) -> Json {
 		let (_, name) =
 			self.people.iter().find(|(held, _)| held == id).unwrap();
@@ -522,10 +544,7 @@ impl InboxMock {
 				.iter()
 				.find(|said| said.id == *id)
 				.ok_or(MetaRefusal::NOT_FOUND)
-				.map(|said| match said.held["attachments"].clone() {
-					Json::Null => json!({ "data": [] }),
-					attachments => attachments,
-				}),
+				.map(|said| state.attachments(said)),
 			(HttpMethod::Post, ["me", "messages"]) => state.send(parts, body),
 			_ => return None,
 		}

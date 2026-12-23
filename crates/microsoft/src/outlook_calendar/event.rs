@@ -31,8 +31,14 @@ impl OutlookEvent {
 	/// Whether `status`, a `showAs`, takes up its time: working elsewhere does
 	/// not, as Outlook's own `availabilityView` has it
 	/// ([getSchedule](https://learn.microsoft.com/en-us/graph/api/calendar-getschedule)).
+	/// Its case says nothing, `getSchedule` being shown answering `Busy`
+	/// ([Get free/busy schedule](https://learn.microsoft.com/en-us/graph/outlook-get-free-busy-schedule)).
 	pub fn is_taken(status: Option<&str>) -> bool {
-		!matches!(status, Some("free" | "workingElsewhere"))
+		!status.is_some_and(|status| {
+			["free", "workingElsewhere"]
+				.iter()
+				.any(|free| status.eq_ignore_ascii_case(free))
+		})
 	}
 
 	/// Whether writing it tells anybody: Outlook does where its owner called

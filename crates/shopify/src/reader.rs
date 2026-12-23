@@ -118,8 +118,13 @@ impl ReplyReader for ShopifyReader {
 			}
 			return failure.xsome();
 		}
-		// 2. refused by it, data beside an error being for its caller to weigh
-		if reply.get("data").is_some_and(|data| !data.is_null()) {
+		// 2. refused by it, data beside an error being for its caller to weigh.
+		// A field that failed is `null`, so data of nothing else holds none
+		let holds_data = reply
+			.get("data")
+			.and_then(Json::as_object)
+			.is_some_and(|data| data.values().any(|value| !value.is_null()));
+		if holds_data {
 			return Self::refund_key(&reply);
 		}
 		let error = Self::error(&reply)?;
@@ -234,6 +239,25 @@ mod test {
 			}),
 		)
 		.xpect_none();
+	}
+
+	/// A mutation that failed answers its own field empty, which is no data.
+	#[beet::test]
+	fn reads_an_emptied_field_as_refused() {
+		for (code, expected) in [
+			("ACCESS_DENIED", ApiFailureKind::MissingScope),
+			("INTERNAL_SERVER_ERROR", ApiFailureKind::Unavailable),
+		] {
+			let reply = json!({
+				"data": { "refundCreate": null },
+				"errors": [{
+					"message": "Sorry",
+					"extensions": { "code": code },
+				}],
+			});
+			kind(200, reply).xpect_eq(expected);
+		}
+		read(200, json!({ "data": { "order": null } })).xpect_none();
 	}
 
 	/// A refund still at work is asked for again, and a key is of one refund.

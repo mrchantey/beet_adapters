@@ -462,13 +462,15 @@ impl CalendarState {
 		// "for recurring events this field is required"
 		if json["recurrence"].is_array()
 			&& !is_days("start")
-			&& !json["start"]["timeZone"].is_string()
+			&& ["start", "end"]
+				.into_iter()
+				.any(|end| !json[end]["timeZone"].is_string())
 		{
 			return Err(CalendarRefusal(
 				400,
 				"global",
 				"required",
-				"Missing time zone definition for start time.",
+				"Missing time zone definition.",
 			));
 		}
 		if end < start {
@@ -723,10 +725,20 @@ impl CalendarState {
 		// 1. what is asked for
 		let mut events = match param("syncToken") {
 			Some(token) => {
-				let clashes = ["orderBy", "timeMin", "timeMax", "updatedMin"]
-					.iter()
-					.any(|name| param(name).is_some());
-				if clashes {
+				// v3/reference/events/list, `syncToken`
+				let clashes = [
+					"iCalUID",
+					"orderBy",
+					"privateExtendedProperty",
+					"q",
+					"sharedExtendedProperty",
+					"timeMin",
+					"timeMax",
+					"updatedMin",
+				]
+				.iter()
+				.any(|name| param(name).is_some());
+				if clashes || param("showDeleted") == Some("false") {
 					return Err(CalendarRefusal::INVALID);
 				}
 				let after = token

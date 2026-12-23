@@ -17,7 +17,8 @@ The Page is the one the account's token is of. The account is a [`<MetaAccount/>
 
 | Used by | Needs |
 |---|---|
-| `vendor-threads/list`, `history`, `actors`, and `watch=["posts"]` | `pages_manage_metadata`, `pages_read_engagement`, `pages_messaging` |
+| `vendor-threads/list`, `history`, `actors` | `pages_manage_metadata`, `pages_read_engagement`, `pages_messaging` |
+| `watch=["posts"]` | those, and `pages_show_list`, which installing the app on the Page needs |
 | `vendor-threads/file` | `pages_manage_metadata`, `pages_messaging` |
 | `vendor-threads/send`, `mark-read`, and typing | `pages_messaging` |
 
@@ -50,7 +51,7 @@ An app has one address for all of its Pages. Where it has another already, `chan
 
 ## What is not promised
 
-- A person writes first, and is answered within 24 hours of the last thing they wrote. After that a send says that the time to answer is over.
+- A person writes first, and is answered within 24 hours of what they last did, ie writing or reacting, or for as long as 7 days where an ad brought them. After that a send says that the time to answer is over.
 - Only the last 20 messages of a conversation are told of. Where more came between two times of asking, those before them are reported as lost.
 - An edit, or a message unsent, is told of by nothing.
 - Marking a message read marks its whole conversation.

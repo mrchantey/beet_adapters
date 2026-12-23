@@ -493,7 +493,7 @@ impl PaymentProvider for PayPalClient {
 				)
 				.await?;
 			PaymentLink {
-				url: Url::parse(made.payment_link)?,
+				url: made.url()?,
 				id: made.id,
 			}
 			.xok()

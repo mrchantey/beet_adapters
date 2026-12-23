@@ -742,7 +742,25 @@ impl CalendarState {
 		}
 	}
 
+	/// api/resources/recurrencepattern, "Any property that you include that
+	/// does not have a supported value would result in an error"
+	fn supported(rule: &Json) -> Result<(), GraphRefusal> {
+		let is_within = |part: &str, name: &str, most: u64| {
+			rule[part][name]
+				.as_u64()
+				.is_none_or(|value| (1..=most).contains(&value))
+		};
+		match is_within("pattern", "month", 12)
+			&& is_within("pattern", "dayOfMonth", 31)
+			&& is_within("range", "numberOfOccurrences", u64::MAX)
+		{
+			true => Ok(()),
+			false => Err(GraphRefusal::INVALID),
+		}
+	}
+
 	fn insert(&mut self, asked: Json) -> Result<Json, GraphRefusal> {
+		Self::supported(&asked["recurrence"])?;
 		let id = OutlookCalendarMock::id(&format!("{:04}", self.log.len()));
 		let mut event = json!({
 			"id": id,
@@ -788,6 +806,9 @@ impl CalendarState {
 			];
 			if !TAKEN.contains(&field.as_str()) {
 				return Err(GraphRefusal::INVALID);
+			}
+			if field == "recurrence" {
+				Self::supported(value)?;
 			}
 			event[field] = value.clone();
 		}
@@ -1003,11 +1024,13 @@ impl CalendarState {
 						let time = format!("2027-03-01T{hour:02}:00:00Z");
 						Timestamp::parse_rfc3339(&time).unwrap()
 					};
+					// capitalized as the example of
+					// `outlook-get-free-busy-schedule` has them
 					[
-						("busy", 4),
-						("tentative", 5),
-						("free", 6),
-						("workingElsewhere", 7),
+						("Busy", 4),
+						("Tentative", 5),
+						("Free", 6),
+						("WorkingElsewhere", 7),
 						("oof", 9),
 					]
 					.into_iter()
@@ -1479,7 +1502,11 @@ async fn asks_of_many_for_long() {
 		let (robin, others) = found.split_last().unwrap();
 		others.iter().all(|one| one.busy.is_none()).xpect_true();
 		// the two that meet are one, and neither free nor elsewhere is busy
-		robin.busy.as_ref().unwrap().times.len().xpect_eq(2);
+		let times = &robin.busy.as_ref().unwrap().times;
+		times.len().xpect_eq(2);
+		times[0].until.xpect_eq(
+			Timestamp::parse_rfc3339("2027-03-01T06:00:00Z").unwrap(),
+		);
 		OK
 	})
 	.await;
