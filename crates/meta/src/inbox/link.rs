@@ -32,6 +32,7 @@ impl MetaInbox {
 	pub const PACE: Pace = Pace {
 		at_once: 0,
 		per_minute: 120,
+		..Pace::UNLIMITED
 	};
 	/// Conversations on a page of them.
 	const PAGE: &'static str = "50";

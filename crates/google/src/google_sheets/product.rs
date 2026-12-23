@@ -95,6 +95,7 @@ impl ProductTag for GoogleSheets {
 		let api = mount.paced(api, Pace {
 			at_once: 4,
 			per_minute: 60,
+			..Pace::UNLIMITED
 		})?;
 		mount.contract(SharedTables::new(GoogleSheetsTables {
 			api: SheetsApi {

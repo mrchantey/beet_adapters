@@ -49,6 +49,7 @@ impl Monday {
 	const PACE: Pace = Pace {
 		at_once: 40,
 		per_minute: 1_000,
+		..Pace::UNLIMITED
 	};
 }
 

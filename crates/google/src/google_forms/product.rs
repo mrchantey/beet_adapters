@@ -123,6 +123,7 @@ impl ProductTag for GoogleForms {
 			api: mount.paced(api, Pace {
 				at_once: 4,
 				per_minute: 90,
+				..Pace::UNLIMITED
 			})?,
 			drive,
 		};

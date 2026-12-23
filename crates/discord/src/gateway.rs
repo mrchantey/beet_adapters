@@ -61,22 +61,34 @@ impl DiscordGateway {
 	}
 
 	async fn connect(self, feed: ChangeFeed) -> Result {
-		let url = self
-			.link
-			.session()
-			.map(|session| session.url)
-			.unwrap_or_else(|| Self::URL.into());
-		let url = format!("{}{}", url.trim_end_matches('/'), Self::QUERY);
-		let socket = match Socket::connect(url.as_str()).await {
-			Ok(socket) => socket,
-			// a resume that cannot connect starts a new session at the first
-			// address
-			Err(err) => {
-				self.link.set_session(None);
-				return Err(err);
-			}
-		};
+		let socket = self.open(Socket::connect::<String>).await?;
 		self.hold(socket, feed).await
+	}
+
+	/// A socket by `connect` to where the session resumes, else to
+	/// [`Self::URL`], where a new one starts.
+	///
+	/// A session whose own address cannot be reached is given up only once the
+	/// other can be, so losing the network for a while loses no session.
+	async fn open<Fut: Future<Output = Result<Socket>>>(
+		&self,
+		connect: impl Fn(String) -> Fut,
+	) -> Result<Socket> {
+		let address = |base: &str| {
+			format!("{}{}", base.trim_end_matches('/'), Self::QUERY)
+		};
+		let Some(session) = self.link.session() else {
+			return connect(address(Self::URL)).await;
+		};
+		match connect(address(&session.url)).await {
+			Ok(socket) => socket.xok(),
+			Err(err) => {
+				let socket = connect(address(Self::URL)).await?;
+				debug!("the session cannot be resumed, starting anew: {err}");
+				self.link.set_session(None);
+				socket.xok()
+			}
+		}
 	}
 
 	/// Answer everything `socket` tells until it closes.
@@ -711,22 +723,34 @@ mod test {
 		.await;
 	}
 
-	/// <https://docs.discord.com/developers/events/gateway#handling-a-disconnect>,
-	/// "or the reconnect fails".
+	/// A session outlasts a network that is gone, and not an address of its own
+	/// that is
+	/// (<https://docs.discord.com/developers/events/gateway#handling-a-disconnect>).
 	#[beet::test]
-	async fn an_unreachable_resume_is_given_up() {
+	async fn gives_up_a_session_that_cannot_resume() {
 		run(crate::mock::SCENE, default(), async |setup| {
-			setup.gateway.link.set_session(Some(GatewaySession {
+			let gateway = setup.gateway.clone();
+			gateway.link.set_session(Some(GatewaySession {
 				session: Session::new(1, "a-session".to_string()),
-				url: "ws://127.0.0.1:1".to_string(),
+				url: "wss://resume.example.com".to_string(),
 			}));
-			setup
-				.gateway
-				.clone()
-				.connect(setup.feed.clone())
-				.await
-				.xpect_err();
-			setup.gateway.link.session().xpect_none();
+			// one that reaches only the addresses holding `reached`
+			let connect = |reached: &'static str| {
+				move |url: String| async move {
+					if !url.contains(reached) {
+						bevybail!("`{url}` cannot be reached");
+					}
+					let (outbound, _) = async_channel::unbounded();
+					let (_, inbound) = async_channel::unbounded();
+					Socket::channel(outbound, inbound).xok()
+				}
+			};
+			gateway.open(connect("nowhere")).await.xpect_err();
+			gateway.link.session().xpect_some();
+			gateway.open(connect("resume.example.com")).await?;
+			gateway.link.session().xpect_some();
+			gateway.open(connect("gateway.discord.gg")).await?;
+			gateway.link.session().xpect_none();
 			OK
 		})
 		.await;

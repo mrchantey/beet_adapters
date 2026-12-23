@@ -65,6 +65,7 @@ impl GraphApi {
 			api: mount.paced(api, Pace {
 				at_once: Self::AT_ONCE as u32,
 				per_minute: 1_000,
+				..Pace::UNLIMITED
 			})?,
 		}
 		.xok()
@@ -89,6 +90,7 @@ impl GraphApi {
 			api: mount.paced(api, Pace {
 				at_once: Self::AT_ONCE as u32,
 				per_minute: 300,
+				..Pace::UNLIMITED
 			})?,
 		}
 		.xok()
@@ -108,6 +110,7 @@ impl GraphApi {
 			api: mount.paced(api, Pace {
 				at_once: Self::AT_ONCE as u32,
 				per_minute: 500,
+				..Pace::UNLIMITED
 			})?,
 		}
 		.xok()
@@ -128,6 +131,7 @@ impl GraphApi {
 			api: mount.paced(api, Pace {
 				at_once: 1,
 				per_minute: 300,
+				..Pace::UNLIMITED
 			})?,
 		}
 		.xok()

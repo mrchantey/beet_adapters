@@ -51,6 +51,7 @@ impl QuickBooks {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 500,
+		..Pace::UNLIMITED
 	};
 }
 

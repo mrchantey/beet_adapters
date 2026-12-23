@@ -39,6 +39,7 @@ impl Jira {
 	const PACE: Pace = Pace {
 		at_once: 12,
 		per_minute: 720,
+		..Pace::UNLIMITED
 	};
 }
 

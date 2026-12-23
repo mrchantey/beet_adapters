@@ -69,7 +69,7 @@ impl ProductTag for YouTube {
 		let api = mount.api(
 			Url::parse(YouTubeApi::BASE)?,
 			Audience::Account,
-			GoogleReader,
+			YouTubeReader,
 		)?;
 		mount.contract(SocialClient::new(YouTubeSocial {
 			api: YouTubeApi { api },

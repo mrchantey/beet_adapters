@@ -39,6 +39,7 @@ impl Stripe {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 1_200,
+		..Pace::UNLIMITED
 	};
 }
 

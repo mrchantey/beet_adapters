@@ -53,6 +53,9 @@ impl YouTubeApi {
 	/// What is answered while more of a video is expected, `308 Resume
 	/// Incomplete`.
 	const INCOMPLETE: u16 = 308;
+	/// What to do where the account signed in has no channel.
+	const NO_CHANNEL: &'static str = "the account has no YouTube channel: make \
+		one on youtube.com, then sign in again";
 
 	fn path(method: &str) -> Url {
 		Url::coerce(&format!("youtube/v3/{method}"))
@@ -79,12 +82,7 @@ impl YouTubeApi {
 			.await?
 			.items
 			.pop()
-			.ok_or_else(|| {
-				bevyhow!(
-					"the account has no YouTube channel: make one on \
-					 youtube.com, then sign in again"
-				)
-			})?
+			.ok_or_else(|| bevyhow!("{}", Self::NO_CHANNEL))?
 			.content_details
 			.related_playlists
 			.uploads
@@ -150,27 +148,40 @@ impl YouTubeApi {
 		let mut attempts = 0;
 		loop {
 			let session = self.open(about, file).await?;
-			let sent = match file.held_back() {
-				0 => return session.xok(),
-				held => {
-					self.put(&session, file, 0..held, Resend::Once {
-						look: Self::LOOK,
-					})
-					.await
-				}
-			};
 			attempts += 1;
-			match sent {
-				Err(err) if Self::is_incomplete(&err) => return session.xok(),
+			match self.hold(&session, file).await {
+				Ok(()) => return session.xok(),
 				Err(err)
 					if attempts < Self::ATTEMPTS && Self::is_lost(&err) => {}
 				Err(err) => return Err(err),
-				Ok(_) => bevybail!(
-					"YouTube took part of `{}` for the whole",
-					file.name
-				),
 			}
 		}
+	}
+
+	/// Send what comes before the end of `file` until the session holds it,
+	/// since it may hold less of a part than was sent.
+	async fn hold(&self, session: &VideoSession, file: &VideoFile) -> Result {
+		let end = file.held_back();
+		let mut next = 0;
+		while next < end {
+			let answer = self
+				.put(session, file, next..end, Resend::Once {
+					look: Self::LOOK,
+				})
+				.await?;
+			if answer.parts.status.as_u16() != Self::INCOMPLETE {
+				bevybail!(
+					"YouTube took part of `{}` for the whole",
+					file.name
+				);
+			}
+			let held = Uploaded::held(&answer);
+			if held <= next {
+				bevybail!("YouTube takes no more of `{}`", file.name);
+			}
+			next = held;
+		}
+		OK
 	}
 
 	async fn open(
@@ -207,34 +218,50 @@ impl YouTubeApi {
 		file: &VideoFile,
 	) -> Result<Video> {
 		let total = file.bytes.len();
+		let mut start = file.held_back();
 		let mut attempts = 0;
 		loop {
-			let end = file.held_back()..total;
-			let sent = self
-				.put(session, file, end, Resend::Once { look: Self::LOOK })
-				.await
-				.and_then(|answer| answer.json::<Video>());
-			let lost = match sent {
-				Err(err) if Self::is_lost(&err) => err,
-				answered => return answered,
-			};
 			attempts += 1;
-			let asked = Request::put(session.url.clone())
-				.with_header_raw("content-range", &format!("bytes */{total}"));
-			let held = self
-				.api
-				.send("look for video", asked, Resend::Safe)
+			let sent = self
+				.put(session, file, start..total, Resend::Once {
+					look: Self::LOOK,
+				})
 				.await
-				.and_then(|answer| answer.json::<Video>());
-			match held {
-				Ok(video) => return video.xok(),
-				// it never arrived
-				Err(err)
-					if Self::is_incomplete(&err)
-						&& attempts < Self::ATTEMPTS => {}
-				Err(_) => return Err(lost),
+				.and_then(Uploaded::read);
+			// where to go on from, and the answer that was lost, if one was
+			let (held, lost) = match sent {
+				Ok(Uploaded::Whole(video)) => return video.xok(),
+				Ok(Uploaded::Part(held)) => (held, None),
+				Err(err) if Self::is_lost(&err) => {
+					match self.look(session, total).await {
+						Ok(Uploaded::Whole(video)) => return video.xok(),
+						Ok(Uploaded::Part(held)) => (held, Some(err)),
+						Err(_) => return Err(err),
+					}
+				}
+				Err(err) => return Err(err),
+			};
+			if attempts >= Self::ATTEMPTS {
+				return Err(lost.unwrap_or_else(|| {
+					bevyhow!("YouTube takes no more of `{}`", file.name)
+				}));
 			}
+			start = held;
 		}
+	}
+
+	/// Ask a session how much of its `total` bytes it holds.
+	async fn look(
+		&self,
+		session: &VideoSession,
+		total: usize,
+	) -> Result<Uploaded> {
+		let asked = Request::put(session.url.clone())
+			.with_header_raw("content-range", &format!("bytes */{total}"));
+		self.api
+			.send("look for video", asked, Resend::Safe)
+			.await
+			.and_then(Uploaded::read)
 	}
 
 	/// Send the bytes of `file` in `range`.
@@ -259,16 +286,67 @@ impl YouTubeApi {
 		err.downcast_ref::<ApiError>().map(|err| &err.failure)
 	}
 
-	fn is_incomplete(err: &BevyError) -> bool {
-		Self::failure(err)
-			.is_some_and(|failure| failure.status == Self::INCOMPLETE)
-	}
-
 	/// Whether nobody can say what became of the call.
 	fn is_lost(err: &BevyError) -> bool {
 		Self::failure(err).is_some_and(|failure| {
 			failure.kind == ApiFailureKind::OutcomeUnknown
 		})
+	}
+}
+
+/// What a session answers of the bytes it was sent.
+enum Uploaded {
+	/// They are all there, and made this video.
+	Whole(Video),
+	/// More is expected, from this byte on.
+	Part(usize),
+}
+
+impl Uploaded {
+	fn read(answer: ApiResponse) -> Result<Self> {
+		match answer.parts.status.as_u16() {
+			YouTubeApi::INCOMPLETE => Self::Part(Self::held(&answer)).xok(),
+			_ => Self::Whole(answer.json::<Video>()?).xok(),
+		}
+	}
+
+	/// How many bytes a `Range` of `bytes=0-999999` says are held, none where
+	/// there is none
+	/// ([Resumable uploads](https://developers.google.com/youtube/v3/guides/using_resumable_upload_protocol)).
+	fn held(answer: &ApiResponse) -> usize {
+		answer
+			.headers
+			.first_raw("range")
+			.and_then(|range| range.strip_prefix("bytes=0-"))
+			.and_then(|last| last.parse::<usize>().ok())
+			.map_or(0, |last| last + 1)
+	}
+}
+
+/// Reads a refusal as [`GoogleReader`] does, but for two answers of YouTube's.
+#[derive(Debug, Default, Clone, Copy)]
+pub(super) struct YouTubeReader;
+
+impl ReplyReader for YouTubeReader {
+	fn read(
+		&self,
+		action: &str,
+		status: StatusCode,
+		headers: &HeaderMap,
+		body: &[u8],
+	) -> Option<ApiFailure> {
+		// an upload that expects more was refused nothing
+		if status.as_u16() == YouTubeApi::INCOMPLETE {
+			return None;
+		}
+		let mut failure = GoogleReader.read(action, status, headers, body)?;
+		// a `401` which signing in again would not mend
+		// ([Errors](https://developers.google.com/youtube/v3/docs/errors))
+		if failure.code == "youtubeSignupRequired" {
+			failure.kind = ApiFailureKind::Forbidden;
+			failure.message = YouTubeApi::NO_CHANNEL.into();
+		}
+		Some(failure)
 	}
 }
 

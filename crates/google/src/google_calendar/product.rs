@@ -115,6 +115,7 @@ impl ProductTag for GoogleCalendar {
 			api: mount.paced(api, Pace {
 				at_once: 10,
 				per_minute: 600,
+				..Pace::UNLIMITED
 			})?,
 		};
 		mount.contract(Calendars::new(GoogleCalendars { api: api.clone() }))?;

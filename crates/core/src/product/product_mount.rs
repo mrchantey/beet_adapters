@@ -813,6 +813,7 @@ mod test {
 			.paced(client, Pace {
 				at_once: 1,
 				per_minute: 1,
+				..Pace::UNLIMITED
 			})
 			.unwrap();
 		for _ in 0..3 {

@@ -66,6 +66,7 @@ impl TikTokApi {
 	const READ_PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 600,
+		..Pace::UNLIMITED
 	};
 	/// The twenty a minute of asking what a creator may post
 	/// ([Query Creator Info](https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info)),
@@ -74,6 +75,7 @@ impl TikTokApi {
 	const POST_PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 20,
+		..Pace::UNLIMITED
 	};
 	/// The six posts a minute that may be begun, of a video
 	/// ([Post a Video Directly](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post))
@@ -82,6 +84,7 @@ impl TikTokApi {
 	const INIT_PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 6,
+		..Pace::UNLIMITED
 	};
 
 	pub fn new(mount: &ProductMount) -> Result<Self> {

@@ -58,6 +58,7 @@ impl Cloudbeds {
 	const PACE: Pace = Pace {
 		at_once: 1,
 		per_minute: 150,
+		..Pace::UNLIMITED
 	};
 }
 

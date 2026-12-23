@@ -391,79 +391,90 @@ impl MondayClient {
 		}
 	}
 
-	/// A page of the items of `board` changed at or after `since`, newest
-	/// first, by no more than when they were. Every one for `None`.
+	/// A page of the items of `board` changed at or after `since`, by no more
+	/// than when they were. Every one for `None`.
 	///
 	/// monday filters by when an item changed only by whole days in the user's
 	/// own zone, so it is asked for the newest and no more once one is older.
+	/// It sorts within each group, so each is followed by a cursor of its own,
+	/// the next page holding those not yet read, a line each.
 	pub async fn changed(
 		&self,
 		board: &str,
 		since: Option<Timestamp>,
 		page: Option<PageCursor>,
 	) -> Result<Paged<ModifiedItem>> {
-		// 1. the page
-		let answer = match page {
+		// 1. the next page of one group, or the first of each
+		let (answers, mut cursors) = match page {
 			Some(page) => {
-				self.ask::<WireMoreChanged>(
-					documents::LIST_MORE_CHANGED,
-					value!({
-						"limit": (Self::ITEMS),
-						"cursor": (page.as_str()),
-					}),
-					Resend::Safe,
-				)
-				.await?
-				.next_items_page
+				let mut cursors = page
+					.as_str()
+					.split('\n')
+					.map(SmolStr::new)
+					.collect::<Vec<_>>();
+				let cursor = cursors.remove(0);
+				let answer = self
+					.ask::<WireMoreChanged>(
+						documents::LIST_MORE_CHANGED,
+						value!({
+							"limit": (Self::ITEMS),
+							"cursor": (cursor.as_str()),
+						}),
+						Resend::Safe,
+					)
+					.await?;
+				(vec![answer.next_items_page], cursors)
 			}
 			None => {
-				self.ask::<WireChangedBoards>(
-					documents::LIST_CHANGED,
-					value!({
-						"board": board,
-						"limit": (Self::ITEMS),
-						"query": { "order_by": [{
-							"column_id": "__last_updated__",
-							"direction": "desc",
-						}] },
-					}),
-					Resend::Safe,
-				)
-				.await?
-				.boards
-				.into_iter()
-				.next()
-				.ok_or_else(|| {
-					Self::missing(
+				let groups = self
+					.ask::<WireChangedBoards>(
 						documents::LIST_CHANGED,
-						format!("there is no board `{board}`"),
+						value!({
+							"board": board,
+							"limit": (Self::ITEMS),
+							"query": { "order_by": [{
+								"column_id": "__last_updated__",
+								"direction": "desc",
+							}] },
+						}),
+						Resend::Safe,
 					)
-				})?
-				.items_page
+					.await?
+					.boards
+					.into_iter()
+					.next()
+					.ok_or_else(|| {
+						Self::missing(
+							documents::LIST_CHANGED,
+							format!("there is no board `{board}`"),
+						)
+					})?
+					.groups
+					.into_iter()
+					.map(|group| group.items_page)
+					.collect::<Vec<_>>();
+				(groups, Vec::new())
 			}
 		};
-		// 2. those new enough
-		let count = answer.items.len();
-		let items = answer
-			.items
-			.into_iter()
-			.map(|item| {
-				ModifiedItem {
-					id: format!("{board}:{}", item.id).into(),
-					modified: WireTime::read(&item.updated_at)?,
+		// 2. those new enough, going on in a group whose whole page was
+		let mut items = Vec::new();
+		for answer in answers {
+			let mut is_all_new = true;
+			for item in answer.items {
+				let modified = WireTime::read(&item.updated_at)?;
+				match since.is_none_or(|since| modified >= since) {
+					true => items.push(ModifiedItem {
+						id: format!("{board}:{}", item.id).into(),
+						modified,
+					}),
+					false => is_all_new = false,
 				}
-				.xok()
-			})
-			.collect::<Result<Vec<_>>>()?
-			.into_iter()
-			.filter(|item| since.is_none_or(|since| item.modified >= since))
-			.collect::<Vec<_>>();
-		// 3. more, where the whole page was
+			}
+			cursors.extend(answer.cursor.filter(|_| is_all_new));
+		}
 		Paged {
-			next: answer
-				.cursor
-				.filter(|_| items.len() == count)
-				.map(PageCursor::new),
+			next: (!cursors.is_empty())
+				.then(|| PageCursor::new(cursors.join("\n"))),
 			items,
 		}
 		.xok()

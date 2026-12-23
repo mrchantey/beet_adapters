@@ -30,6 +30,7 @@ impl GmailApi {
 			api: api.with_pace(Pace {
 				at_once: Self::AT_ONCE as u32,
 				per_minute: 0,
+				..Pace::UNLIMITED
 			}),
 		}
 	}

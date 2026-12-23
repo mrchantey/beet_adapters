@@ -100,7 +100,13 @@ impl MockTable {
 			&& let Some(cups) = fields.get(&field("Cups"))
 		{
 			let double = cups.as_f64().unwrap() * 2.;
-			fields.insert(field("Double"), json!(double));
+			// one that comes to no number is an object saying so, as in the
+			// vendor's client: https://pypi.org/project/pyairtable/3.5.1/
+			let double = match double.is_finite() {
+				true => json!(double),
+				false => json!({ "error": "#ERROR!" }),
+			};
+			fields.insert(field("Double"), double);
 		}
 		json!({
 			"id": row.id,
@@ -967,6 +973,19 @@ async fn upserts_by_an_email() {
 			Some(SharedTablesError::Ambiguous { count: 2, .. })
 		)
 		.xpect_true();
+		OK
+	})
+	.await;
+}
+
+/// A column of numbers holds none where Airtable could not work one out.
+#[beet::test(timeout_ms = 60_000)]
+async fn reads_an_error_as_nothing() {
+	with_tables(&MockAirtable::new(), async |_, tables| {
+		let row = RowRef::parse("recOrder000000003")?;
+		let cells = Map::new([("Cups", Value::Float(1e308))]);
+		let row = tables.update(table(ORDERS), row, cells).await?;
+		row.cells.get("Double")?.clone().xpect_eq(Value::Null);
 		OK
 	})
 	.await;

@@ -288,6 +288,12 @@ pub(crate) struct WireChangedBoards {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct WireChangedBoard {
+	pub groups: Vec<WireChangedGroup>,
+}
+
+/// A [group](https://developer.monday.com/api-reference/reference/groups).
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct WireChangedGroup {
 	pub items_page: WirePage<WireChanged>,
 }
 

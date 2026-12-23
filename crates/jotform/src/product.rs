@@ -53,6 +53,7 @@ impl ProductTag for Jotform {
 			api: mount.paced(api, Pace {
 				at_once: 2,
 				per_minute: 60,
+				..Pace::UNLIMITED
 			})?,
 			account: mount.account()?.clone(),
 			zone: TimeZoneId::parse(&self.zone)?,

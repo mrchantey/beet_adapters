@@ -50,6 +50,7 @@ impl Wix {
 	const PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 200,
+		..Pace::UNLIMITED
 	};
 
 	/// Where a file is

@@ -40,6 +40,7 @@ impl Zoom {
 	const PACE: Pace = Pace {
 		at_once: 2,
 		per_minute: 120,
+		..Pace::UNLIMITED
 	};
 }
 

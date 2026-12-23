@@ -51,6 +51,7 @@ impl Notion {
 	const PACE: Pace = Pace {
 		at_once: 3,
 		per_minute: 180,
+		..Pace::UNLIMITED
 	};
 }
 

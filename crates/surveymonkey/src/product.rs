@@ -71,6 +71,7 @@ impl ProductTag for SurveyMonkey {
 			api: mount.paced(api, Pace {
 				at_once: 4,
 				per_minute: 120,
+				..Pace::UNLIMITED
 			})?,
 			account: mount.account()?.clone(),
 			surveys: self

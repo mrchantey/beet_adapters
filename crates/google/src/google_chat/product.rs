@@ -126,6 +126,7 @@ impl ProductTag for GoogleChat {
 		let api = mount.paced(api, Pace {
 			at_once: 10,
 			per_minute: 600,
+			..Pace::UNLIMITED
 		})?;
 		let api = ChatApi::new(api, person, mount.account()?.name());
 		mount.feed(ChatPosts::new(api.clone()));

@@ -75,10 +75,12 @@ pub(crate) mod documents {
 		" } } }"
 	);
 	document!(
+		/// A page of each group, since monday
+		/// [sorts within a group](https://developer.monday.com/api-reference/reference/items-page).
 		LIST_CHANGED,
 		"ListChanged",
 		"query",
-		"($board: ID!, $limit: Int!, $query: ItemsQuery) { boards(ids: [$board]) { items_page(limit: $limit, query_params: $query) { cursor items { id updated_at } } } }"
+		"($board: ID!, $limit: Int!, $query: ItemsQuery) { boards(ids: [$board]) { groups { items_page(limit: $limit, query_params: $query) { cursor items { id updated_at } } } } }"
 	);
 	document!(
 		LIST_MORE_CHANGED,

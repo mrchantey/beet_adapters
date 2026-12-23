@@ -41,6 +41,7 @@ impl Calendly {
 	const PACE: Pace = Pace {
 		at_once: 4,
 		per_minute: 500,
+		..Pace::UNLIMITED
 	};
 }
 

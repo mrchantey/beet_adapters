@@ -48,6 +48,7 @@ impl Square {
 	const PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 600,
+		..Pace::UNLIMITED
 	};
 }
 

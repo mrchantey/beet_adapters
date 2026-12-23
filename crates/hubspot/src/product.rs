@@ -35,6 +35,7 @@ impl HubSpot {
 	const PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 300,
+		..Pace::UNLIMITED
 	};
 }
 

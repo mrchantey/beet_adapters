@@ -56,6 +56,7 @@ impl EmploymentHero {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 100,
+		..Pace::UNLIMITED
 	};
 }
 

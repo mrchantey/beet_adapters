@@ -36,6 +36,7 @@ impl Airtable {
 	const PACE: Pace = Pace {
 		at_once: 2,
 		per_minute: 240,
+		..Pace::UNLIMITED
 	};
 }
 
