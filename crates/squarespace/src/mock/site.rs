@@ -549,7 +549,12 @@ impl MockSite {
 					}]}),
 				)
 			})
-			.ok_or(MISSING)
+			.ok_or((
+				404,
+				"INVALID_REQUEST_ERROR",
+				Some("INVALID_ARGUMENT"),
+				"Not found.",
+			))
 	}
 
 	fn is_held(&self, email: &str, by_other_than: Option<&str>) -> bool {
@@ -826,6 +831,22 @@ impl VendorMock for MockSquarespace {
 
 	fn refuse(&self, _: &Request, refusal: MockRefusal) -> Option<Response> {
 		Self::refused(match refusal {
+			// a throttle names no time and lasts a
+			// [minute](https://developers.squarespace.com/commerce-apis/rate-limits),
+			// the header standing in for a wait a test can sit out
+			MockRefusal::Throttled { wait } => {
+				return Self::refused((
+					429,
+					"TOO_MANY_REQUESTS",
+					None,
+					"Too many requests.",
+				))
+				.with_header(
+					"retry-after",
+					&wait.as_secs_f64().ceil().to_string(),
+				)
+				.xsome();
+			}
 			MockRefusal::LapsedToken => (
 				401,
 				"AUTHORIZATION_ERROR",
@@ -844,10 +865,6 @@ impl VendorMock for MockSquarespace {
 				Some("FORBIDDEN_RESOURCE"),
 				"The resource is not this site's.",
 			),
-			// which says no time
-			MockRefusal::Throttled { .. } => {
-				(429, "TOO_MANY_REQUESTS", None, "Too many requests.")
-			}
 			MockRefusal::NotFound => MISSING,
 			MockRefusal::Unavailable => (
 				503,
