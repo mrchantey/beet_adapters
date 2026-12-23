@@ -1,0 +1,257 @@
+//! [`ChangeServer`], every feed beneath it kept running.
+use super::watched::*;
+use crate::prelude::*;
+use beet::exports::bevy::tasks::Task;
+use beet::exports::futures_lite::future;
+use beet::prelude::*;
+
+/// Polls every feed beneath it, holds every socket and dispatches to its
+/// router, a [`RunningSet`] facet `changes`. As it starts, a window onto a
+/// vendor's thread left open when it last stopped is opened again.
+///
+/// ```bsx
+/// <ChangeServer {CallOnReady}>
+/// 	<XeroAccount bx:ref="books" name="books" client_id="YOUR_CLIENT_ID" secret="BOOKS_XERO"/>
+/// 	<FsStore path="target/books" {(JsonTableStore, PackageTableStore)}/>
+/// 	<Router>
+/// 		<ChangeRoutes/>
+/// 		<Xero account=$entity:books watch=["invoices"]/>
+/// 		<Route path="changes/invoices" {ChaseInvoice}/>
+/// 	</Router>
+/// </ChangeServer>
+/// ```
+///
+/// A runtime that sleeps asks for `changes/poll` on a schedule instead
+/// ([`ChangeRoutes`]).
+#[derive(Debug, Clone, Component, Reflect)]
+#[reflect(Component, Default)]
+#[component(on_add = hook_ext::component_hook(ChangeServer::add_facet))]
+pub struct ChangeServer {
+	/// Whether a bare start boots this server, `true` by default; cleared,
+	/// only `--server=changes` boots it.
+	pub default_boot: bool,
+}
+
+impl Default for ChangeServer {
+	fn default() -> Self { Self { default_boot: true } }
+}
+
+impl ChangeServer {
+	/// How often what is beneath it is looked at again, a product landing only
+	/// once its account has.
+	const LOOKED: Duration = Duration::from_secs(1);
+	/// How often each hook's registration is looked at.
+	const KEPT: Duration = Duration::from_secs(5 * 60);
+	/// How long a socket holds for its next failure to be its first.
+	const STEADY: Duration = Duration::from_secs(60);
+
+	fn add_facet(&self) -> impl FnOnce(&mut EntityCommands) + use<> {
+		let default_boot = self.default_boot;
+		move |entity: &mut EntityCommands| {
+			RunningSet::<Request, Response>::add(
+				entity,
+				"changes",
+				move |request: &Request| {
+					ServerFilter::selects(
+						request.params(),
+						"changes",
+						default_boot,
+					)
+				},
+				|entity, _request, shutdown| {
+					Box::pin(future::or(Self::serve(entity), async move {
+						shutdown.wait().await;
+						OK
+					}))
+				},
+			);
+		}
+	}
+
+	/// Run whatever is watched beneath `entity`, for as long as it is there.
+	///
+	/// Dropping this stops all of it. A change being handled then is sent again
+	/// once its claim lapses.
+	async fn serve(entity: AsyncEntity) -> Result {
+		let mut running = HashMap::<(Entity, usize), Task<()>>::default();
+		loop {
+			let watched = Watched::beneath(&entity).await?;
+			let mut present = HashSet::<(Entity, usize)>::default();
+			// once its products have landed, so what was not sent can be
+			if !watched.feeds.is_empty() {
+				for route in watched.threads {
+					let key = (route, 0);
+					present.insert(key);
+					running.entry(key).or_insert_with(|| {
+						let route = entity.world().entity(route);
+						async_ext::spawn_local(Self::reopen_windows(route))
+					});
+				}
+			}
+			for watched in watched.feeds {
+				let key = (watched.entity, watched.feed.identity());
+				present.insert(key);
+				running.entry(key).or_insert_with(|| {
+					async_ext::spawn_local(Self::run_feed(watched))
+				});
+			}
+			for (entity, hook) in watched.hooks {
+				let key = (entity, hook.identity());
+				present.insert(key);
+				running.entry(key).or_insert_with(|| {
+					async_ext::spawn_local(Self::run_hook(hook))
+				});
+			}
+			for (entity, socket) in watched.sockets {
+				let key = (entity, socket.identity());
+				present.insert(key);
+				running.entry(key).or_insert_with(|| {
+					async_ext::spawn_local(Self::run_socket(socket))
+				});
+			}
+			// one gone, or landed anew, is stopped by dropping its task
+			running.retain(|key, _| present.contains(key));
+			time_ext::sleep(Self::LOOKED).await;
+		}
+	}
+
+	/// Open again, once, the windows onto a vendor's threads that were open
+	/// when the runtime last stopped.
+	async fn reopen_windows(route: AsyncEntity) {
+		let mut failures = 0;
+		while let Err(err) = VendorWindow::reopen(&route).await {
+			warn!("no window onto a vendor's thread was opened again: {err}");
+			time_ext::sleep(Self::pause(failures)).await;
+			failures += 1;
+		}
+	}
+
+	/// Poll and send apart, so a slow vendor holds up no handler, nor a slow
+	/// handler the next poll.
+	async fn run_feed(watched: WatchedFeed) {
+		let WatchedFeed { feed, router, .. } = watched;
+		let polls = Self::repeat("poll", &feed, || async {
+			feed.pass().await?;
+			feed.wait().await
+		});
+		let sends = Self::repeat("send the changes of", &feed, || async {
+			feed.dispatch(&router).await?;
+			feed.wait_to_send().await
+		});
+		future::zip(polls, sends).await;
+	}
+
+	async fn run_hook(hook: ProductHook) {
+		loop {
+			if let Err(err) = hook.keep().await {
+				warn!("the registration of {hook:?} was not kept: {err}");
+			}
+			time_ext::sleep(Self::KEPT).await;
+		}
+	}
+
+	async fn run_socket(socket: ProductSocket) {
+		let ProductSocket { socket, feed } = socket;
+		let mut failures = 0;
+		loop {
+			// what changed while it was closed
+			feed.wake();
+			let opened = Timestamp::now().millis();
+			if let Err(err) = socket.run(feed.clone()).await {
+				warn!("the socket of {feed:?} closed: {err}");
+			}
+			let held = Timestamp::now().millis() - opened;
+			if held > Self::STEADY.as_millis() as i64 {
+				failures = 0;
+			}
+			time_ext::sleep(Self::pause(failures)).await;
+			failures += 1;
+		}
+	}
+
+	/// Do `work` for good, pausing longer at each failure in a row.
+	async fn repeat<Fut>(what: &str, feed: &ChangeFeed, work: impl Fn() -> Fut)
+	where
+		Fut: Future<Output = Result>,
+	{
+		let mut failures = 0;
+		loop {
+			match work().await {
+				Ok(()) => failures = 0,
+				Err(err) => {
+					warn!("could not {what} {feed:?}: {err}");
+					time_ext::sleep(Self::pause(failures)).await;
+					failures += 1;
+				}
+			}
+		}
+	}
+
+	/// How long to pause after `failures` before this one.
+	fn pause(failures: u32) -> Duration {
+		let longest = Duration::from_secs(15 * 60);
+		Backoff::default()
+			.with_max_attempts(u32::MAX)
+			.with_min(Duration::from_secs(1))
+			.with_max(longest)
+			.iter()
+			// past the tenth it is the longest anyway
+			.nth(failures.min(12) as usize)
+			.and_then(|frame| frame.next_attempt)
+			.unwrap_or(longest)
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::super::feed::test::*;
+	use super::*;
+
+	/// A feed that lands after the server started is polled and sent.
+	#[beet::test]
+	async fn runs_what_lands_beneath_it() {
+		let mut world = (AsyncPlugin, RouterPlugin).into_world();
+		let server = world.spawn_empty().id();
+		let router = world.spawn((ChildOf(server), Router::default())).id();
+		world.spawn((
+			ChildOf(router),
+			PathPartial::new("changes/orders"),
+			exchange_ext::handler(|_| Response::ok()),
+		));
+		let tag = world.spawn(ChildOf(router)).id();
+		let script = ScriptedFeed::default();
+		script.then(&[("a", 1), ("b", 1)], "1");
+		let state = world
+			.run_async_local_then(move |world| async move {
+				let feed = feed(&world.entity(tag), &script, &tables());
+				let landing = feed.clone();
+				let handled = async {
+					world
+						.with(move |world: &mut World| {
+							world.spawn((ChildOf(tag), landing));
+						})
+						.await;
+					loop {
+						let state = feed.state().await?;
+						if state.landed == 2 && state.waiting == 0 {
+							return state.xok();
+						}
+						time_ext::sleep_millis(10).await;
+					}
+				};
+				let served = async {
+					ChangeServer::serve(world.entity(server)).await?;
+					bevybail!("it never ends")
+				};
+				future::or(handled, served).await.unwrap()
+			})
+			.await;
+		state.parked.xpect_eq(0);
+	}
+
+	#[beet::test]
+	fn pauses_longer_each_time() {
+		(ChangeServer::pause(0) < Duration::from_secs(3)).xpect_true();
+		ChangeServer::pause(1000).xpect_eq(Duration::from_secs(15 * 60));
+	}
+}

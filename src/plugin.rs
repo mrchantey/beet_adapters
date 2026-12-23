@@ -12,6 +12,10 @@ impl Plugin for AdaptersPlugin {
 	fn build(&self, app: &mut App) {
 		#[cfg(feature = "discord")]
 		app.add_plugins(crate::discord::prelude::DiscordPlugin);
+		#[cfg(feature = "gmail")]
+		app.add_plugins(crate::google::prelude::GooglePlugin);
+		#[cfg(feature = "xero")]
+		app.add_plugins(crate::xero::prelude::XeroPlugin);
 	}
 }
 

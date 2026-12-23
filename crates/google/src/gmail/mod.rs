@@ -1,0 +1,1 @@
+//! Gmail, a mailbox.

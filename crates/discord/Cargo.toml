@@ -8,6 +8,7 @@ description = "Discord as a beet server: messages and commands are requests to a
 
 [dependencies]
 beet = { workspace = true }
+beet_adapters_core = { workspace = true }
 # the wire types of the gateway and the rest api
 twilight-model = "0.17"
 serde = { workspace = true }
@@ -34,6 +35,7 @@ beet = { workspace = true, features = [
 	"deploy",
 	"lightsail_block",
 ] }
+beet_adapters_core = { workspace = true, features = ["testing"] }
 
 # the beet harness main is `beet::test_main!()` in `lib.rs`
 [lib]

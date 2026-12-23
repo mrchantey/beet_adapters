@@ -1,0 +1,238 @@
+//! `changes/hook/<product>`, where a vendor posts.
+use super::watched::*;
+use crate::prelude::*;
+use beet::exports::bytes::Bytes;
+use beet::prelude::*;
+
+/// Take what a vendor posts, answering once its changes have landed and never
+/// waiting for the scene's own route.
+///
+/// Mounted by [`ChangeRoutes`], and the one route of the adapters a stranger
+/// may ask: a delivery whose proof fails is answered `401` and wakes nothing.
+#[action(route)]
+#[derive(Debug, Default, Clone, Component, Reflect)]
+#[reflect(Component, Default)]
+pub async fn ChangesHook(
+	/// The product it is of, ie `stripe`.
+	#[param]
+	product: SmolStr,
+	cx: ActionContext<Request>,
+) -> Result<Response> {
+	let arrived = Timestamp::now();
+	let hooks = Watched::beside(&cx.caller)
+		.await?
+		.hooks
+		.into_iter()
+		.map(|(_, hook)| hook)
+		.filter(|hook| hook.hook.id() == product)
+		.collect::<Vec<_>>();
+	if hooks.is_empty() {
+		return Response::from_status(StatusCode::NOT_FOUND).xok();
+	}
+	let (parts, body) = cx.input.into_parts();
+	let body = body.into_bytes_within(ProductHook::LARGEST).await?;
+	// two accounts of a product share its address, each reading what is its own
+	let mut answered = None;
+	for hook in hooks {
+		match hook.deliver(&parts, &body, arrived).await {
+			Ok(None) => {}
+			Ok(Some(response)) => answered = answered.or(Some(response)),
+			Err(err) => {
+				// told no more than to send it again
+				error!("a delivery to {hook:?} could not be landed: {err}");
+				return Response::from_status(StatusCode::SERVICE_UNAVAILABLE)
+					.xok();
+			}
+		}
+	}
+	answered
+		.unwrap_or_else(|| Response::from_status(StatusCode::UNAUTHORIZED))
+		.xok()
+}
+
+impl ProductHook {
+	/// The longest delivery read, 10 MB.
+	pub const LARGEST: usize = 10 * 1024 * 1024;
+
+	/// Check a delivery, land what it says and answer it, `None` where its
+	/// proof fails.
+	///
+	/// # Errors
+	/// Errors where it could not be read or landed, for the vendor to send it
+	/// again.
+	pub async fn deliver(
+		&self,
+		parts: &RequestParts,
+		body: &Bytes,
+		arrived: Timestamp,
+	) -> Result<Option<Response>> {
+		// 1. prove it, by the address the vendor was given
+		let registration = self.registration().await?;
+		let url = registration
+			.as_ref()
+			.map(|registration| registration.url.to_string())
+			.unwrap_or_else(|| parts.url().to_string());
+		let trust = self
+			.hook
+			.proof(self.minted.clone())
+			.check(parts, body, &url, arrived)
+			.await?;
+		if trust == HookTrust::Refused {
+			return Ok(None);
+		}
+		// 2. do what it says, one that proves nothing doing no more than wake
+		match self.hook.read(parts.clone(), body.clone()).await? {
+			HookDelivery::Answer(response) => return Ok(Some(response)),
+			HookDelivery::Changes(changes) if trust == HookTrust::Proven => {
+				self.land(changes).await?;
+			}
+			HookDelivery::Changes(_) | HookDelivery::Wake => {
+				for feed in &self.feeds {
+					feed.wake();
+				}
+			}
+		}
+		if trust == HookTrust::Proven {
+			self.heard(registration).await?;
+		}
+		Response::ok().xsome().xok()
+	}
+
+	/// Land each change in the feed of its resource.
+	///
+	/// Where a resource has a feed for each of several things, ie a board, a
+	/// change does not say which, so each is woken to read its own.
+	async fn land(&self, changes: Vec<Change>) -> Result {
+		let mut by_resource = BTreeMap::<SmolStr, Vec<Change>>::new();
+		for change in changes {
+			by_resource
+				.entry(change.resource.clone())
+				.or_default()
+				.push(change);
+		}
+		for (resource, changes) in by_resource {
+			let feeds = self
+				.feeds
+				.iter()
+				.filter(|feed| feed.resource() == resource)
+				.collect::<Vec<_>>();
+			match feeds.as_slice() {
+				// not watched
+				[] => {}
+				[feed] => feed.land(changes).await?,
+				feeds => feeds.iter().for_each(|feed| feed.wake()),
+			}
+		}
+		OK
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::super::feed::test::*;
+	use super::super::hook_registration::test::*;
+	use super::*;
+
+	/// A router with one hooked product, registered, and its secret.
+	async fn hooked(
+		vendor: ScriptedHook,
+	) -> (World, Entity, ChangeFeed, String) {
+		let mut world = (AsyncPlugin, RouterPlugin).into_world();
+		let router = world.spawn(Router::with_defaults()).id();
+		let tag = world.spawn(ChildOf(router)).id();
+		let tag = world.resource::<AsyncWorld>().entity(tag);
+		let feed = feed(&tag, &default(), &tables());
+		let hook = product_hook(vendor, feed.clone());
+		hook.register(Url::parse("https://us.example.com").unwrap())
+			.await
+			.unwrap();
+		let secret = hook.minted.get().await.unwrap().unwrap();
+		world.spawn((ChildOf(tag.id()), feed.clone()));
+		world.spawn((ChildOf(tag.id()), hook));
+		world.spawn((
+			ChildOf(router),
+			PathPartial::new("changes/hook/:product"),
+			ChangesHook::default(),
+		));
+		world.flush();
+		(world, router, feed, secret.expose().to_string())
+	}
+
+	async fn post(
+		world: &mut World,
+		router: Entity,
+		product: &str,
+		token: &str,
+		body: &'static str,
+	) -> Response {
+		// as a vendor's comes, from nobody known
+		let request = Arrival::now().stamp(
+			Request::post(format!("/changes/hook/{product}"))
+				.with_header_raw("x-token", token)
+				.with_body(body),
+		);
+		world.entity_mut(router).exchange(request).await
+	}
+
+	#[beet::test]
+	async fn lands_what_is_proven() {
+		let (mut world, router, feed, secret) =
+			hooked(ScriptedHook::default()).await;
+		let world = &mut world;
+		post(world, router, "shop", &secret, "a")
+			.await
+			.status()
+			.xpect_eq(StatusCode::OK);
+		feed.state().await.unwrap().landed.xpect_eq(1);
+		// told twice it lands once
+		post(world, router, "shop", &secret, "a").await;
+		feed.state().await.unwrap().landed.xpect_eq(1);
+		// another tenant's is answered and dropped
+		post(world, router, "shop", &secret, "")
+			.await
+			.status()
+			.xpect_eq(StatusCode::OK);
+		// a handshake is answered as its vendor asks
+		post(world, router, "shop", &secret, "hello")
+			.await
+			.text()
+			.await
+			.unwrap()
+			.xpect_eq("hello yourself");
+	}
+
+	#[beet::test]
+	async fn refuses_what_is_not() {
+		let (mut world, router, feed, _) =
+			hooked(ScriptedHook::default()).await;
+		post(&mut world, router, "shop", "guessed", "a")
+			.await
+			.status()
+			.xpect_eq(StatusCode::UNAUTHORIZED);
+		post(&mut world, router, "another", "guessed", "a")
+			.await
+			.status()
+			.xpect_eq(StatusCode::NOT_FOUND);
+		feed.state().await.unwrap().landed.xpect_eq(0);
+	}
+
+	/// A vendor that proves nothing may wake a feed and land nothing.
+	#[beet::test]
+	async fn the_unproven_only_wake() {
+		let (mut world, router, feed, _) = hooked(ScriptedHook {
+			unproven: true,
+			..default()
+		})
+		.await;
+		post(&mut world, router, "shop", "", "a")
+			.await
+			.status()
+			.xpect_eq(StatusCode::OK);
+		feed.state().await.unwrap().landed.xpect_eq(0);
+		// woken, it need not wait for its interval
+		feed.with_every(Some(Duration::from_secs(60 * 60)))
+			.wait()
+			.await
+			.unwrap();
+	}
+}

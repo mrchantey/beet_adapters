@@ -1,0 +1,43 @@
+//! The twenty contracts. Each file reads the same way: the provider an adapter
+//! writes, the types it answers in, the handle a scene is given, then its verbs.
+mod accounting;
+mod appointments;
+mod articles;
+mod bookings;
+mod calendars;
+mod catalog;
+mod contacts;
+mod files;
+mod forms;
+mod mail;
+mod newsletters;
+mod orders;
+mod payments;
+mod shared_tables;
+mod social;
+mod staff;
+mod stays;
+mod tasks;
+mod ticketing;
+mod vendor_threads;
+
+pub use accounting::*;
+pub use appointments::*;
+pub use articles::*;
+pub use bookings::*;
+pub use calendars::*;
+pub use catalog::*;
+pub use contacts::*;
+pub use files::*;
+pub use forms::*;
+pub use mail::*;
+pub use newsletters::*;
+pub use orders::*;
+pub use payments::*;
+pub use shared_tables::*;
+pub use social::*;
+pub use staff::*;
+pub use stays::*;
+pub use tasks::*;
+pub use ticketing::*;
+pub use vendor_threads::*;

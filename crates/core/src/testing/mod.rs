@@ -1,0 +1,41 @@
+//! A vendor answered in memory, and the suite of each contract.
+//!
+//! An adapter writes a [`VendorMock`] from its vendor's documentation, spawns
+//! the very scene a user would write over it, and runs the suite of each
+//! contract it lands.
+//!
+//! 1. [`MockTransport::run`] runs a test with a [`MockScene`]
+//! 2. [`MockScene::handle`] answers the handle a product in it landed
+//! 3. [`ContractSuite::run`] checks it, given the ids of what the mock holds
+//!
+//! The test beneath [`TaskMockIds`] is the model, its vendor, adapter and mock
+//! written whole.
+//!
+//! A suite waits out a throttle of two seconds, so its test is given longer
+//! than most, ie `#[beet::test(timeout_ms = 30_000)]`.
+//!
+//! **A suite passing says the adapter agrees with its mock**, not with the
+//! vendor.
+//!
+//! - [`MockTransport`]: stands in for the network, meeting a request with a
+//!   [`MockFault`] on demand.
+//! - [`MockScene`]: a scene running over it, every account signed in.
+//! - [`ContractSuite`]: a contract's suite, written with [`ContractChecks`].
+//! - [`ChangeChecks`]: the same for a feed and a hook.
+mod change_checks;
+mod contract_checks;
+mod contract_suite;
+mod mock_scene;
+mod mock_secrets;
+mod mock_transport;
+mod task_suite;
+mod vendor_mock;
+
+pub use change_checks::*;
+pub use contract_checks::*;
+pub use contract_suite::*;
+pub use mock_scene::*;
+use mock_secrets::*;
+pub use mock_transport::*;
+pub use task_suite::*;
+pub use vendor_mock::*;

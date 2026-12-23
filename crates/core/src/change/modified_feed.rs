@@ -1,0 +1,249 @@
+//! [`ModifiedFeed`], a feed made of a listing by modified time.
+use crate::prelude::*;
+use beet::prelude::*;
+use std::sync::Arc;
+
+/// Turns a listing by modified time into a feed: asks from the last time seen
+/// less `overlap`, and drops what it already landed. The overlap is the
+/// vendor's own lag, five minutes where it states none, and a day where it
+/// filters by whole days.
+///
+/// A listing nested in another, ie the comments of each post, is one whose
+/// `ask` walks the parents, its docs saying how old a parent it stops at.
+pub struct ModifiedFeed<F> {
+	/// Whose `id` and `describe` it answers.
+	pub product: Arc<dyn ProductProvider>,
+	pub resource: SmolStr,
+	pub scope: FeedScope,
+	pub interval: Duration,
+	pub overlap: Duration,
+	/// The items changed at or after a time, every one there is for `None`.
+	pub ask: F,
+	/// Whether `None` truly answers every one, false where age hides some,
+	/// which a resync would take for removed.
+	pub lists_all: bool,
+}
+
+/// What a feed covers, by the vendor's own id for it.
+#[derive(Clone)]
+pub enum FeedScope {
+	/// The account's identity, for a key that reaches one thing.
+	Account(VendorAccount),
+	Tenant(TenantRef),
+	/// Known already, ie a board's id in the tag.
+	Known(SmolStr),
+}
+
+impl FeedScope {
+	/// The vendor's id for it, asking the vendor where nothing here says.
+	pub fn get(&self) -> Reply<SmolStr> {
+		let scope = self.clone();
+		Box::pin(async move {
+			match scope {
+				Self::Known(scope) => scope,
+				Self::Tenant(tenant) => tenant.get().await?.id,
+				Self::Account(account) => {
+					let identity = account.check().await?;
+					identity
+						.id
+						.or(identity.name)
+						// a vendor that names nobody: the account's own name
+						.unwrap_or_else(|| account.name().into())
+				}
+			}
+			.xok()
+		})
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModifiedItem {
+	pub id: SmolStr,
+	pub modified: Timestamp,
+}
+
+impl<F> ModifiedFeed<F> {
+	/// The overlap for a vendor that states no lag of its own.
+	pub const OVERLAP: Duration = Duration::from_secs(5 * 60);
+}
+
+impl<F> ProductProvider for ModifiedFeed<F>
+where
+	F: 'static + Send + Sync,
+{
+	fn id(&self) -> &'static str { self.product.id() }
+	fn describe(&self) -> String { self.product.describe() }
+}
+
+/// Has `Lists` where `lists_all`, and `PollsBesideHook`, and never `Removals`.
+impl<F> ChangeFeedProvider for ModifiedFeed<F>
+where
+	F: 'static
+		+ Clone
+		+ Send
+		+ Sync
+		+ Fn(Option<Timestamp>, Option<PageCursor>) -> Reply<Paged<ModifiedItem>>,
+{
+	fn lacks(&self, ability: ChangeAbility) -> Option<&'static str> {
+		match ability {
+			ChangeAbility::Lists if self.lists_all => None,
+			ChangeAbility::PollsBesideHook => None,
+			ChangeAbility::Lists => {
+				Some("the listing leaves out items past an age")
+			}
+			ChangeAbility::Removals => {
+				Some("a listing by modified time holds nothing removed")
+			}
+			ChangeAbility::Acknowledges | ChangeAbility::Waits => {
+				Some("a listing by modified time is only asked")
+			}
+		}
+	}
+	fn resource(&self) -> SmolStr { self.resource.clone() }
+	fn scope(&self) -> Reply<SmolStr> { self.scope.get() }
+	fn interval(&self) -> Duration { self.interval }
+
+	fn start(&self) -> Reply<ChangeCursor> {
+		Box::pin(async { ModifiedCursor(Timestamp::now()).write().xok() })
+	}
+
+	fn poll(&self, cursor: ChangeCursor) -> Reply<ChangePoll> {
+		let (ask, resource) = (self.ask.clone(), self.resource.clone());
+		let overlap = self.overlap;
+		Box::pin(async move {
+			let seen = ModifiedCursor::read(&cursor)?.0;
+			let since = Timestamp::from_millis(
+				seen.millis().saturating_sub(overlap.as_millis() as i64),
+			);
+			// to its last page, since no order is promised
+			let mut newest = seen;
+			let mut changes = Vec::new();
+			let mut page = None;
+			loop {
+				let answer = ask(Some(since), page).await?;
+				for item in answer.items {
+					newest = newest.max(item.modified);
+					changes.push(Change::changed(
+						resource.clone(),
+						item.id,
+						item.modified.millis(),
+					));
+				}
+				match answer.next {
+					Some(next) => page = Some(next),
+					None => break,
+				}
+			}
+			// a vendor's clock may run ahead, which would pass what comes next
+			let newest = newest.min(Timestamp::now()).max(seen);
+			ChangePoll::last(changes, ModifiedCursor(newest).write()).xok()
+		})
+	}
+
+	fn list(&self, page: Option<PageCursor>) -> Reply<Paged<SmolStr>> {
+		if !self.lists_all {
+			return Unsupported::reply(self, ChangeAbility::Lists);
+		}
+		let ask = self.ask.clone();
+		Box::pin(
+			async move { ask(None, page).await?.map(|item| item.id).xok() },
+		)
+	}
+}
+
+/// The newest time seen, in milliseconds.
+struct ModifiedCursor(Timestamp);
+
+impl ModifiedCursor {
+	fn read(cursor: &ChangeCursor) -> Result<Self> {
+		cursor
+			.as_str()
+			.parse::<i64>()
+			.map(|millis| Self(Timestamp::from_millis(millis)))
+			.map_err(|_| bevyhow!("`{}` is no time", cursor.as_str()))
+	}
+	fn write(&self) -> ChangeCursor {
+		ChangeCursor::new(self.0.millis().to_string())
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	struct Shop;
+	impl ProductProvider for Shop {
+		fn id(&self) -> &'static str { "shop" }
+		fn describe(&self) -> String { "shop (test)".into() }
+	}
+
+	fn at(id: &str, millis: i64) -> ModifiedItem {
+		ModifiedItem {
+			id: id.into(),
+			modified: Timestamp::from_millis(millis),
+		}
+	}
+
+	/// Two pages, holding what changed at or after `since`.
+	fn feed(lists_all: bool) -> impl ChangeFeedProvider {
+		ModifiedFeed {
+			product: Arc::new(Shop),
+			resource: "orders".into(),
+			scope: FeedScope::Known("main".into()),
+			interval: Duration::from_secs(300),
+			overlap: Duration::from_millis(100),
+			ask: |since: Option<Timestamp>,
+			      page: Option<PageCursor>|
+			 -> Reply<Paged<ModifiedItem>> {
+				let since = since.map(|since| since.millis()).unwrap_or(0);
+				let (items, next) = match page {
+					None => (
+						vec![at("a", 1_000), at("b", 1_950)],
+						Some(PageCursor::new("2")),
+					),
+					Some(_) => (vec![at("c", 2_000)], None),
+				};
+				Box::pin(async move {
+					Paged {
+						items: items
+							.into_iter()
+							.filter(|item| item.modified.millis() >= since)
+							.collect(),
+						next,
+					}
+					.xok()
+				})
+			},
+			lists_all,
+		}
+	}
+
+	#[beet::test]
+	async fn reads_every_page_from_the_overlap() {
+		let ChangePoll::Changes {
+			changes,
+			cursor,
+			more,
+		} = feed(true).poll(ChangeCursor::new("2000")).await.unwrap()
+		else {
+			panic!("a listing never expires")
+		};
+		// `b` is within the overlap, its id telling a feed it has landed
+		changes
+			.iter()
+			.map(|change| change.id.as_str())
+			.collect::<Vec<_>>()
+			.xpect_eq(vec!["b@1950", "c@2000"]);
+		cursor.as_str().xpect_eq("2000");
+		more.xpect_false();
+	}
+
+	#[beet::test]
+	async fn lists_only_where_it_answers_all() {
+		let page = feed(true).list(None).await.unwrap();
+		page.items.len().xpect_eq(2);
+		page.next.xpect_some();
+		feed(false).list(None).await.unwrap_err();
+		feed(false).lacks(ChangeAbility::Lists).xpect_some();
+	}
+}
