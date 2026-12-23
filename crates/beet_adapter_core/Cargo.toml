@@ -1,0 +1,17 @@
+[package]
+name = "beet_adapter_core"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "What every Beet adapter shares"
+
+[dependencies]
+beet = { workspace = true }
+
+[dev-dependencies]
+beet = { workspace = true, features = ["testing"] }
+
+# the beet harness main is `beet::test_main!()` in `lib.rs`
+[lib]
+harness = false

@@ -1,0 +1,75 @@
+[workspace]
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+repository = "https://github.com/mrchantey/beet_adapters"
+license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+beet_adapter_core = { path = "crates/beet_adapter_core", version = "0.1.0" }
+# The local beet checkout, the facade rather than the individual crates so
+# `#[action]`/`#[template]` expansions (which emit `beet::` paths) resolve. One
+# feature set for every crate here, so beet compiles once.
+beet = { path = "../beet", default-features = false, features = [
+	"std",
+	# one float math on native and wasm, so served pages boot unpatched
+	"libm",
+	"serde",
+	"json",
+	"router",
+] }
+
+[package]
+name = "beet_adapters"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Adapters connecting Beet to the services an organization already uses"
+license.workspace = true
+
+# An adapter is a feature named for its product, never its company.
+[features]
+default = []
+# This repo's own beet binary: `BeetPlugins` + `AdaptersPlugin` + `LaunchPlugin`,
+# so `main.bsx` resolves the types defined here. Off by default so a library
+# consumer never links the runner; the `[[bin]]` below requires it, which is
+# what makes a flagless `cargo run` fail with cargo's own guidance. `launch` is
+# the entry loader (`router` + `scene`), the rest its `--help` render.
+cli = [
+	"beet/scene",
+	"beet/serde_plain",
+	"beet/markdown",
+	"beet/style",
+	"beet/template",
+]
+
+[dependencies]
+beet = { workspace = true }
+beet_adapter_core = { workspace = true }
+
+[dev-dependencies]
+beet = { workspace = true, features = ["testing"] }
+
+# the beet harness main is `beet::test_main!()` in `lib.rs`
+[lib]
+harness = false
+
+# 💡 Binary
+
+[[bin]]
+name = "beet-adapters"
+path = "src/main.rs"
+required-features = ["cli"]
+
+# profiles mirror beet's: fast test builds, lightly optimized dev, optimized deps
+[profile.test]
+opt-level = 0
+
+[profile.dev]
+opt-level = 1
+split-debuginfo = "unpacked"
+
+[profile.dev.package."*"]
+opt-level = 3
