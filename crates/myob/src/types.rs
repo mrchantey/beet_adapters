@@ -466,7 +466,9 @@ pub(crate) struct WirePayment {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct WireApplied {
-	/// `Invoice` or `Bill`, or an `Order` paid ahead.
+	/// `Invoice` or `Bill`, an `Order` paid ahead, or `Purged` for one no
+	/// longer kept, by MYOB's own
+	/// [SDK](https://www.nuget.org/packages/MYOB.AccountRight.API.SDK).
 	#[serde(rename = "Type")]
 	kind: String,
 	/// The invoice, where a customer paid it.
@@ -501,7 +503,9 @@ impl WirePayment {
 		let applied = self
 			.applied
 			.into_iter()
-			.filter(|applied| applied.kind != "Order")
+			.filter(|applied| {
+				!matches!(applied.kind.as_str(), "Order" | "Purged")
+			})
 			.map(|applied| {
 				let uid = applied
 					.purchase
@@ -756,6 +760,10 @@ struct WireSystem {
 #[serde(default, rename_all = "PascalCase")]
 pub(crate) struct WireForms {
 	pub email_defaults: Option<WireEmailDefaults>,
+	/// Where the
+	/// [table](https://developer.myob.com/apis/business/v2/company/preferences/)
+	/// has it, the recorded answers having it among the defaults.
+	pub company_send_email_profile: Option<WireSender>,
 }
 
 #[derive(Default, Deserialize)]
@@ -876,6 +884,33 @@ mod test {
 		lines.xpect_eq(vec![
 			"2 x 10.5", "1 x 30", "1 x 31", "3 x 4", "1.5 x 40", "0 x 0",
 		]);
+	}
+
+	/// Neither an order nor a purged sale is an invoice to have paid.
+	#[beet::test]
+	fn applies_a_payment_to_invoices_alone() {
+		let read = |lines: &str| {
+			serde_json::from_str::<WirePayment>(&format!(
+				r#"{{
+					"UID": "962db553-3a04-43c6-a45e-d77d3d94bf87",
+					"Date": "2014-03-26T00:00:00",
+					"Invoices": [{lines}]
+				}}"#
+			))
+			.unwrap()
+			.read(&MyobLedger::SALES, Currency::parse("AUD").unwrap())
+			.unwrap()
+		};
+		let purged = r#"{ "Type": "Purged", "AmountApplied": 5 }"#;
+		read(purged).xpect_none();
+		read(&format!(
+			r#"{purged}, {{ "Type": "Invoice", "AmountApplied": 46.2,
+				"UID": "4dc0436d-1e89-4935-b8bb-3d3866626047" }}"#
+		))
+		.unwrap()
+		.applied
+		.len()
+		.xpect_eq(1);
 	}
 
 	/// One in another currency is read by the amounts in it.

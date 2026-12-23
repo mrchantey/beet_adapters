@@ -73,6 +73,7 @@ impl Myob {
 	const PACE: Pace = Pace {
 		at_once: 4,
 		per_minute: 240,
+		..Pace::UNLIMITED
 	};
 }
 

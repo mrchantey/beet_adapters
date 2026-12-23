@@ -55,6 +55,7 @@ A company file with users of its own takes a login too. Store it as `user:passwo
 
 - `accounting/void-invoice`: MYOB deletes an invoice, which `accounting/delete-invoice` does, or reverses it by hand. A file set to have its transactions reversed refuses both.
 - `accounting/email-invoice`, unless the tag names a form as `form_template="Pre-Printed Invoice"`. The sender, subject and message are those of the file's own preferences, and the pdf is then on that form too.
+- `accounting/invoice-pdf` in a company file that is not AccountRight's, and of a `Miscellaneous` invoice: MYOB prints neither. Emailing needs an online file set up to email from AccountRight.
 - Custom fields: MYOB has three for a contact, and none is read yet.
 - A contact's `display_name`, and a company name beside a person's: each is refused and never dropped.
 - A new invoice in another currency than the file's. One made elsewhere is read and paid in its own.
@@ -67,7 +68,7 @@ A company file with users of its own takes a login too. Store it as `user:passwo
 - MYOB names no time zone, and its times are read as UTC.
 - Freight and discounts are in an invoice's totals, and in no line.
 - An invoice brought from an older file is found by its id or number with no lines, and is in no list.
-- A payment of an order is in no list, and one of undeposited funds or by electronic payment is read and never made.
+- A payment of an order or of a purged invoice is in no list, and one of undeposited funds or by electronic payment is read and never made.
 - `contacts/find` reads every customer, since MYOB does not say whether its own filter tells upper case from lower.
 
 ## Where it runs
