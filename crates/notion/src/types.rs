@@ -46,6 +46,11 @@ pub(crate) struct WireList<T> {
 	#[serde(default)]
 	pub next_cursor: Option<SmolStr>,
 	pub has_more: bool,
+	/// What a list of
+	/// [property items](https://developers.notion.com/reference/property-item-object)
+	/// says of its property, `Null` for any other list.
+	#[serde(default)]
+	pub property_item: Json,
 	#[serde(default)]
 	request_status: Option<WireRequestStatus>,
 }

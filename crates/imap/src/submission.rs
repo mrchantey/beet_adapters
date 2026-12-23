@@ -31,9 +31,9 @@ impl SmtpJob {
 		to: &[MailAddress],
 		mime: &[u8],
 	) -> Result<Request> {
-		let data = Self::data(mime);
+		let (data, size) = Self::data(mime);
 		let mut body =
-			format!("MAIL FROM:<{}> SIZE={}", Self::address(from)?, data.len());
+			format!("MAIL FROM:<{}> SIZE={size}", Self::address(from)?);
 		if !mime.is_ascii() {
 			body.push_str(" BODY=8BITMIME");
 		}
@@ -66,14 +66,19 @@ impl SmtpJob {
 		}
 	}
 
-	/// `mime` as it is sent: each line ended alike, one that starts with a dot
-	/// given another, and a dot alone at its end
+	/// `mime` as it is sent, and the size it is declared as, which counts
+	/// neither the dots added nor the one that ends it
+	/// ([RFC 1870](https://www.rfc-editor.org/rfc/rfc1870.html#section-5)).
+	///
+	/// Each line is ended alike, one that starts with a dot
+	/// given another, and a dot alone put at its end
 	/// ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.2)).
 	///
 	/// A line break written by halves is made whole, since what a server makes
 	/// of one is how a second mail is hidden in a first.
-	fn data(mime: &[u8]) -> Vec<u8> {
+	fn data(mime: &[u8]) -> (Vec<u8>, usize) {
 		let mut data = Vec::with_capacity(mime.len() + 5);
+		let mut dots = 0;
 		let mut rest = mime;
 		while !rest.is_empty() {
 			let end = rest
@@ -83,6 +88,7 @@ impl SmtpJob {
 			let (line, after) = rest.split_at(end);
 			if line.starts_with(b".") {
 				data.push(b'.');
+				dots += 1;
 			}
 			data.extend(line);
 			data.extend(b"\r\n");
@@ -91,8 +97,9 @@ impl SmtpJob {
 				.or_else(|| after.get(1..))
 				.unwrap_or_default();
 		}
+		let size = data.len() - dots;
 		data.extend(b".\r\n");
-		data
+		(data, size)
 	}
 
 	/// An address as an envelope holds it, which is within angle brackets.

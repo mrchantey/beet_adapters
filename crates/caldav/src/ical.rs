@@ -80,6 +80,28 @@ impl IcalComponent {
 		bevybail!("it holds no whole calendar")
 	}
 
+	/// [`parse`](Self::parse), for a file as it came: a program may have folded
+	/// a line within a character, which is whole again once unfolded
+	/// ([RFC 5545 §3.1](https://www.rfc-editor.org/rfc/rfc5545#section-3.1)).
+	pub fn parse_bytes(bytes: &[u8]) -> Result<Self> {
+		if let Ok(text) = core::str::from_utf8(bytes) {
+			return Self::parse(text);
+		}
+		let mut unfolded = Vec::with_capacity(bytes.len());
+		let mut rest = bytes;
+		while let Some((byte, after)) = rest.split_first() {
+			match rest {
+				[b'\r', b'\n', b' ' | b'\t', after @ ..]
+				| [b'\n', b' ' | b'\t', after @ ..] => rest = after,
+				_ => {
+					unfolded.push(*byte);
+					rest = after;
+				}
+			}
+		}
+		Self::parse(core::str::from_utf8(&unfolded)?)
+	}
+
 	/// As a server takes it, no line past 75 octets
 	/// ([RFC 5545 §3.1](https://www.rfc-editor.org/rfc/rfc5545#section-3.1)).
 	pub fn write(&self) -> String {
@@ -348,6 +370,18 @@ mod test {
 			.value
 			.as_str()
 			.xpect_eq("mailto:jsmith@example.com");
+	}
+
+	/// RFC 5545 §3.1: a simple program folds by octets, within a character.
+	#[beet::test]
+	fn unfolds_within_a_character() {
+		let bytes = b"BEGIN:VCALENDAR\r\nSUMMARY:Cr\xc3\
+			\r\n \xa8me\r\nEND:VCALENDAR\r\n";
+		IcalComponent::parse_bytes(bytes)
+			.unwrap()
+			.text("SUMMARY")
+			.as_str()
+			.xpect_eq("Cr\u{e8}me");
 	}
 
 	#[beet::test]

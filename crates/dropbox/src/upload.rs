@@ -2,6 +2,7 @@
 use crate::client::*;
 use crate::content_hash::*;
 use crate::types::*;
+use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;
@@ -102,16 +103,6 @@ impl DropboxUpload {
 			};
 			arg["cursor"] =
 				json!({ "session_id": session_id, "offset": start });
-			if end == bytes.len() {
-				// 3. the last makes the file
-				arg["commit"] = self.commit();
-				let route = "files/upload_session/finish";
-				let resend = Resend::Once { look: Self::LOOK };
-				return client
-					.content(action, route, &arg, Some(part), resend)
-					.await?
-					.json();
-			}
 			// 2. each after it goes on from where it left off
 			let route = "files/upload_session/append_v2";
 			let sent = client
@@ -127,6 +118,20 @@ impl DropboxUpload {
 				Err(err) => return Err(err),
 			}
 		}
-		bevybail!("a file uploaded in parts has more than one")
+		// 3. and a finish holding none of them makes the file: one refused
+		// keeps what it was sent, so only an empty one can be asked again
+		let Some(session_id) = session else {
+			bevybail!("a file uploaded in parts has a session");
+		};
+		let arg = json!({
+			"cursor": { "session_id": session_id, "offset": bytes.len() },
+			"commit": self.commit(),
+		});
+		let route = "files/upload_session/finish";
+		let resend = Resend::Once { look: Self::LOOK };
+		client
+			.content(action, route, &arg, Some(Bytes::new()), resend)
+			.await?
+			.json()
 	}
 }

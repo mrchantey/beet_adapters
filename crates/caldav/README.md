@@ -22,7 +22,7 @@ State: `mocked`. Every verb is tested against a mock written from the protocol's
 
 ## Invitations
 
-A server that sends invitations tells the people in an event of each change to it, and takes no word not to. One that sends none never does. So each account has one notice, and refuses the other before anything is written.
+A server that sends invitations tells the people in an event of what changes in it, and this does not ask it to hold that back. One that sends none never does. So each account has one notice, and refuses the other before anything is written.
 
 | | `schedules=true` | without it |
 |---|---|---|
@@ -34,7 +34,7 @@ A server that sends invitations tells the people in an event of each change to i
 
 An event's id is the name of its file, and an occurrence's that and when its series has it, ie `class.ics@20270228T230000Z`. The series a rule sets is told apart by the server, never here, and one that will not is reported as an error rather than read as an event that happens once.
 
-What another program wrote and this one does not know, ie an alarm, stays as it was. A series that moves takes along whatever differs in it, and what was taken out stays out. It cannot go from a time to whole days, or back, while there is any of either.
+What another program wrote and this one does not know, ie an alarm, stays as it was. A series that moves takes along whatever differs in it, and what was taken out stays out. It cannot go from a time to whole days, or back, while there is any of either, nor to a day its rule does not name. Where a series differs from one occurrence onward, no occurrence of it is changed alone.
 
 A time zone may go by the name IANA or Windows gives it, or by rules of its own. An event in one that none of these tells is an error, never left out.
 

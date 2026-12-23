@@ -57,13 +57,16 @@ impl MailHeaders {
 			})
 	}
 
+	/// The first id of the header `name`, which need not stand apart from the
+	/// next
+	/// ([RFC 5322](https://www.rfc-editor.org/rfc/rfc5322.html#section-3.6.4)).
 	fn first_id(&self, name: &str) -> Option<MailMessageId> {
-		self.iter()
-			.find(|(held, _)| held.eq_ignore_ascii_case(name))?
-			.1
-			.split_ascii_whitespace()
-			.find(|word| word.starts_with('<'))
-			.and_then(|word| MailMessageId::parse(word).ok())
+		let (_, value) = self
+			.iter()
+			.find(|(held, _)| held.eq_ignore_ascii_case(name))?;
+		let (_, opened) = value.split_once('<')?;
+		let (id, _) = opened.split_once('>')?;
+		MailMessageId::parse(id).ok()
 	}
 }
 
@@ -85,6 +88,8 @@ mod test {
 		.xpect_eq(Some("a=2F1=40example.com".into()));
 		thread("In-Reply-To: <b@example.com>\nMessage-ID: <c@example.com>\n")
 			.xpect_eq(Some("b=40example.com".into()));
+		thread("References: <a@example.com><b@example.com>\r\n")
+			.xpect_eq(Some("a=40example.com".into()));
 		thread("Message-Id:<c@example.com>\r\n")
 			.xpect_eq(Some("c=40example.com".into()));
 		thread("Subject: x\r\n\r\nMessage-ID: <c@example.com>").xpect_none();

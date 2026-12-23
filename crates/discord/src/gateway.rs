@@ -61,7 +61,7 @@ impl DiscordGateway {
 	}
 
 	async fn connect(self, feed: ChangeFeed) -> Result {
-		let socket = self.open(Socket::connect::<String>).await?;
+		let socket = self.open(|url| Socket::connect(url)).await?;
 		self.hold(socket, feed).await
 	}
 

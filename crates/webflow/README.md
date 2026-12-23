@@ -19,9 +19,10 @@ State: `mocked`. Every verb is tested against a mock written from [Webflow's pub
 |---|---|
 | read or watch articles | `sites:read`, `cms:read` |
 | save, publish, unpublish and remove them | those, and `cms:write` |
-| read one form and its responses | `forms:read` |
-| list forms, or watch responses | the same, and `sites:read` |
+| read one form | `forms:read` |
+| list forms, or read or watch responses | the same, and `sites:read` |
 | give an article a cover from code | `assets:write` beside those of an article |
+| register webhooks | `sites:write` beside those of what is watched |
 
 A token reaches the one site it was made in, so `tenant` may be left out. It lapses after a year in which nothing uses it.
 
@@ -57,7 +58,7 @@ A form in a component is another form for each place the component is used.
 
 `watch=["articles"]` polls every five minutes, and `watch=["form-responses"]` every fifteen, or as `every` says. The responses are of the forms whose ids `forms` lists, or of all of them. **Webflow lists submissions in no order it tells and filters them by no time**, so each poll reads every one, a hundred to a call: a site with many should be told instead.
 
-To be told at once, serve `changes/hook/webflow` at a public `https` address and run `changes/register`. It adds a webhook for each kind of event watched and keeps the key Webflow signs each by. Webflow stops posting to an address that keeps failing and does not say so: `changes/register` again begins anew. Two servers that share a secret store share those keys, so only the last to register is believed.
+To be told at once, serve `changes/hook/webflow` at a public `https` address and run `changes/register`. It adds a webhook for each kind of event watched and keeps the key Webflow signs each by. Webflow deactivates a webhook whose address keeps failing and says so by email: `changes/register` again begins anew. Two servers that share a secret store share those keys, so only the last to register is believed.
 
 Only a webhook tells of an article removed.
 

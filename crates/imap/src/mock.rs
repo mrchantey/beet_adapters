@@ -26,6 +26,9 @@ struct ImapMock {
 	kind: MockKind,
 	/// Whether what is sent is put in Sent by the server.
 	keeps_sent: bool,
+	/// Whether it offers [RFC 6154](https://www.rfc-editor.org/rfc/rfc6154.html),
+	/// which the second version of IMAP4 does not require.
+	special_use: bool,
 	state: Arc<Mutex<MockMailbox>>,
 }
 
@@ -174,6 +177,7 @@ impl ImapMock {
 		Self {
 			kind,
 			keeps_sent: false,
+			special_use: false,
 			state: Arc::new(Mutex::new(mailbox)),
 		}
 	}
@@ -222,9 +226,14 @@ impl ImapMock {
 	/// [RFC 9051](https://www.rfc-editor.org/rfc/rfc9051.html#section-7.2.2),
 	/// what its second version requires being named by none of its own.
 	fn capabilities(&self) -> &'static str {
-		match self.kind {
-			MockKind::Full => "IMAP4rev2 AUTH=PLAIN AUTH=XOAUTH2 PREVIEW",
-			MockKind::Bare => "IMAP4rev1",
+		match (self.kind, self.special_use) {
+			(MockKind::Full, false) => {
+				"IMAP4rev2 AUTH=PLAIN AUTH=XOAUTH2 PREVIEW"
+			}
+			(MockKind::Full, true) => {
+				"IMAP4rev2 AUTH=PLAIN AUTH=XOAUTH2 PREVIEW SPECIAL-USE"
+			}
+			(MockKind::Bare, _) => "IMAP4rev1",
 		}
 	}
 
@@ -295,7 +304,9 @@ impl ImapMock {
 					== ImapValue::List(vec![ImapValue::Atom(
 						"SPECIAL-USE".into(),
 					)]);
-			if !is_whole && !(is_full && is_returning) {
+			// an option of RFC 6154's, unknown to a server that does not offer
+			// it: https://www.rfc-editor.org/rfc/rfc9051.html#section-9
+			if !is_whole && !(self.special_use && is_returning) {
 				return Err(BAD);
 			}
 			return said(
@@ -1029,6 +1040,61 @@ async fn tells_of_a_mail_once() {
 		alone.items[0].state.folders[0]
 			.to_string()
 			.xpect_eq("All=20Mail");
+		OK
+	})
+	.await
+	.unwrap();
+}
+
+/// A server is asked what its folders are for only where it offers to say, the
+/// second version of IMAP4 not requiring it to.
+#[beet::test]
+async fn asks_what_folders_are_for_where_offered() {
+	for special_use in [false, true] {
+		let mock = ImapMock {
+			special_use,
+			..ImapMock::new(MockKind::Full)
+		};
+		with_scene(&mock, "", |scene| async move {
+			let mail = scene.handle::<MailClient>().await?;
+			mail.folders()
+				.await?
+				.iter()
+				.any(|folder| folder.role == Some(FolderRole::Sent))
+				.xpect_true();
+			OK
+		})
+		.await
+		.unwrap();
+	}
+}
+
+/// A copy of a sent draft names everybody told unseen on lines no longer than
+/// a mail's may be.
+#[beet::test]
+async fn keeps_hidden_names_folded() {
+	let mock = ImapMock::new(MockKind::Full);
+	let state = mock.state.clone();
+	with_scene(&mock, "", |scene| async move {
+		let mail = scene.handle::<MailClient>().await?;
+		let mut many = letter("robin@example.com");
+		many.bcc = (0..60)
+			.map(|index| {
+				MailAddress::new(format!("finch{index}@example.com"))
+			})
+			.collect();
+		let draft = mail.create_draft(many, CallToken::mint()).await?;
+		mail.send_draft(draft, CallToken::mint()).await?;
+		let mut state = state.lock().unwrap();
+		let kept = state.role("Sent").mails[0].clone();
+		// https://www.rfc-editor.org/rfc/rfc5322.html#section-2.1.1
+		String::from_utf8_lossy(&kept.mime)
+			.split("\r\n")
+			.all(|line| line.len() <= 998)
+			.xpect_true();
+		kept.header("bcc")
+			.unwrap()
+			.xpect_contains("finch59@example.com");
 		OK
 	})
 	.await

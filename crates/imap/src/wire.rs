@@ -290,6 +290,10 @@ impl ImapSession {
 }
 
 impl SmtpSession {
+	/// The most a command's line holds, its end among it
+	/// ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.html#section-4.5.3.1.4)).
+	const LINE: usize = 512;
+
 	/// Hand in the mail `request` holds, answering what the server said to each
 	/// command of its envelope and to the mail itself.
 	///
@@ -314,6 +318,15 @@ impl SmtpSession {
 				Ok(opened) => opened,
 				Err(refusal) => return wire_reply(refusal).xok(),
 			};
+		// eight bits go only where a server says it takes them
+		// (https://www.rfc-editor.org/rfc/rfc6152.html#section-3)
+		if !data.is_ascii() && hello.offer("8BITMIME").is_none() {
+			session.leave().await;
+			return Err(not_sent(bevyhow!(
+				"`{}` takes no mail written in more than plain letters",
+				server.host
+			)));
+		}
 		let mut reply = Vec::new();
 		let data_command = b"DATA\r\n".as_slice();
 		for command in envelope.into_iter().chain([data_command]) {
@@ -374,8 +387,8 @@ impl SmtpSession {
 		let offers = |name: &str| offers.iter().any(|offer| offer == name);
 		let answer = match login {
 			login if offers(mechanism) => {
-				let ask = format!("AUTH {mechanism} {}\r\n", login.proof());
-				let answer = session.command(ask.as_bytes()).await?;
+				let answer =
+					session.authenticate(mechanism, &login.proof()).await?;
 				match answer.starts_with(b"334") {
 					// why it is refused, which is told once this is said
 					true => session.command(b"\r\n").await?,
@@ -403,6 +416,26 @@ impl SmtpSession {
 			Some(200..=299) => Ok((session, hello)).xok(),
 			Some(400..) => Err(answer).xok(),
 			_ => bevybail!("`{}` answered what is no SMTP", server.host),
+		}
+	}
+
+	/// The proof goes with `AUTH` where the line has room for it, else once it
+	/// is asked for
+	/// ([RFC 4954](https://www.rfc-editor.org/rfc/rfc4954.html#section-4)).
+	async fn authenticate(
+		&mut self,
+		mechanism: &str,
+		proof: &str,
+	) -> Result<Vec<u8>> {
+		let ask = format!("AUTH {mechanism} {proof}\r\n");
+		if ask.len() <= Self::LINE {
+			return self.command(ask.as_bytes()).await;
+		}
+		let ask = format!("AUTH {mechanism}\r\n");
+		let answer = self.command(ask.as_bytes()).await?;
+		match answer.starts_with(b"334") {
+			true => self.command(format!("{proof}\r\n").as_bytes()).await,
+			false => answer.xok(),
 		}
 	}
 
@@ -766,7 +799,7 @@ mod test {
 		let mut script = hello(true);
 		script.extend([
 			("AUTH PLAIN AGFubgBzZWNyZXQ=\r\n", "235 2.7.0 Welcome\r\n"),
-			("MAIL FROM:<ann@example.com> SIZE=21\r\n", "250 OK\r\n"),
+			("MAIL FROM:<ann@example.com> SIZE=17\r\n", "250 OK\r\n"),
 			("RCPT TO:<ann@example.com>\r\n", "250 OK\r\n"),
 			("DATA\r\n", "354 Go on\r\n"),
 			("Subject: x\r\n\r\n..\r\n.\r\n", "250 Queued\r\n"),
@@ -779,6 +812,54 @@ mod test {
 		said(answer)
 			.await
 			.xpect_eq("250 OK\r\n250 OK\r\n354 Go on\r\n250 Queued\r\n");
+	}
+
+	/// A proof too long for a command's line is sent once it is asked for.
+	#[beet::test]
+	async fn sends_a_long_proof_apart() {
+		let password = "x".repeat(400);
+		let authorization =
+			format!("Basic {}", BASE64.encode(format!("ann:{password}")));
+		let proof: &'static str =
+			format!("{}\r\n", BASE64.encode(format!("\0ann\0{password}")))
+				.leak();
+		let mut script = hello(true);
+		script.extend([
+			("AUTH PLAIN\r\n", "334 \r\n"),
+			(proof, "235 2.7.0 Welcome\r\n"),
+			("MAIL FROM:<ann@example.com> SIZE=17\r\n", "250 OK\r\n"),
+			("RCPT TO:<ann@example.com>\r\n", "250 OK\r\n"),
+			("DATA\r\n", "354 Go on\r\n"),
+			("Subject: x\r\n\r\n..\r\n.\r\n", "250 Queued\r\n"),
+			("QUIT\r\n", "221 Bye\r\n"),
+		]);
+		let server = ScriptedServer::new(&script);
+		let to = server.server(MailProtocol::Smtp, None);
+		let job = SmtpSession::run(&to, request(&authorization, mail()));
+		let (_, answer) = future::zip(server.serve(), job).await;
+		said(answer).await.xpect_contains("250 Queued");
+	}
+
+	#[beet::test]
+	async fn sends_no_eight_bits_unoffered() {
+		let ann = MailAddress::new("ann@example.com");
+		let body =
+			SmtpJob::request(&ann, &[ann.clone()], "caf\u{e9}".as_bytes())
+				.unwrap()
+				.body
+				.try_into_bytes()
+				.unwrap()
+				.to_vec();
+		let mut script = hello(true);
+		script.extend([
+			("AUTH PLAIN AGFubgBzZWNyZXQ=\r\n", "235 2.7.0 Welcome\r\n"),
+			("QUIT\r\n", "221 Bye\r\n"),
+		]);
+		let server = ScriptedServer::new(&script);
+		let to = server.server(MailProtocol::Smtp, None);
+		let job = SmtpSession::run(&to, request(PASSWORD, body));
+		let (_, answer) = future::zip(server.serve(), job).await;
+		answer.unwrap_err().is::<RequestNotSent>().xpect_true();
 	}
 
 	/// Lost before its last line a mail was not sent, and after it nobody

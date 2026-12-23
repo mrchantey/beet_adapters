@@ -317,13 +317,29 @@ pub(crate) struct WireToldSubmission {
 }
 
 /// An [item](https://developers.webflow.com/data/reference/webhooks/events/collection-item-changed)
-/// as it is told.
+/// as it is told. One unpublished or deleted is told by little but its ids.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct WireToldItem {
+	/// Absent where a localized item is told with its locales by place.
+	#[serde(default)]
+	pub id: Option<SmolStr>,
 	pub collection_id: SmolStr,
-	#[serde(flatten)]
-	pub item: WireItem,
+	#[serde(default)]
+	pub last_published: Option<WireTime>,
+	#[serde(default)]
+	pub last_updated: Option<WireTime>,
+}
+
+impl WireToldItem {
+	/// When it last changed, as [`WireItem::changed`], where that is told.
+	pub fn changed(&self) -> Option<Timestamp> {
+		self.last_published
+			.into_iter()
+			.chain(self.last_updated)
+			.max()
+			.map(|time| time.0)
+	}
 }
 
 #[cfg(test)]

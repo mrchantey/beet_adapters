@@ -667,8 +667,8 @@ impl PropertyColumn {
 			},
 			"people" | "relation" => match first
 				.and_then(Self::id_in)
-				// a group is no user, whom alone a condition takes
-				.filter(|id| AssignedPerson::group(id).is_none())
+				// a condition takes a group by its own id
+				.map(|id| AssignedPerson::group(id).unwrap_or(id))
 			{
 				Some(id) => match NotionId::check("page", id) {
 					Ok(id) => holds(&id),
@@ -933,6 +933,11 @@ mod test {
 		sought("unique_id", "TASK-42".into()).xpect_eq(Sought::Where(vec![
 			json!({ "property": "Held", "unique_id": { "equals": 42 } }),
 		]));
+		let group = Value::List(vec![format!("group-{PAGE}").into()]);
+		sought("people", group).xpect_eq(Sought::Where(vec![json!({
+			"property": "Held",
+			"people": { "contains": PAGE },
+		})]));
 		sought("number", Value::Null).xpect_eq(Sought::Where(vec![json!({
 			"property": "Held",
 			"number": { "is_empty": true },

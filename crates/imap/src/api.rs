@@ -91,11 +91,12 @@ impl ImapApi {
 				known
 			}
 		};
-		// the second version of IMAP4 has taken in what the first added
+		// the second version of IMAP4 has taken in what the first added, of
+		// `SPECIAL-USE` the attributes alone and not what `LIST` may be asked
 		// (https://www.rfc-editor.org/rfc/rfc9051.html#appendix-E)
 		let is_in_rev2 = matches!(
 			capability,
-			"IDLE" | "MOVE" | "UIDPLUS" | "SPECIAL-USE" | "LIST-EXTENDED"
+			"IDLE" | "MOVE" | "UIDPLUS" | "LIST-EXTENDED"
 		);
 		known
 			.iter()

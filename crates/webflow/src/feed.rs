@@ -101,22 +101,31 @@ impl WebflowClient {
 		let form = self.forms.get(place);
 		// 2. its page
 		let found = self.submissions(form, offset).await?;
-		let next = found.pagination.next(found.form_submissions.len());
+		let count = found.form_submissions.len();
+		let next = match form {
+			Some(_) => found.pagination.next(count),
+			// the site's total is kept for up to a day, so only a short page
+			// ends its listing
+			None => (count >= Self::PAGE).then(|| offset + count),
+		};
 		let mut items = Vec::new();
 		for submission in &found.form_submissions {
 			let modified = submission.date_submitted.0;
 			if since.is_some_and(|since| modified < since) {
 				continue;
 			}
-			let form = form
+			// the site lists those of no form too
+			let Some(form) = form
 				.map(FormId::as_str)
 				.or(submission.form_id.as_deref())
-				.ok_or_else(|| {
-					bevyhow!(
-						"Webflow did not say which form a response is to: name \
-						 those to watch as `forms`"
-					)
-				})?;
+			else {
+				warn!(
+					"Webflow did not say which form response `{}` is to, so it \
+					 is passed over: name those to watch as `forms`",
+					submission.id
+				);
+				continue;
+			};
 			items.push(ModifiedItem {
 				id: Self::response_item(form, &submission.id),
 				modified,

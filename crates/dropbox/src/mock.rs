@@ -41,6 +41,8 @@ struct DropboxState {
 	made: u64,
 	/// What the next wait asks to be left alone for.
 	backoff: Option<u64>,
+	/// Whether the next finish of a session meets other writes.
+	is_busy: bool,
 }
 
 #[derive(Clone)]
@@ -802,6 +804,15 @@ impl DropboxState {
 					self.session(arg, "lookup_failed/incorrect_offset")?;
 				session.extend(body);
 				let bytes = session.clone();
+				// "Data has already been appended to the upload session.
+				// Please retry with empty data body and updated offset"
+				// (`upload-session-finish`, `UploadSessionFinishError.path`)
+				if core::mem::take(&mut self.is_busy) {
+					return Err(MockError(
+						409,
+						"path/too_many_write_operations",
+					));
+				}
 				self.commit(&arg["commit"], bytes)
 			}
 			_ => Err(MockError(404, "")),
@@ -1068,7 +1079,7 @@ async fn tells_what_changes() {
 }
 
 /// More than one part goes by a session: refused over another of its name, and
-/// whole whichever answer of it is lost.
+/// whole whichever answer of it is lost or where its commit is asked twice.
 #[beet::test(timeout_ms = 120_000)]
 async fn uploads_what_is_large() {
 	const LARGE: usize = 2 * DropboxUpload::PART + 5;
@@ -1099,13 +1110,19 @@ async fn uploads_what_is_large() {
 				name: "Large.bin".into(),
 			});
 		// 2. whichever answer is lost, it is there once and whole
-		for (lost, byte) in [(1, 3), (2, 4), (3, 5)] {
+		for (lost, byte) in [(1, 3), (2, 4), (3, 5), (4, 6)] {
 			scene.mock.fail_after(lost, MockFault::LoseReply);
 			drive.replace(entry.id.clone(), body(byte), None).await?;
 			let read = drive.read(entry.id.clone()).await?;
 			read.bytes().len().xpect_eq(LARGE);
 			read.bytes().iter().all(|read| *read == byte).xpect_true();
 		}
+		// 3. a commit refused for other writes is asked again
+		seen.state().is_busy = true;
+		drive.replace(entry.id.clone(), body(7), None).await?;
+		let read = drive.read(entry.id.clone()).await?;
+		read.bytes().len().xpect_eq(LARGE);
+		read.bytes().iter().all(|read| *read == 7).xpect_true();
 		OK
 	})
 	.await;

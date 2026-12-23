@@ -207,12 +207,15 @@ impl CalDavCalendars {
 				format!("<D:href>{}</D:href>", DavXml::escape(&place))
 			})
 			.collect::<String>();
-		CalDavApi::report(
+		let mut request = CalDavApi::report(
 			path.to_vec(),
 			1,
 			"C:calendar-multiget",
 			&format!("<D:prop><D:getetag/>{data}</D:prop>{places}"),
-		)
+		);
+		// it names its files, so it is to say no depth (RFC 4791 §7.9)
+		request.headers_mut().remove_raw("depth");
+		request
 	}
 
 	/// The objects a report gives.
@@ -423,9 +426,9 @@ impl CalDavCalendars {
 	}
 
 	/// Whether an event with people in it may be written with `notice`, a
-	/// server that sends invitations sending them always
-	/// ([RFC 6638 §3.2](https://www.rfc-editor.org/rfc/rfc6638#section-3.2)) and
-	/// any other never.
+	/// server that sends invitations sending them
+	/// ([RFC 6638 §3.2](https://www.rfc-editor.org/rfc/rfc6638#section-3.2)),
+	/// which it is not asked to hold back, and any other never.
 	///
 	/// # Errors
 	/// Errors where the server is not as the account says, for then nothing is
@@ -540,17 +543,14 @@ impl CalDavCalendars {
 			// 3. what it is to be
 			let mut object = held.clone();
 			let is_new = match (&edit, which) {
-				(CalDavEdit::Update(update), which) => object.update(
-					which,
-					update,
-					own.first().map(SmolStr::as_str),
-					&zone,
-				)?,
+				(CalDavEdit::Update(update), which) => {
+					object.update(which, update, &own, &zone)?
+				}
 				(CalDavEdit::Respond(response), which) => {
 					object.respond(which, &own, response, &zone)?
 				}
 				(CalDavEdit::Remove, Some(stamp)) => {
-					object.take_out(stamp, &zone)?
+					object.take_out(stamp, &own, &zone)?
 				}
 				(CalDavEdit::Remove, None) => {
 					object.calendar.components.clear();
@@ -579,8 +579,7 @@ impl CalDavCalendars {
 						.xok();
 				}
 				Err(err) => {
-					let was_changed =
-						CalDavApi::is(&err, ApiFailureKind::Conflict);
+					let was_changed = Self::is_unmet(&err);
 					let is_unknown =
 						CalDavApi::is(&err, ApiFailureKind::OutcomeUnknown);
 					if was_changed && unless_changed.is_some() {
@@ -740,8 +739,8 @@ impl CalendarProvider for CalDavCalendars {
 	fn lacks(&self, ability: CalendarAbility) -> Option<&'static str> {
 		const NEVER: &str = "its server sends no invitations, or its \
 		                     `CalDavAccount` lacks `schedules=true`";
-		const ALWAYS: &str = "its server tells the people in an event of each \
-		                      change to it, and takes no word not to";
+		const ALWAYS: &str = "its server tells the people in an event of what \
+		                      changes in it, and is not asked to hold that back";
 		match (ability, self.schedules) {
 			(
 				CalendarAbility::Invites
@@ -1027,7 +1026,8 @@ impl CalendarProvider for CalDavCalendars {
 				until: Timestamp::now() + KEPT,
 			};
 			match this.api.send("create event", request, resend).await {
-				Err(err) if CalDavApi::is(&err, ApiFailureKind::Conflict) => {}
+				// `if-none-match` failed, so it was made before
+				Err(err) if Self::is_unmet(&err) => {}
 				made => {
 					made?;
 				}
@@ -1093,11 +1093,31 @@ impl CalendarProvider for CalDavCalendars {
 }
 
 impl CalDavCalendars {
+	/// Whether the condition of a write failed
+	/// ([RFC 9110 §13](https://www.rfc-editor.org/rfc/rfc9110#section-13)).
+	/// A `409` is a write refused for what it holds, or for where it goes
+	/// ([RFC 4791 §1.3](https://www.rfc-editor.org/rfc/rfc4791#section-1.3)).
+	fn is_unmet(err: &BevyError) -> bool {
+		CalDavApi::failure(err).is_some_and(|failure| failure.status == 412)
+	}
+
 	fn is_too_many(err: &BevyError) -> bool {
 		CalDavApi::failure(err).is_some_and(|failure| {
 			failure.status == 507
 				|| failure.code == CalDavReader::TOO_MANY
 				|| failure.message == CalDavReader::TOO_MANY
 		})
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// RFC 4791 §7.9: a multiget names its files, and is to say no depth.
+	#[beet::test]
+	fn asks_for_files_at_no_depth() {
+		let request = CalDavCalendars::multiget(&["garden".into()], &[], "");
+		request.headers().first_raw("depth").is_none().xpect_true();
 	}
 }

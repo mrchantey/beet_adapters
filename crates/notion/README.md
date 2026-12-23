@@ -85,7 +85,7 @@ Only the first token is kept, since nothing proves who sent it. Should Notion re
 
 ## How often it may ask
 
-180 times a minute for a connection, and 600 on the Business and Enterprise plans, by [request limits](https://developers.notion.com/reference/request-limits). The adapter keeps to 180 and waits as Notion says where it is refused. A page of rows is two requests for a hundred, one polled data source two a minute for each resource, and a change two or three.
+180 times a minute for a connection, and 600 on the Business and Enterprise plans, by [request limits](https://developers.notion.com/reference/request-limits). The adapter keeps to 180 and waits as Notion says where it is refused. A page of rows is two requests for a hundred, one polled data source two a minute for each resource, and a change two or three. A row with a relation of more than 25 pages costs a request more for each of its formulas and rollups, which Notion may have worked out short.
 
 ## Terms worth knowing
 
