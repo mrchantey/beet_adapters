@@ -4,24 +4,242 @@
 #[cfg(test)]
 beet::test_main!();
 
+#[cfg(feature = "airtable")]
+pub use beet_adapters_airtable as airtable;
+#[cfg(feature = "asana")]
+pub use beet_adapters_asana as asana;
+#[cfg(feature = "caldav")]
+pub use beet_adapters_caldav as caldav;
+#[cfg(feature = "calendly")]
+pub use beet_adapters_calendly as calendly;
+#[cfg(feature = "campaign_monitor")]
+pub use beet_adapters_campaign_monitor as campaign_monitor;
+#[cfg(feature = "cliniko")]
+pub use beet_adapters_cliniko as cliniko;
+#[cfg(feature = "cloudbeds")]
+pub use beet_adapters_cloudbeds as cloudbeds;
 pub use beet_adapters_core as core;
+#[cfg(feature = "deputy")]
+pub use beet_adapters_deputy as deputy;
 #[cfg(feature = "discord")]
 pub use beet_adapters_discord as discord;
-#[cfg(feature = "gmail")]
+#[cfg(feature = "dropbox")]
+pub use beet_adapters_dropbox as dropbox;
+#[cfg(feature = "employment_hero")]
+pub use beet_adapters_employment_hero as employment_hero;
+#[cfg(feature = "eventbrite")]
+pub use beet_adapters_eventbrite as eventbrite;
+#[cfg(any(
+	feature = "gmail",
+	feature = "google_calendar",
+	feature = "google_chat",
+	feature = "google_drive",
+	feature = "google_forms",
+	feature = "google_sheets",
+	feature = "youtube"
+))]
 pub use beet_adapters_google as google;
+#[cfg(feature = "hubspot")]
+pub use beet_adapters_hubspot as hubspot;
+#[cfg(feature = "humanitix")]
+pub use beet_adapters_humanitix as humanitix;
+#[cfg(feature = "imap")]
+pub use beet_adapters_imap as imap;
+#[cfg(feature = "jira")]
+pub use beet_adapters_jira as jira;
+#[cfg(feature = "jotform")]
+pub use beet_adapters_jotform as jotform;
+#[cfg(feature = "klaviyo")]
+pub use beet_adapters_klaviyo as klaviyo;
+#[cfg(feature = "linkedin")]
+pub use beet_adapters_linkedin as linkedin;
+#[cfg(feature = "mailchimp")]
+pub use beet_adapters_mailchimp as mailchimp;
+#[cfg(any(
+	feature = "facebook_pages",
+	feature = "instagram",
+	feature = "messenger",
+	feature = "whatsapp"
+))]
+pub use beet_adapters_meta as meta;
+#[cfg(any(
+	feature = "excel",
+	feature = "microsoft_teams",
+	feature = "onedrive",
+	feature = "outlook",
+	feature = "outlook_calendar"
+))]
+pub use beet_adapters_microsoft as microsoft;
+#[cfg(feature = "mindbody")]
+pub use beet_adapters_mindbody as mindbody;
+#[cfg(feature = "monday")]
+pub use beet_adapters_monday as monday;
+#[cfg(feature = "myob")]
+pub use beet_adapters_myob as myob;
+#[cfg(feature = "notion")]
+pub use beet_adapters_notion as notion;
+#[cfg(feature = "paypal")]
+pub use beet_adapters_paypal as paypal;
+#[cfg(feature = "quickbooks")]
+pub use beet_adapters_quickbooks as quickbooks;
+#[cfg(feature = "raisely")]
+pub use beet_adapters_raisely as raisely;
+#[cfg(feature = "salesforce")]
+pub use beet_adapters_salesforce as salesforce;
+#[cfg(feature = "shopify")]
+pub use beet_adapters_shopify as shopify;
+#[cfg(feature = "slack")]
+pub use beet_adapters_slack as slack;
+#[cfg(feature = "square")]
+pub use beet_adapters_square as square;
+#[cfg(feature = "squarespace")]
+pub use beet_adapters_squarespace as squarespace;
+#[cfg(feature = "stripe")]
+pub use beet_adapters_stripe as stripe;
+#[cfg(feature = "surveymonkey")]
+pub use beet_adapters_surveymonkey as surveymonkey;
+#[cfg(feature = "telegram")]
+pub use beet_adapters_telegram as telegram;
+#[cfg(feature = "tiktok")]
+pub use beet_adapters_tiktok as tiktok;
+#[cfg(feature = "trello")]
+pub use beet_adapters_trello as trello;
+#[cfg(feature = "twilio")]
+pub use beet_adapters_twilio as twilio;
+#[cfg(feature = "typeform")]
+pub use beet_adapters_typeform as typeform;
+#[cfg(feature = "webflow")]
+pub use beet_adapters_webflow as webflow;
+#[cfg(feature = "wix")]
+pub use beet_adapters_wix as wix;
+#[cfg(feature = "woocommerce")]
+pub use beet_adapters_woocommerce as woocommerce;
+#[cfg(feature = "wordpress")]
+pub use beet_adapters_wordpress as wordpress;
 #[cfg(feature = "xero")]
 pub use beet_adapters_xero as xero;
+#[cfg(feature = "zoom")]
+pub use beet_adapters_zoom as zoom;
 
 mod plugin;
 
 /// Exports the most commonly used items.
 pub mod prelude {
+	#[cfg(feature = "airtable")]
+	pub use crate::airtable::prelude::*;
+	#[cfg(feature = "asana")]
+	pub use crate::asana::prelude::*;
+	#[cfg(feature = "caldav")]
+	pub use crate::caldav::prelude::*;
+	#[cfg(feature = "calendly")]
+	pub use crate::calendly::prelude::*;
+	#[cfg(feature = "campaign_monitor")]
+	pub use crate::campaign_monitor::prelude::*;
+	#[cfg(feature = "cliniko")]
+	pub use crate::cliniko::prelude::*;
+	#[cfg(feature = "cloudbeds")]
+	pub use crate::cloudbeds::prelude::*;
 	pub use crate::core::prelude::*;
+	#[cfg(feature = "deputy")]
+	pub use crate::deputy::prelude::*;
 	#[cfg(feature = "discord")]
 	pub use crate::discord::prelude::*;
-	#[cfg(feature = "gmail")]
+	#[cfg(feature = "dropbox")]
+	pub use crate::dropbox::prelude::*;
+	#[cfg(feature = "employment_hero")]
+	pub use crate::employment_hero::prelude::*;
+	#[cfg(feature = "eventbrite")]
+	pub use crate::eventbrite::prelude::*;
+	#[cfg(any(
+		feature = "gmail",
+		feature = "google_calendar",
+		feature = "google_chat",
+		feature = "google_drive",
+		feature = "google_forms",
+		feature = "google_sheets",
+		feature = "youtube"
+	))]
 	pub use crate::google::prelude::*;
+	#[cfg(feature = "hubspot")]
+	pub use crate::hubspot::prelude::*;
+	#[cfg(feature = "humanitix")]
+	pub use crate::humanitix::prelude::*;
+	#[cfg(feature = "imap")]
+	pub use crate::imap::prelude::*;
+	#[cfg(feature = "jira")]
+	pub use crate::jira::prelude::*;
+	#[cfg(feature = "jotform")]
+	pub use crate::jotform::prelude::*;
+	#[cfg(feature = "klaviyo")]
+	pub use crate::klaviyo::prelude::*;
+	#[cfg(feature = "linkedin")]
+	pub use crate::linkedin::prelude::*;
+	#[cfg(feature = "mailchimp")]
+	pub use crate::mailchimp::prelude::*;
+	#[cfg(any(
+		feature = "facebook_pages",
+		feature = "instagram",
+		feature = "messenger",
+		feature = "whatsapp"
+	))]
+	pub use crate::meta::prelude::*;
+	#[cfg(any(
+		feature = "excel",
+		feature = "microsoft_teams",
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
+	pub use crate::microsoft::prelude::*;
+	#[cfg(feature = "mindbody")]
+	pub use crate::mindbody::prelude::*;
+	#[cfg(feature = "monday")]
+	pub use crate::monday::prelude::*;
+	#[cfg(feature = "myob")]
+	pub use crate::myob::prelude::*;
+	#[cfg(feature = "notion")]
+	pub use crate::notion::prelude::*;
+	#[cfg(feature = "paypal")]
+	pub use crate::paypal::prelude::*;
 	pub use crate::plugin::*;
+	#[cfg(feature = "quickbooks")]
+	pub use crate::quickbooks::prelude::*;
+	#[cfg(feature = "raisely")]
+	pub use crate::raisely::prelude::*;
+	#[cfg(feature = "salesforce")]
+	pub use crate::salesforce::prelude::*;
+	#[cfg(feature = "shopify")]
+	pub use crate::shopify::prelude::*;
+	#[cfg(feature = "slack")]
+	pub use crate::slack::prelude::*;
+	#[cfg(feature = "square")]
+	pub use crate::square::prelude::*;
+	#[cfg(feature = "squarespace")]
+	pub use crate::squarespace::prelude::*;
+	#[cfg(feature = "stripe")]
+	pub use crate::stripe::prelude::*;
+	#[cfg(feature = "surveymonkey")]
+	pub use crate::surveymonkey::prelude::*;
+	#[cfg(feature = "telegram")]
+	pub use crate::telegram::prelude::*;
+	#[cfg(feature = "tiktok")]
+	pub use crate::tiktok::prelude::*;
+	#[cfg(feature = "trello")]
+	pub use crate::trello::prelude::*;
+	#[cfg(feature = "twilio")]
+	pub use crate::twilio::prelude::*;
+	#[cfg(feature = "typeform")]
+	pub use crate::typeform::prelude::*;
+	#[cfg(feature = "webflow")]
+	pub use crate::webflow::prelude::*;
+	#[cfg(feature = "wix")]
+	pub use crate::wix::prelude::*;
+	#[cfg(feature = "woocommerce")]
+	pub use crate::woocommerce::prelude::*;
+	#[cfg(feature = "wordpress")]
+	pub use crate::wordpress::prelude::*;
 	#[cfg(feature = "xero")]
 	pub use crate::xero::prelude::*;
+	#[cfg(feature = "zoom")]
+	pub use crate::zoom::prelude::*;
 }

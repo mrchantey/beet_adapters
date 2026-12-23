@@ -10,12 +10,123 @@ impl Plugin for AdaptersPlugin {
 	// unread where no adapter is enabled
 	#[allow(unused_variables)]
 	fn build(&self, app: &mut App) {
+		#[cfg(feature = "airtable")]
+		app.add_plugins(crate::airtable::prelude::AirtablePlugin);
+		#[cfg(feature = "asana")]
+		app.add_plugins(crate::asana::prelude::AsanaPlugin);
+		#[cfg(feature = "caldav")]
+		app.add_plugins(crate::caldav::prelude::CalDavPlugin);
+		#[cfg(feature = "calendly")]
+		app.add_plugins(crate::calendly::prelude::CalendlyPlugin);
+		#[cfg(feature = "campaign_monitor")]
+		app.add_plugins(
+			crate::campaign_monitor::prelude::CampaignMonitorPlugin,
+		);
+		#[cfg(feature = "cliniko")]
+		app.add_plugins(crate::cliniko::prelude::ClinikoPlugin);
+		#[cfg(feature = "cloudbeds")]
+		app.add_plugins(crate::cloudbeds::prelude::CloudbedsPlugin);
+		#[cfg(feature = "deputy")]
+		app.add_plugins(crate::deputy::prelude::DeputyPlugin);
 		#[cfg(feature = "discord")]
 		app.add_plugins(crate::discord::prelude::DiscordPlugin);
-		#[cfg(feature = "gmail")]
+		#[cfg(feature = "dropbox")]
+		app.add_plugins(crate::dropbox::prelude::DropboxPlugin);
+		#[cfg(feature = "employment_hero")]
+		app.add_plugins(crate::employment_hero::prelude::EmploymentHeroPlugin);
+		#[cfg(feature = "eventbrite")]
+		app.add_plugins(crate::eventbrite::prelude::EventbritePlugin);
+		#[cfg(any(
+			feature = "gmail",
+			feature = "google_calendar",
+			feature = "google_chat",
+			feature = "google_drive",
+			feature = "google_forms",
+			feature = "google_sheets",
+			feature = "youtube"
+		))]
 		app.add_plugins(crate::google::prelude::GooglePlugin);
+		#[cfg(feature = "hubspot")]
+		app.add_plugins(crate::hubspot::prelude::HubSpotPlugin);
+		#[cfg(feature = "humanitix")]
+		app.add_plugins(crate::humanitix::prelude::HumanitixPlugin);
+		#[cfg(feature = "imap")]
+		app.add_plugins(crate::imap::prelude::ImapPlugin);
+		#[cfg(feature = "jira")]
+		app.add_plugins(crate::jira::prelude::JiraPlugin);
+		#[cfg(feature = "jotform")]
+		app.add_plugins(crate::jotform::prelude::JotformPlugin);
+		#[cfg(feature = "klaviyo")]
+		app.add_plugins(crate::klaviyo::prelude::KlaviyoPlugin);
+		#[cfg(feature = "linkedin")]
+		app.add_plugins(crate::linkedin::prelude::LinkedInPlugin);
+		#[cfg(feature = "mailchimp")]
+		app.add_plugins(crate::mailchimp::prelude::MailchimpPlugin);
+		#[cfg(any(
+			feature = "facebook_pages",
+			feature = "instagram",
+			feature = "messenger",
+			feature = "whatsapp"
+		))]
+		app.add_plugins(crate::meta::prelude::MetaPlugin);
+		#[cfg(any(
+			feature = "excel",
+			feature = "microsoft_teams",
+			feature = "onedrive",
+			feature = "outlook",
+			feature = "outlook_calendar"
+		))]
+		app.add_plugins(crate::microsoft::prelude::MicrosoftPlugin);
+		#[cfg(feature = "mindbody")]
+		app.add_plugins(crate::mindbody::prelude::MindbodyPlugin);
+		#[cfg(feature = "monday")]
+		app.add_plugins(crate::monday::prelude::MondayPlugin);
+		#[cfg(feature = "myob")]
+		app.add_plugins(crate::myob::prelude::MyobPlugin);
+		#[cfg(feature = "notion")]
+		app.add_plugins(crate::notion::prelude::NotionPlugin);
+		#[cfg(feature = "paypal")]
+		app.add_plugins(crate::paypal::prelude::PayPalPlugin);
+		#[cfg(feature = "quickbooks")]
+		app.add_plugins(crate::quickbooks::prelude::QuickBooksPlugin);
+		#[cfg(feature = "raisely")]
+		app.add_plugins(crate::raisely::prelude::RaiselyPlugin);
+		#[cfg(feature = "salesforce")]
+		app.add_plugins(crate::salesforce::prelude::SalesforcePlugin);
+		#[cfg(feature = "shopify")]
+		app.add_plugins(crate::shopify::prelude::ShopifyPlugin);
+		#[cfg(feature = "slack")]
+		app.add_plugins(crate::slack::prelude::SlackPlugin);
+		#[cfg(feature = "square")]
+		app.add_plugins(crate::square::prelude::SquarePlugin);
+		#[cfg(feature = "squarespace")]
+		app.add_plugins(crate::squarespace::prelude::SquarespacePlugin);
+		#[cfg(feature = "stripe")]
+		app.add_plugins(crate::stripe::prelude::StripePlugin);
+		#[cfg(feature = "surveymonkey")]
+		app.add_plugins(crate::surveymonkey::prelude::SurveyMonkeyPlugin);
+		#[cfg(feature = "telegram")]
+		app.add_plugins(crate::telegram::prelude::TelegramPlugin);
+		#[cfg(feature = "tiktok")]
+		app.add_plugins(crate::tiktok::prelude::TikTokPlugin);
+		#[cfg(feature = "trello")]
+		app.add_plugins(crate::trello::prelude::TrelloPlugin);
+		#[cfg(feature = "twilio")]
+		app.add_plugins(crate::twilio::prelude::TwilioPlugin);
+		#[cfg(feature = "typeform")]
+		app.add_plugins(crate::typeform::prelude::TypeformPlugin);
+		#[cfg(feature = "webflow")]
+		app.add_plugins(crate::webflow::prelude::WebflowPlugin);
+		#[cfg(feature = "wix")]
+		app.add_plugins(crate::wix::prelude::WixPlugin);
+		#[cfg(feature = "woocommerce")]
+		app.add_plugins(crate::woocommerce::prelude::WooCommercePlugin);
+		#[cfg(feature = "wordpress")]
+		app.add_plugins(crate::wordpress::prelude::WordPressPlugin);
 		#[cfg(feature = "xero")]
 		app.add_plugins(crate::xero::prelude::XeroPlugin);
+		#[cfg(feature = "zoom")]
+		app.add_plugins(crate::zoom::prelude::ZoomPlugin);
 	}
 }
 

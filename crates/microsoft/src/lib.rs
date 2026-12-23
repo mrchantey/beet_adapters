@@ -1,0 +1,32 @@
+#![doc = include_str!("../README.md")]
+// the harness main for `cargo test --lib`; cfg gated so a plain build does not
+// need the facade's `testing` feature
+#[cfg(test)]
+beet::test_main!();
+
+#[cfg(feature = "excel")]
+pub mod excel;
+#[cfg(feature = "microsoft_teams")]
+pub mod microsoft_teams;
+#[cfg(feature = "onedrive")]
+pub mod onedrive;
+#[cfg(feature = "outlook")]
+pub mod outlook;
+#[cfg(feature = "outlook_calendar")]
+pub mod outlook_calendar;
+mod plugin;
+
+/// Exports the most commonly used items.
+pub mod prelude {
+	#[cfg(feature = "excel")]
+	pub use crate::excel::*;
+	#[cfg(feature = "microsoft_teams")]
+	pub use crate::microsoft_teams::*;
+	#[cfg(feature = "onedrive")]
+	pub use crate::onedrive::*;
+	#[cfg(feature = "outlook")]
+	pub use crate::outlook::*;
+	#[cfg(feature = "outlook_calendar")]
+	pub use crate::outlook_calendar::*;
+	pub use crate::plugin::*;
+}

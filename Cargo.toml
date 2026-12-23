@@ -9,9 +9,54 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 beet_adapters_core = { path = "crates/core", version = "0.1.0" }
+beet_adapters_airtable = { path = "crates/airtable", version = "0.1.0" }
+beet_adapters_asana = { path = "crates/asana", version = "0.1.0" }
+beet_adapters_caldav = { path = "crates/caldav", version = "0.1.0" }
+beet_adapters_calendly = { path = "crates/calendly", version = "0.1.0" }
+beet_adapters_campaign_monitor = { path = "crates/campaign_monitor", version = "0.1.0" }
+beet_adapters_cliniko = { path = "crates/cliniko", version = "0.1.0" }
+beet_adapters_cloudbeds = { path = "crates/cloudbeds", version = "0.1.0" }
+beet_adapters_deputy = { path = "crates/deputy", version = "0.1.0" }
 beet_adapters_discord = { path = "crates/discord", version = "0.1.0" }
+beet_adapters_dropbox = { path = "crates/dropbox", version = "0.1.0" }
+beet_adapters_employment_hero = { path = "crates/employment_hero", version = "0.1.0" }
+beet_adapters_eventbrite = { path = "crates/eventbrite", version = "0.1.0" }
 beet_adapters_google = { path = "crates/google", version = "0.1.0" }
+beet_adapters_hubspot = { path = "crates/hubspot", version = "0.1.0" }
+beet_adapters_humanitix = { path = "crates/humanitix", version = "0.1.0" }
+beet_adapters_imap = { path = "crates/imap", version = "0.1.0" }
+beet_adapters_jira = { path = "crates/jira", version = "0.1.0" }
+beet_adapters_jotform = { path = "crates/jotform", version = "0.1.0" }
+beet_adapters_klaviyo = { path = "crates/klaviyo", version = "0.1.0" }
+beet_adapters_linkedin = { path = "crates/linkedin", version = "0.1.0" }
+beet_adapters_mailchimp = { path = "crates/mailchimp", version = "0.1.0" }
+beet_adapters_meta = { path = "crates/meta", version = "0.1.0" }
+beet_adapters_microsoft = { path = "crates/microsoft", version = "0.1.0" }
+beet_adapters_mindbody = { path = "crates/mindbody", version = "0.1.0" }
+beet_adapters_monday = { path = "crates/monday", version = "0.1.0" }
+beet_adapters_myob = { path = "crates/myob", version = "0.1.0" }
+beet_adapters_notion = { path = "crates/notion", version = "0.1.0" }
+beet_adapters_paypal = { path = "crates/paypal", version = "0.1.0" }
+beet_adapters_quickbooks = { path = "crates/quickbooks", version = "0.1.0" }
+beet_adapters_raisely = { path = "crates/raisely", version = "0.1.0" }
+beet_adapters_salesforce = { path = "crates/salesforce", version = "0.1.0" }
+beet_adapters_shopify = { path = "crates/shopify", version = "0.1.0" }
+beet_adapters_slack = { path = "crates/slack", version = "0.1.0" }
+beet_adapters_square = { path = "crates/square", version = "0.1.0" }
+beet_adapters_squarespace = { path = "crates/squarespace", version = "0.1.0" }
+beet_adapters_stripe = { path = "crates/stripe", version = "0.1.0" }
+beet_adapters_surveymonkey = { path = "crates/surveymonkey", version = "0.1.0" }
+beet_adapters_telegram = { path = "crates/telegram", version = "0.1.0" }
+beet_adapters_tiktok = { path = "crates/tiktok", version = "0.1.0" }
+beet_adapters_trello = { path = "crates/trello", version = "0.1.0" }
+beet_adapters_twilio = { path = "crates/twilio", version = "0.1.0" }
+beet_adapters_typeform = { path = "crates/typeform", version = "0.1.0" }
+beet_adapters_webflow = { path = "crates/webflow", version = "0.1.0" }
+beet_adapters_wix = { path = "crates/wix", version = "0.1.0" }
+beet_adapters_woocommerce = { path = "crates/woocommerce", version = "0.1.0" }
+beet_adapters_wordpress = { path = "crates/wordpress", version = "0.1.0" }
 beet_adapters_xero = { path = "crates/xero", version = "0.1.0" }
+beet_adapters_zoom = { path = "crates/zoom", version = "0.1.0" }
 # The local beet checkout, the facade rather than the individual crates so
 # `#[action]`/`#[template]` expansions (which emit `beet::` paths) resolve. One
 # feature set for every crate here, so beet compiles once.
@@ -57,9 +102,67 @@ license.workspace = true
 # An adapter is a feature named for its product, never its company.
 [features]
 default = []
+airtable = ["dep:beet_adapters_airtable"]
+asana = ["dep:beet_adapters_asana"]
+caldav = ["dep:beet_adapters_caldav"]
+calendly = ["dep:beet_adapters_calendly"]
+campaign_monitor = ["dep:beet_adapters_campaign_monitor"]
+cliniko = ["dep:beet_adapters_cliniko"]
+cloudbeds = ["dep:beet_adapters_cloudbeds"]
+deputy = ["dep:beet_adapters_deputy"]
 discord = ["dep:beet_adapters_discord"]
+dropbox = ["dep:beet_adapters_dropbox"]
+employment_hero = ["dep:beet_adapters_employment_hero"]
+eventbrite = ["dep:beet_adapters_eventbrite"]
+excel = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/excel"]
+facebook_pages = ["dep:beet_adapters_meta", "beet_adapters_meta/facebook_pages"]
 gmail = ["dep:beet_adapters_google", "beet_adapters_google/gmail"]
+google_calendar = ["dep:beet_adapters_google", "beet_adapters_google/google_calendar"]
+google_chat = ["dep:beet_adapters_google", "beet_adapters_google/google_chat"]
+google_drive = ["dep:beet_adapters_google", "beet_adapters_google/google_drive"]
+google_forms = ["dep:beet_adapters_google", "beet_adapters_google/google_forms"]
+google_sheets = ["dep:beet_adapters_google", "beet_adapters_google/google_sheets"]
+hubspot = ["dep:beet_adapters_hubspot"]
+humanitix = ["dep:beet_adapters_humanitix"]
+imap = ["dep:beet_adapters_imap"]
+instagram = ["dep:beet_adapters_meta", "beet_adapters_meta/instagram"]
+jira = ["dep:beet_adapters_jira"]
+jotform = ["dep:beet_adapters_jotform"]
+klaviyo = ["dep:beet_adapters_klaviyo"]
+linkedin = ["dep:beet_adapters_linkedin"]
+mailchimp = ["dep:beet_adapters_mailchimp"]
+messenger = ["dep:beet_adapters_meta", "beet_adapters_meta/messenger"]
+microsoft_teams = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/microsoft_teams"]
+mindbody = ["dep:beet_adapters_mindbody"]
+monday = ["dep:beet_adapters_monday"]
+myob = ["dep:beet_adapters_myob"]
+notion = ["dep:beet_adapters_notion"]
+onedrive = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/onedrive"]
+outlook = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/outlook"]
+outlook_calendar = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/outlook_calendar"]
+paypal = ["dep:beet_adapters_paypal"]
+quickbooks = ["dep:beet_adapters_quickbooks"]
+raisely = ["dep:beet_adapters_raisely"]
+salesforce = ["dep:beet_adapters_salesforce"]
+shopify = ["dep:beet_adapters_shopify"]
+slack = ["dep:beet_adapters_slack"]
+square = ["dep:beet_adapters_square"]
+squarespace = ["dep:beet_adapters_squarespace"]
+stripe = ["dep:beet_adapters_stripe"]
+surveymonkey = ["dep:beet_adapters_surveymonkey"]
+telegram = ["dep:beet_adapters_telegram"]
+tiktok = ["dep:beet_adapters_tiktok"]
+trello = ["dep:beet_adapters_trello"]
+twilio = ["dep:beet_adapters_twilio"]
+typeform = ["dep:beet_adapters_typeform"]
+webflow = ["dep:beet_adapters_webflow"]
+whatsapp = ["dep:beet_adapters_meta", "beet_adapters_meta/whatsapp"]
+wix = ["dep:beet_adapters_wix"]
+woocommerce = ["dep:beet_adapters_woocommerce"]
+wordpress = ["dep:beet_adapters_wordpress"]
 xero = ["dep:beet_adapters_xero"]
+youtube = ["dep:beet_adapters_google", "beet_adapters_google/youtube"]
+zoom = ["dep:beet_adapters_zoom"]
 
 # This repo's own beet binary: `BeetPlugins` + `AdaptersPlugin` + `LaunchPlugin`,
 # so `main.bsx` resolves the types defined here. Off by default so a library
@@ -87,9 +190,54 @@ deploy = ["cli", "beet/deploy", "beet/lightsail_block"]
 [dependencies]
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }
+beet_adapters_airtable = { workspace = true, optional = true }
+beet_adapters_asana = { workspace = true, optional = true }
+beet_adapters_caldav = { workspace = true, optional = true }
+beet_adapters_calendly = { workspace = true, optional = true }
+beet_adapters_campaign_monitor = { workspace = true, optional = true }
+beet_adapters_cliniko = { workspace = true, optional = true }
+beet_adapters_cloudbeds = { workspace = true, optional = true }
+beet_adapters_deputy = { workspace = true, optional = true }
 beet_adapters_discord = { workspace = true, optional = true }
+beet_adapters_dropbox = { workspace = true, optional = true }
+beet_adapters_employment_hero = { workspace = true, optional = true }
+beet_adapters_eventbrite = { workspace = true, optional = true }
 beet_adapters_google = { workspace = true, optional = true }
+beet_adapters_hubspot = { workspace = true, optional = true }
+beet_adapters_humanitix = { workspace = true, optional = true }
+beet_adapters_imap = { workspace = true, optional = true }
+beet_adapters_jira = { workspace = true, optional = true }
+beet_adapters_jotform = { workspace = true, optional = true }
+beet_adapters_klaviyo = { workspace = true, optional = true }
+beet_adapters_linkedin = { workspace = true, optional = true }
+beet_adapters_mailchimp = { workspace = true, optional = true }
+beet_adapters_meta = { workspace = true, optional = true }
+beet_adapters_microsoft = { workspace = true, optional = true }
+beet_adapters_mindbody = { workspace = true, optional = true }
+beet_adapters_monday = { workspace = true, optional = true }
+beet_adapters_myob = { workspace = true, optional = true }
+beet_adapters_notion = { workspace = true, optional = true }
+beet_adapters_paypal = { workspace = true, optional = true }
+beet_adapters_quickbooks = { workspace = true, optional = true }
+beet_adapters_raisely = { workspace = true, optional = true }
+beet_adapters_salesforce = { workspace = true, optional = true }
+beet_adapters_shopify = { workspace = true, optional = true }
+beet_adapters_slack = { workspace = true, optional = true }
+beet_adapters_square = { workspace = true, optional = true }
+beet_adapters_squarespace = { workspace = true, optional = true }
+beet_adapters_stripe = { workspace = true, optional = true }
+beet_adapters_surveymonkey = { workspace = true, optional = true }
+beet_adapters_telegram = { workspace = true, optional = true }
+beet_adapters_tiktok = { workspace = true, optional = true }
+beet_adapters_trello = { workspace = true, optional = true }
+beet_adapters_twilio = { workspace = true, optional = true }
+beet_adapters_typeform = { workspace = true, optional = true }
+beet_adapters_webflow = { workspace = true, optional = true }
+beet_adapters_wix = { workspace = true, optional = true }
+beet_adapters_woocommerce = { workspace = true, optional = true }
+beet_adapters_wordpress = { workspace = true, optional = true }
 beet_adapters_xero = { workspace = true, optional = true }
+beet_adapters_zoom = { workspace = true, optional = true }
 
 [dev-dependencies]
 beet = { workspace = true, features = ["testing"] }

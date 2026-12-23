@@ -10,6 +10,12 @@ description = "Google's products for Beet, sharing one sign in"
 [features]
 default = []
 gmail = []
+google_calendar = []
+google_chat = []
+google_drive = []
+google_forms = []
+google_sheets = []
+youtube = []
 
 [dependencies]
 beet = { workspace = true }

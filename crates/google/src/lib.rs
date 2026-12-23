@@ -7,16 +7,40 @@ beet::test_main!();
 mod account;
 #[cfg(feature = "gmail")]
 pub mod gmail;
+#[cfg(feature = "google_calendar")]
+pub mod google_calendar;
+#[cfg(feature = "google_chat")]
+pub mod google_chat;
+#[cfg(feature = "google_drive")]
+pub mod google_drive;
+#[cfg(feature = "google_forms")]
+pub mod google_forms;
+#[cfg(feature = "google_sheets")]
+pub mod google_sheets;
 mod plugin;
 mod reader;
 #[cfg(feature = "gmail")]
 mod upload;
+#[cfg(feature = "youtube")]
+pub mod youtube;
 
 /// Exports the most commonly used items.
 pub mod prelude {
 	pub use crate::account::*;
 	#[cfg(feature = "gmail")]
 	pub use crate::gmail::*;
+	#[cfg(feature = "google_calendar")]
+	pub use crate::google_calendar::*;
+	#[cfg(feature = "google_chat")]
+	pub use crate::google_chat::*;
+	#[cfg(feature = "google_drive")]
+	pub use crate::google_drive::*;
+	#[cfg(feature = "google_forms")]
+	pub use crate::google_forms::*;
+	#[cfg(feature = "google_sheets")]
+	pub use crate::google_sheets::*;
 	pub use crate::plugin::*;
 	pub use crate::reader::*;
+	#[cfg(feature = "youtube")]
+	pub use crate::youtube::*;
 }
