@@ -10,7 +10,11 @@ use beet_adapters_core::prelude::*;
 /// ([Get incremental changes to messages](https://learn.microsoft.com/en-us/graph/delta-query-messages)).
 ///
 /// One query of both would not say which of its mails arrived and which were
-/// only marked, and a mark is no arrival.
+/// only marked, and a mark is no arrival. Asked for what was created, Graph
+/// tells of marks too, and may answer one with every property there is
+/// ([its delta queries](https://learn.microsoft.com/en-us/graph/delta-query-overview#resource-representation-in-the-delta-query-response)),
+/// so a mail is told as arrived under one id however often it is answered, a
+/// repeat being dropped by it.
 #[derive(Clone)]
 pub(super) struct OutlookFeed {
 	pub api: GraphApi,
@@ -23,6 +27,9 @@ pub(super) struct OutlookFeed {
 struct OutlookCursor {
 	created: SmolStr,
 	deleted: SmolStr,
+	/// The mail that left last, which arrives anew where it comes back.
+	#[serde(default)]
+	left: Vec<SmolStr>,
 }
 
 /// A page of one query.
@@ -38,6 +45,10 @@ impl OutlookFeed {
 	pub const RESOURCE: &'static str = "mail";
 	const CREATED: &'static str = "created";
 	const DELETED: &'static str = "deleted";
+	/// The version of a mail's first arrival.
+	const ARRIVED: &'static str = "arrived";
+	/// The most mail that left a cursor remembers.
+	const LEFT: usize = 50;
 	/// The most a page may hold.
 	const PAGE: usize = 1_000;
 
@@ -80,8 +91,9 @@ impl OutlookFeed {
 		}
 	}
 
-	/// What a page of each query comes to, `step` naming the pair of them. An
-	/// entry that will not read is told as that, under what id it has.
+	/// What a page of each query comes to, `step` naming the pair of them and
+	/// `gone` the mail that left before. An entry that will not read is told as
+	/// that, under what id it has.
 	///
 	/// A query is told of marks and removals whichever it asks for, so an entry
 	/// of the other kind is passed over.
@@ -90,6 +102,7 @@ impl OutlookFeed {
 		created: Vec<serde_json::Value>,
 		deleted: Vec<serde_json::Value>,
 		step: &str,
+		gone: &mut Vec<SmolStr>,
 	) -> Result<Vec<Change>> {
 		// 1. each query's own
 		let mut changes = Vec::new();
@@ -124,6 +137,7 @@ impl OutlookFeed {
 			.filter(|entry| entry.removed.is_some())
 			.map(|entry| entry.id)
 			.collect::<Vec<_>>();
+		gone.extend(left.iter().cloned());
 		// 2. one in both came and went, in an order neither says
 		for id in arrived.clone() {
 			if left.contains(&id) {
@@ -134,11 +148,13 @@ impl OutlookFeed {
 			}
 		}
 		// 3. as changes, the same however often this step is read again
-		changes.extend(
-			arrived
-				.into_iter()
-				.map(|id| Change::changed(Self::RESOURCE, id, step)),
-		);
+		changes.extend(arrived.into_iter().map(|id| {
+			let is_back = gone.contains(&id);
+			gone.retain(|other| *other != id);
+			let version = if is_back { step } else { Self::ARRIVED };
+			Change::changed(Self::RESOURCE, id, version)
+		}));
+		gone.drain(..gone.len().saturating_sub(Self::LEFT));
 		changes.extend(left.into_iter().map(|id| Change {
 			id: format!("{id}@{step}/removed").into(),
 			resource: Self::RESOURCE.into(),
@@ -202,6 +218,7 @@ impl ChangeFeedProvider for OutlookFeed {
 			OutlookCursor {
 				created: this.latest(Self::CREATED).await?,
 				deleted: this.latest(Self::DELETED).await?,
+				left: default(),
 			}
 			.cursor()
 		})
@@ -217,14 +234,16 @@ impl ChangeFeedProvider for OutlookFeed {
 			let created = this.page(GraphApi::follow(&from.created)?).await?;
 			let deleted = this.page(GraphApi::follow(&from.deleted)?).await?;
 			let step = digest_ext::stable_id(cursor.as_str().as_bytes());
+			let mut left = from.left;
 			ChangePoll::Changes {
 				changes: this
-					.changes(created.entries, deleted.entries, &step)
+					.changes(created.entries, deleted.entries, &step, &mut left)
 					.await?,
 				more: created.more || deleted.more,
 				cursor: OutlookCursor {
 					created: created.link,
 					deleted: deleted.link,
+					left,
 				}
 				.cursor()?,
 			}

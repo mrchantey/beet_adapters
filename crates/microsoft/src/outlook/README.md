@@ -35,7 +35,7 @@ An id stays the same when a mail moves, since Graph's immutable ids are asked fo
 
 ## Watching
 
-`watch=["mail"]` tells what arrives in the inbox and what leaves it, or in each of `folders`, ie `folders=["inbox", "id:AQMkAG"]`. A mark set or taken off is not told. A mail moved out and later back in is told again.
+`watch=["mail"]` tells what arrives in the inbox and what leaves it, or in each of `folders`, ie `folders=["inbox", "id:AQMkAG"]`. A mail moved out and later back in is told again. A mark set or taken off is not told. Outlook may answer one as it does an arrival, by which a mail already in the folder when watching began can be told once.
 
 Each folder is asked once a minute, by two requests. The first pass reads the id of every mail in the folder, a thousand at a time, since Graph has no other way to begin from now.
 

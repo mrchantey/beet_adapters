@@ -23,6 +23,10 @@ struct OutlookMock {
 	/// <https://learn.microsoft.com/en-us/graph/api/message-delta#odata-query-parameters>
 	/// says of one that filters and nothing says of this.
 	is_noisy: bool,
+	/// Whether a mark is answered with every property asked for rather than
+	/// its own, as
+	/// <https://learn.microsoft.com/en-us/graph/delta-query-messages> shows.
+	marks_whole: bool,
 }
 
 /// A message, its fields as
@@ -461,6 +465,7 @@ impl OutlookMock {
 		Self {
 			state: Arc::new(Mutex::new(state)),
 			is_noisy,
+			marks_whole: false,
 		}
 	}
 
@@ -839,7 +844,7 @@ impl OutlookMock {
 					});
 					match (event.kind, mail) {
 						("deleted", _) => gone(&event.mail).xsome(),
-						("updated", Some(mail)) => json!({
+						("updated", Some(mail)) if !self.marks_whole => json!({
 							"id": mail.id, "isRead": mail.is_read,
 						})
 						.xsome(),
@@ -902,7 +907,7 @@ impl OutlookMock {
 		);
 		if end < upload.size {
 			return Response::with_json(&json!({
-				"NextExpectedRanges": [format!("{end}")],
+				"nextExpectedRanges": [format!("{end}")],
 			}))
 			.unwrap();
 		}
@@ -1145,6 +1150,30 @@ async fn tells_what_arrives_and_leaves() {
 		.await
 		.unwrap();
 	}
+}
+
+/// A mark answered with when its mail arrived is not told as another arrival.
+#[beet::test]
+async fn tells_an_arrival_once() {
+	let mut mock = OutlookMock::new(true);
+	mock.marks_whole = true;
+	with_scene(mock, r#"watch=["mail"]"#, |scene| async move {
+		let feed = scene.feed("mail").await?;
+		let landed = async || feed.pass().await.map(|state| state.landed);
+		landed().await?.xpect_eq(0);
+		let happen = |event: fn(SmolStr) -> MockEvent| {
+			scene.mock.happen(event("mail".into()))
+		};
+		happen(|resource| MockEvent::Arrives { resource });
+		landed().await?.xpect_eq(1);
+		for _ in 0..2 {
+			happen(|resource| MockEvent::Changes { resource });
+			landed().await?.xpect_eq(1);
+		}
+		OK
+	})
+	.await
+	.unwrap();
 }
 
 /// A mail is moved out of the folder named and no other, and never through one
