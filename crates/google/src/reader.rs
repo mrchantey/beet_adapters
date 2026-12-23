@@ -6,19 +6,31 @@ use beet::prelude::*;
 ///
 /// | Reason | Kind |
 /// |---|---|
-/// | `rateLimitExceeded`, `userRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
-/// | `dailyLimitExceeded`, `quotaExceeded` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | `rateLimitExceeded`, `userRateLimitExceeded`, `sharingRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
+/// | `dailyLimitExceeded`, `quotaExceeded`, a [full drive or folder](Self::FULL) | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
 /// | `fullSyncRequired`, `updatedMinTooLongAgo` | [`CursorExpired`](ApiFailureKind::CursorExpired) |
 /// | `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | [`MissingScope`](ApiFailureKind::MissingScope) |
 ///
 /// The camel case ones are of the body's `errors`
-/// ([Handle errors](https://developers.google.com/workspace/calendar/api/guides/errors)),
+/// (Handle errors, of
+/// [Calendar](https://developers.google.com/workspace/calendar/api/guides/errors)
+/// and of
+/// [Drive](https://developers.google.com/workspace/drive/api/guides/handle-errors)),
 /// the others of an `ErrorInfo` among its `details`
 /// ([error_reason.proto](https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto)).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct GoogleReader;
 
 impl GoogleReader {
+	/// Where Drive has no room for another file, whoever asks
+	/// ([Handle errors](https://developers.google.com/workspace/drive/api/guides/handle-errors)).
+	const FULL: [&str; 4] = [
+		"storageQuotaExceeded",
+		"numChildrenInNonRootLimitExceeded",
+		"teamDriveFileLimitExceeded",
+		"activeItemCreationLimitExceeded",
+	];
+
 	/// How to send a write that lands on the same result however often it is
 	/// sent, ie another title for one event.
 	///
@@ -77,9 +89,13 @@ impl ReplyReader for GoogleReader {
 			Some(
 				"rateLimitExceeded"
 				| "userRateLimitExceeded"
+				| "sharingRateLimitExceeded"
 				| "RATE_LIMIT_EXCEEDED",
 			) => ApiFailureKind::Throttled,
 			Some("dailyLimitExceeded" | "quotaExceeded") => {
+				ApiFailureKind::QuotaSpent
+			}
+			Some(reason) if Self::FULL.contains(&reason) => {
 				ApiFailureKind::QuotaSpent
 			}
 			Some("fullSyncRequired" | "updatedMinTooLongAgo") => {
@@ -123,8 +139,11 @@ mod test {
 		for (reason, kind) in [
 			("userRateLimitExceeded", ApiFailureKind::Throttled),
 			("rateLimitExceeded", ApiFailureKind::Throttled),
+			("sharingRateLimitExceeded", ApiFailureKind::Throttled),
 			("dailyLimitExceeded", ApiFailureKind::QuotaSpent),
 			("quotaExceeded", ApiFailureKind::QuotaSpent),
+			("storageQuotaExceeded", ApiFailureKind::QuotaSpent),
+			("teamDriveFileLimitExceeded", ApiFailureKind::QuotaSpent),
 			("domainPolicy", ApiFailureKind::Forbidden),
 		] {
 			let failure = read(

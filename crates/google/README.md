@@ -40,6 +40,6 @@ A sign in asks for `userinfo.email`, which names the account, and for the scopes
 - While the consent screen's status is `Testing`, a sign in lasts seven days. One unused for six months ends too, and one with a Gmail scope ends when the password changes.
 - A client used by you alone, by fewer than a hundred people who click through a warning, or within your own Workspace organization needs no verification by Google. Any other does, and one that reaches mail from a server also a security assessment each year.
 - Signing out revokes every scope the person has granted your project, not this account's alone.
-- From 1 February 2027 Google's terms have tools driven by an agent use its own MCP servers, unless a Workspace administrator certifies the use as internal.
+- From 1 February 2027 Google's terms have tools driven by an agent use its own MCP servers or its `gwscli`, unless a Workspace administrator certifies the use as internal.
 
 In a browser, `wasm32` builds but does not sign in, a loopback address being a native app's. A server signs in for it.
