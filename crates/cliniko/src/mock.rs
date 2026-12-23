@@ -535,7 +535,11 @@ impl MockPractice {
 	}
 
 	fn answer(&mut self, parts: &RequestParts, body: &[u8]) -> Answer {
-		// 1. every request says who is asking
+		// 1. every request asks for JSON and says who is asking, as the
+		// [introduction](https://docs.api.cliniko.com/) has it
+		if parts.headers().first_raw("accept") != Some("application/json") {
+			return Err(Refused(StatusCode::new(406), None));
+		}
 		let is_named = parts
 			.headers()
 			.first_raw("user-agent")
@@ -626,9 +630,14 @@ impl MockPractice {
 			}
 			(HttpMethod::Post, ["patients"]) => {
 				let asked = body()?;
-				for field in ["first_name", "last_name"] {
-					if asked[field].as_str().is_none_or(str::is_empty) {
-						return Err(Refused::invalid(field, "can't be blank"));
+				// the lengths of the schema's request
+				for (field, most) in [("first_name", 50), ("last_name", 255)] {
+					let name = asked[field]
+						.as_str()
+						.filter(|name| !name.is_empty())
+						.ok_or(Refused::invalid(field, "can't be blank"))?;
+					if name.chars().count() > most {
+						return Err(Refused::invalid(field, "is too long"));
 					}
 				}
 				self.made += 1;
@@ -1107,6 +1116,49 @@ mod test {
 					.unwrap_err()
 					.to_string()
 					.xpect_contains("everybody at it");
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// Cliniko holds no first name past 50 characters.
+	#[beet::test]
+	async fn splits_a_long_name() {
+		let mock = MockCliniko::default();
+		MockTransport::new(mock.clone())
+			.run(&scene(r#"verbs=["appointments"]"#), async move |scene| {
+				let appointments = scene.handle::<Appointments>().await?;
+				let slot = appointments
+					.open_slots(service(CONSULT), days(MockPractice::open(), 7))
+					.await?
+					.remove(0);
+				appointments
+					.book(
+						NewAppointment {
+							slot,
+							guest: BookFor::New {
+								name: "Anna Maria Louisa Theresa Josephine \
+								       Wilhelmina Charlotte Hill"
+									.into(),
+								email: "anna@example.com".into(),
+								phone: None,
+							},
+							note: String::new(),
+							notice: None,
+						},
+						CallToken::mint(),
+					)
+					.await?;
+				let patient = mock.practice().patients.last().cloned().unwrap();
+				patient["first_name"]
+					.as_str()
+					.unwrap()
+					.xpect_eq("Anna Maria Louisa Theresa Josephine Wilhelmina");
+				patient["last_name"]
+					.as_str()
+					.unwrap()
+					.xpect_eq("Charlotte Hill");
 				OK
 			})
 			.await

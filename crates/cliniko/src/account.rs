@@ -47,8 +47,8 @@ impl ClinikoAccount {
 		}
 	}
 
-	/// `api` saying who is asking, as
-	/// [Cliniko wants it said](https://docs.api.cliniko.com/).
+	/// `api` asking for JSON and saying who is asking, as
+	/// [Cliniko wants both said](https://docs.api.cliniko.com/).
 	pub(crate) fn named(&self, api: ApiClient) -> Result<ApiClient> {
 		let is_address =
 			self.contact.split_once('@').is_some_and(|(name, host)| {
@@ -59,6 +59,7 @@ impl ClinikoAccount {
 				.all(|char| char.is_ascii_graphic() && !"()".contains(char));
 		match is_address {
 			true => api
+				.with_header("accept", "application/json")
 				.with_header(
 					"user-agent",
 					&format!("beet_adapters ({})", self.contact),
