@@ -36,6 +36,7 @@ impl Klaviyo {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 750,
+		..Pace::UNLIMITED
 	};
 }
 

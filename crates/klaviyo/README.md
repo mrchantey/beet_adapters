@@ -35,7 +35,7 @@ An audience is a list. Consent to be mailed is given to the whole account and no
 
 **A list with double opt-in mails its own confirmation**, and Klaviyo says nothing of the person until they answer it. They read as `NotSubscribed` and never `Pending`, so subscribing them again mails them again.
 
-`newsletter/unsubscribe` leaves that list alone. Klaviyo takes one asked to leave a list they are not on out of every list, so for somebody not on it nothing is sent.
+`newsletter/unsubscribe` leaves that list alone. Klaviyo takes one asked to leave a list they are not on out of every list, so for somebody not on it nothing is sent. One the account blocks or whose mail came back is still taken out, since a block may be lifted.
 
 Klaviyo does both in its own time, some seconds as a rule. `newsletter/subscription` tells when it has, and an unsubscribe asked for before a subscribe is done finds nobody to unsubscribe.
 

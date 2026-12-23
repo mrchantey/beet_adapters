@@ -42,7 +42,7 @@ impl KlaviyoSendCampaign {
 			let WireCampaignPart::CampaignAudience { attributes } = part else {
 				continue;
 			};
-			for id in &attributes.definition.included {
+			for id in attributes.definition.included.iter().flatten() {
 				let group = client.group_name(action, id).await?;
 				let group = format!("`{}`", group.as_ref().unwrap_or(id));
 				if !groups.contains(&group) {
@@ -64,7 +64,8 @@ impl KlaviyoSendCampaign {
 }
 
 impl KlaviyoClient {
-	/// What a list or a segment is called, `None` where it is gone.
+	/// What a list or a segment is called, `None` where it is gone or has no
+	/// name.
 	async fn group_name(
 		&self,
 		action: &'static str,
@@ -79,7 +80,6 @@ impl KlaviyoClient {
 					.data
 					.attributes
 					.name
-					.xsome()
 					.xok();
 			}
 		}
