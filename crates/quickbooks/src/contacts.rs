@@ -259,6 +259,7 @@ impl ContactProvider for QuickBooksCompany {
 				.into_iter()
 				.collect::<HashMap<_, _>>();
 			let request = Request::post(family.as_str());
+			let _listing = this.listing.lock().await;
 			let answer = this
 				.write("create contact", request, &json!(body), &token)
 				.await;
@@ -271,6 +272,7 @@ impl ContactProvider for QuickBooksCompany {
 		Box::pin(async move {
 			let action = "update contact";
 			let fields = ContactFields::read(update)?;
+			let _listing = this.listing.lock().await;
 			for _ in 0..2 {
 				// the version it is of, without which none is taken
 				let (family, record) =

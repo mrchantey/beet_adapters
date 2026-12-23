@@ -139,8 +139,10 @@ impl VendorAccountProvider for QuickBooksAccount {
 				dialect: default(),
 			},
 			methods,
-			// by which `identity` proves the credential
-			scopes: ScopeSet::parse("openid"),
+			// by which `identity` proves the credential, `openid` being asked
+			// for with one of the scopes of what it tells
+			// (https://developer.intuit.com/app/developer/qbo/docs/learn/scopes)
+			scopes: ScopeSet::parse("openid profile"),
 		}
 		.xok()
 	}

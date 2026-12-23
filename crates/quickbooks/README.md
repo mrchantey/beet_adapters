@@ -33,7 +33,7 @@ A receivable is an invoice and a payable a bill, so `receivable:145` and `payabl
 ## Terms worth knowing
 
 - An app's credentials may not be shared, so each user has an app of their own: Intuit's [developer terms](https://static.developer.intuit.com/output_html/tos/docs/tos.html), which also forbid automated harvesting and add conditions to using what the API answers with an AI model.
-- An app may make 10 requests a second and 500 a minute of one company, which the adapter keeps to, and the free tier 500,000 reads a month over all of them.
+- An app may make 10 requests a second and 500 a minute of one company, and the free tier 500,000 reads a month over all of them. The adapter keeps to both, and where another tool of the app has spent them it waits the minute QuickBooks asks for. Contacts are created and updated one after another, as QuickBooks asks.
 
 ## What it lacks
 

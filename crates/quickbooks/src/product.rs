@@ -6,6 +6,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;
+use std::sync::Arc;
 
 /// The books and contacts of the company an account signed in to, ie
 /// `<QuickBooks account=$entity:books verbs=["accounting"]/>`.
@@ -37,6 +38,11 @@ pub(crate) struct QuickBooksCompany {
 	pub api: ApiClient,
 	pub tenant: TenantRef,
 	pub locale: CompanyLocaleRef,
+	/// Held while a contact is written, additions and updates of a list being
+	/// taken
+	/// [one after another](https://developer.intuit.com/app/developer/qbo/docs/learn/explore-the-quickbooks-online-api)
+	/// alone.
+	pub listing: Arc<async_lock::Mutex<()>>,
 }
 
 impl QuickBooks {
@@ -49,6 +55,7 @@ impl QuickBooks {
 	/// for one app in one company, ten a second and 500 a minute.
 	const PACE: Pace = Pace {
 		at_once: 10,
+		per_second: 10,
 		per_minute: 500,
 	};
 }
@@ -111,6 +118,7 @@ impl ProductTag for QuickBooks {
 			api: mount.paced(api, Self::PACE)?,
 			tenant,
 			locale: default(),
+			listing: default(),
 		};
 
 		// 2. its contracts
