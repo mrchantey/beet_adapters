@@ -39,8 +39,8 @@ impl PayPal {
 	/// [publishing no limit](https://developer.paypal.com/reference/guidelines/rate-limiting/).
 	const PACE: Pace = Pace {
 		at_once: 5,
+		per_second: 10,
 		per_minute: 600,
-		..Pace::UNLIMITED
 	};
 }
 

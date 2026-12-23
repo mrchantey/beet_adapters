@@ -26,6 +26,8 @@ impl ReplyReader for HumanitixReader {
 			serde_json::from_slice::<Refusal>(body).unwrap_or_default();
 		let kind = match refusal.code.as_str() {
 			"api_key_malformed" => ApiFailureKind::Unauthorized,
+			// a `401` too, which no other key would mend
+			"account_disabled" => ApiFailureKind::Forbidden,
 			// a `401` too, of another host's event
 			"event_not_in_reach" => ApiFailureKind::NotFound,
 			"scope_required" => ApiFailureKind::MissingScope,
@@ -82,6 +84,7 @@ mod test {
 		for (status, code, kind) in [
 			(400, "api_key_malformed", ApiFailureKind::Unauthorized),
 			(401, "api_key_revoked", ApiFailureKind::Unauthorized),
+			(401, "account_disabled", ApiFailureKind::Forbidden),
 			(401, "event_not_in_reach", ApiFailureKind::NotFound),
 			(403, "scope_required", ApiFailureKind::MissingScope),
 			(

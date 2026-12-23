@@ -30,6 +30,9 @@ struct RefusedData {
 #[serde(default)]
 struct RefusedShifts {
 	errors: Vec<RefusedShift>,
+	/// Whether they keep the shifts from being published.
+	#[serde(rename = "isHardBlock")]
+	is_hard_block: bool,
 }
 
 /// Its reason is not read, being about somebody: it may say what keeps them
@@ -41,6 +44,15 @@ struct RefusedShift {
 }
 
 impl Refusal {
+	/// Whether a publishing is blocked, which `success` is not documented to
+	/// say.
+	fn is_blocked(&self) -> bool {
+		self.data
+			.as_ref()
+			.and_then(|data| data.validation.as_ref())
+			.is_some_and(|validation| validation.is_hard_block)
+	}
+
 	/// Whose shifts were refused, `None` where none were.
 	fn shifts(&self) -> Option<String> {
 		let errors = &self.data.as_ref()?.validation.as_ref()?.errors;
@@ -100,7 +112,10 @@ impl ReplyReader for DeputyReader {
 		let refusal =
 			serde_json::from_slice::<Refusal>(body).unwrap_or_default();
 		let failure = StatusReader.read(action, status, headers, body);
-		if failure.is_none() && refusal.success != Some(false) {
+		if failure.is_none()
+			&& refusal.success != Some(false)
+			&& !refusal.is_blocked()
+		{
 			return None;
 		}
 		let shifts = refusal.shifts();
@@ -185,17 +200,18 @@ mod test {
 	/// Who is named, and what is said of them is not.
 	#[beet::test]
 	fn reads_shifts_refused() {
-		let failure = read(
-			200,
-			r#"{"success": false, "data": {"validation": {"errors": [{"reason": "On carer's leave", "employeeId": 12, "employeeName": "Bo"}], "isHardBlock": true}}}"#,
-		)
-		.unwrap();
-		failure.kind.xpect_eq(ApiFailureKind::Invalid);
-		failure
-			.message
-			.xpect_contains("the shifts of employee 12")
-			.xnot()
-			.xpect_contains("leave");
+		for success in [false, true] {
+			let body = format!(
+				r#"{{"success": {success}, "data": {{"validation": {{"errors": [{{"reason": "On carer's leave", "employeeId": 12, "employeeName": "Bo"}}], "isHardBlock": true}}}}}}"#
+			);
+			let failure = read(200, &body).unwrap();
+			failure.kind.xpect_eq(ApiFailureKind::Invalid);
+			failure
+				.message
+				.xpect_contains("the shifts of employee 12")
+				.xnot()
+				.xpect_contains("leave");
+		}
 	}
 
 	#[beet::test]

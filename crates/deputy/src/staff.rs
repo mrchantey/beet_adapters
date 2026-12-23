@@ -59,7 +59,11 @@ impl StaffProvider for DeputyBusiness {
 					active("management/v2/locations"),
 				)
 				.await?;
-			this.all::<WireArea>("list areas", active("management/v2/areas"))
+			// those removed are listed too, unless left out
+			let areas = active("management/v2/areas");
+			this.all::<WireArea>("list areas", move || {
+				areas().with_param("excludeSoft", "1")
+			})
 				.await?
 				.into_iter()
 				// one of a location put away is no place to work

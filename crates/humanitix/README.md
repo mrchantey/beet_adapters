@@ -36,7 +36,7 @@ Humanitix adds a webhook only by hand, and has them in early access. In its cons
 
 ## What it does not promise
 
-- Making or changing an event. Humanitix's API reads events and writes none.
+- Making or changing an event. Humanitix's stable API reads events and writes none, its writes being in an alpha that may change at any time.
 - That an event called off reads as canceled. Humanitix says only whether one is published, so any other is a draft.
 - Whose a key is. No call says so, so `accounts/login` proves the key and names nobody.
 - A repeated `humanitix/transfer` is answered from its receipt where a `token` is given, since Humanitix takes no idempotency key. One whose reply was lost says so, and to read the ticket.

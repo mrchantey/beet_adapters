@@ -37,6 +37,11 @@ pub(crate) struct QuickBooksCompany {
 	pub api: ApiClient,
 	pub tenant: TenantRef,
 	pub locale: CompanyLocaleRef,
+	/// Held while a contact is written, additions and updates of a list being
+	/// taken
+	/// [one after another](https://developer.intuit.com/app/developer/qbo/docs/learn/explore-the-quickbooks-online-api)
+	/// alone.
+	pub listing: Arc<async_lock::Mutex<()>>,
 }
 
 impl QuickBooks {
@@ -46,12 +51,11 @@ impl QuickBooks {
 	pub(crate) const MINOR_VERSION: &'static str = "75";
 	/// What Intuit
 	/// [publishes](https://developer.intuit.com/app/developer/qbo/docs/learn/limits-and-throttles)
-	/// for one app in one company, ten a second and 500 a minute. A [`Pace`]
-	/// counts no seconds, so ten are held waiting together at most.
+	/// for one app in one company, ten a second and 500 a minute.
 	const PACE: Pace = Pace {
 		at_once: 10,
+		per_second: 10,
 		per_minute: 500,
-		..Pace::UNLIMITED
 	};
 }
 
@@ -113,6 +117,7 @@ impl ProductTag for QuickBooks {
 			api: mount.paced(api, Self::PACE)?,
 			tenant,
 			locale: default(),
+			listing: default(),
 		};
 
 		// 2. its contracts

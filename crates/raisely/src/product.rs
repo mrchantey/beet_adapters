@@ -41,8 +41,8 @@ impl Raisely {
 	/// saying what it is.
 	const PACE: Pace = Pace {
 		at_once: 3,
+		per_second: 2,
 		per_minute: 120,
-		..Pace::UNLIMITED
 	};
 }
 

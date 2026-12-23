@@ -53,14 +53,18 @@ impl ProductTag for Calendly {
 	fn every(&self) -> Option<Duration> { self.every }
 
 	/// By [the scopes page](https://developer.calendly.com/docs/authentication/scopes),
-	/// `users:read` telling whose they are and in which time zone.
+	/// `users:read` telling whose they are and in which time zone, a watch
+	/// asking for the webhooks `changes/register` subscribes too.
 	fn scopes() -> Vec<ScopeNeed> {
 		const READ: &str = "users:read scheduled_events:read";
 		[
 			("bookings/list", READ),
 			("bookings/get", READ),
 			("bookings/cancel", "users:read scheduled_events:write"),
-			("watch/bookings", READ),
+			(
+				"watch/bookings",
+				"users:read scheduled_events:read webhooks:read webhooks:write",
+			),
 			("appointments/services", "users:read event_types:read"),
 			("appointments/slots", "users:read event_types:read"),
 			(
@@ -169,4 +173,22 @@ impl CalendlyDesk {
 
 	/// Shared with a feed, which answers as its product does.
 	pub fn shared(&self) -> Arc<dyn ProductProvider> { Arc::new(self.clone()) }
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// What `changes/register` lists, ends and makes needs both.
+	#[beet::test]
+	fn names_the_webhook_scopes() {
+		let needs = Calendly::scopes();
+		let watched = needs
+			.iter()
+			.find(|need| need.used_by == "watch/bookings")
+			.unwrap();
+		watched.any_of[0]
+			.covers(&ScopeSet::parse("webhooks:read webhooks:write"))
+			.xpect_true();
+	}
 }

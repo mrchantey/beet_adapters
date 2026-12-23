@@ -54,7 +54,7 @@ By its [developer terms](https://legal.hubspot.com/hs-developer-terms), read bef
 - customers' data is kept no longer than is reasonable and trains no model
 - an integration may not harm HubSpot by standing in for one of its core functions
 
-The least plan allows a key 100 calls each ten seconds, and 250,000 a day across everything that uses the account, and searching allows five a second. Here at most five wait on an answer together and 300 start each minute, which does not spread them out, so a call over a limit is sent again after a wait. A day's worth spent is an error that is not retried, and the count starts again at the account's own midnight.
+The least plan allows a key 100 calls each ten seconds, and 250,000 a day across everything that uses the account, and searching allows five a second. The adapter keeps to five a second, and a call over a limit is sent again after a wait. A day's worth spent is an error that is not retried, and the count starts again at the account's own midnight.
 
 ## What it lacks
 

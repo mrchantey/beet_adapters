@@ -38,8 +38,8 @@ impl Jira {
 	/// [rate limiting](https://developer.atlassian.com/cloud/jira/platform/rate-limiting/#burst-api-rate-limit-thresholds).
 	const PACE: Pace = Pace {
 		at_once: 12,
+		per_second: 12,
 		per_minute: 720,
-		..Pace::UNLIMITED
 	};
 }
 

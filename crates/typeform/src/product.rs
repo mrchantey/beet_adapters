@@ -66,8 +66,8 @@ impl ProductTag for Typeform {
 		let client = TypeformClient {
 			api: mount.paced(api, Pace {
 				at_once: 2,
+				per_second: 2,
 				per_minute: 120,
-				..Pace::UNLIMITED
 			})?,
 			account: mount.account()?.clone(),
 			host: base.host().unwrap_or_default().into(),

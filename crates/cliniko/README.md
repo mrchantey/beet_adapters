@@ -25,7 +25,7 @@ A practice's records hold what it knows of somebody's health. Of a patient only 
 ## What it does
 
 - A booking is one patient's place: an appointment of their own, or theirs at a class, whose id is the class's and the place's joined by `:`. Time a practitioner has blocked is no booking.
-- `appointments/services` lists what the practice sells online without payment first, since Cliniko answers the open times of no other. A class is sold by the places left at those already on the calendar.
+- `appointments/services` lists what the practice sells online without payment first, since Cliniko answers no open times for what it keeps off online bookings. The open times are those online bookings would offer, so its notice, how far ahead it offers and its limit for each part of a day apply. A class is sold by the places left at those already on the calendar.
 - `appointments/slots` asks for each practitioner at each clinic, a week at a time, so a wide range takes a while: Cliniko allows 200 requests a minute.
 - `appointments/book` makes a new patient record for a new guest and never looks for one alike, since families share an address and records must not mix. Name a patient by `Known` to use theirs. Where the record was made and the appointment then refused, the error names it.
 - `bookings/cancel` gives the reason as a note under Cliniko's `Other`, and cancels no repeat of it.

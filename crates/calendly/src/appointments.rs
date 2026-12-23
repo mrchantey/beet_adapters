@@ -127,7 +127,7 @@ impl AppointmentProvider for CalendlyDesk {
 				body["questions_and_answers"] = json!(answers);
 			}
 			// 2. booked, the event type being there and so only its time not
-			// found: `https://developer.calendly.com/docs/scheduling-api/schedule-events-with-ai-agents`
+			// found: `https://developer.calendly.com/docs/api-guides/schedule-events-with-ai-agents`
 			let request = Request::post("invitees").with_json_body(&body)?;
 			let resend = Resend::Once {
 				look: "look for the guest among the meetings, by \

@@ -3,7 +3,7 @@
 //! Written from Calendly's own
 //! [schema](https://developer.calendly.com/openapi/calendly-api.yaml), and from
 //! its guides to
-//! [booking](https://developer.calendly.com/docs/scheduling-api/schedule-events-with-ai-agents),
+//! [booking](https://developer.calendly.com/docs/api-guides/schedule-events-with-ai-agents),
 //! [rate limits](https://developer.calendly.com/api-docs/overview/rate-limits)
 //! and [webhooks](https://developer.calendly.com/docs/webhooks/overview).
 use crate::hook::*;

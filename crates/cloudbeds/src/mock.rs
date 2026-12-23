@@ -38,6 +38,12 @@ const SPLIT: usize = 8;
 /// The one of the first of April, and the one taking the last twin.
 const APRIL: usize = MANY + 1;
 const TAKEN: usize = MANY + 2;
+/// The first day no rate is priced for, unless one is written.
+const UNPRICED: (i64, u32, u32) = (2029, 1, 1);
+/// The words of `getRatePlans` for a window holding no priced night, by
+/// [its schema](https://developers.cloudbeds.com/reference/get_getrateplans-2).
+const NO_RATE: &str = "We are sorry but we could not accommodate your request. \
+	No rate found. Please verify roomTypeID or choose fewer number of guests.";
 
 /// A clone is the same property.
 #[derive(Clone)]
@@ -82,6 +88,8 @@ struct MockRoom {
 	adults: u32,
 	children: u32,
 	is_assigned: bool,
+	/// The id of the rate it is booked at.
+	rate: String,
 }
 
 #[derive(Clone)]

@@ -360,12 +360,19 @@ impl ClinikoDesk {
 				.await
 			}
 			BookFor::New { name, email, phone } => {
+				/// The most characters a first name holds.
+				const FIRST_MOST: usize = 50;
 				// Cliniko keeps the two apart, and says so where it needs both
 				let name = name.trim();
-				let (first, last) =
-					name.rsplit_once(char::is_whitespace).unwrap_or((name, ""));
+				let (first, last) = name
+					.rmatch_indices(char::is_whitespace)
+					.map(|(space, _)| {
+						(name[..space].trim_end(), name[space..].trim_start())
+					})
+					.find(|(first, _)| first.chars().count() <= FIRST_MOST)
+					.unwrap_or((name, ""));
 				let mut body = json!({
-					"first_name": first.trim_end(),
+					"first_name": first,
 					"last_name": last,
 					"email": email,
 				});

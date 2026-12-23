@@ -49,6 +49,8 @@ struct MockBusiness {
 	published: Vec<(Vec<i64>, Json)>,
 	/// Shifts taken to be published, and not yet so.
 	publishing: Vec<i64>,
+	/// Shifts the business's rules block from being published.
+	blocked: Vec<i64>,
 	made: i64,
 }
 
@@ -164,6 +166,7 @@ impl Default for MockDeputy {
 			webhooks: Vec::new(),
 			published: Vec::new(),
 			publishing: Vec::new(),
+			blocked: Vec::new(),
 			made: 1000,
 		})))
 	}
@@ -494,6 +497,7 @@ impl MockBusiness {
 					(FLOOR, "Floor", 2, true),
 					(3, "Drive-through", 1, false),
 					(4, "Stall", 3, true),
+					(5, "Pop-up", 1, true),
 				]
 				.map(|(id, name, location, is_active)| {
 					json!({
@@ -504,7 +508,15 @@ impl MockBusiness {
 						"isOnRoster": true,
 					})
 				});
-				Self::page(parts, "data", Self::active(parts, areas.into())?)
+				// the last is in the trash, still active, and listed unless
+				// left out, by
+				// https://developer.deputy.com/openapi/deputy-v2-api.json
+				let is_all = parts.get_param("excludeSoft") != Some("1");
+				let areas = areas
+					.into_iter()
+					.filter(|area| is_all || area["id"] != json!(5))
+					.collect::<Vec<_>>();
+				Self::page(parts, "data", Self::active(parts, areas)?)
 			}
 			(HttpMethod::Get, ["locations"]) => {
 				let locations = [
@@ -567,6 +579,21 @@ impl MockBusiness {
 					.collect::<Vec<_>>();
 				for id in &ids {
 					Self::find(&mut self.shifts, &id.to_string())?;
+				}
+				// a block is told in the answer, by
+				// https://developer.deputy.com/reference/scheduleshiftv2controller_publish
+				if ids.iter().any(|id| self.blocked.contains(id)) {
+					return Ok(json!({
+						"success": true,
+						"data": { "validation": {
+							"errors": [{
+								"reason": "Unavailable",
+								"employeeId": 1,
+								"employeeName": Self::name(1),
+							}],
+							"isHardBlock": true,
+						}},
+					}));
 				}
 				self.publishing.extend(&ids);
 				self.published.push((ids, body["notificationMode"].clone()));
@@ -877,6 +904,28 @@ mod test {
 					vec![1],
 					json!("PUBLISH_NOTIFICATION_EMAIL_PUSH"),
 				)]);
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// A hard block is a refusal, whatever else the answer says.
+	#[beet::test]
+	async fn hears_a_publishing_blocked() {
+		let mock = MockDeputy::default();
+		mock.business().blocked.push(1);
+		MockTransport::new(mock.clone())
+			.run(&scene(r#"verbs=["staff"]"#), async move |scene| {
+				let staff = scene.handle::<StaffClient>().await?;
+				let shift = ShiftId::parse("1")?;
+				staff
+					.publish_shifts(vec![shift], CallToken::mint())
+					.await
+					.unwrap_err()
+					.to_string()
+					.xpect_contains("the shifts of employee 1");
+				mock.business().published.len().xpect_eq(0);
 				OK
 			})
 			.await
