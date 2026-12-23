@@ -116,15 +116,15 @@ impl Workbook {
 			.collect::<Vec<_>>();
 		let is_open = path.last().is_some_and(|name| {
 			let name = name.to_lowercase();
-			[".xlsx", ".xlsm", ".xlsb"]
+			[".xlsx", ".xlsm"]
 				.iter()
 				.any(|kind| name.ends_with(kind))
 		});
 		if !is_open {
 			bevybail!(
 				"`{}` is no workbook's path in its drive, ie \
-				 `Shop/Orders.xlsx`, one that ends in `.xls` being too old to \
-				 open here",
+				 `Shop/Orders.xlsx`, Graph opening only Office Open XML, which \
+				 `.xls` and `.xlsb` are not",
 				path.join("/")
 			);
 		}
@@ -202,7 +202,8 @@ impl Workbook {
 	}
 
 	/// The answer to `call`. One refused for its session was not made, and is
-	/// under another
+	/// under another. A session that met a `500`, `502` or `503` is left for a
+	/// new one
 	/// ([Error handling](https://learn.microsoft.com/en-us/graph/workbook-error-handling)).
 	async fn ask(
 		&self,
@@ -222,8 +223,11 @@ impl Workbook {
 				.and_then(GraphApi::refusal)
 				.map(|refusal| (refusal.code.to_lowercase(), refusal.status))
 				.unwrap_or_default();
-			// nor is one that met a `500` to be used again
-			if status != 500 && !code.starts_with("invalidsession") {
+			// nor is one that met a `500` to be used again, and after a `502`
+			// or a `503` another is to be opened
+			if !matches!(status, 500 | 502 | 503)
+				&& !code.starts_with("invalidsession")
+			{
 				return answer;
 			}
 			let mut held = self.session.lock().await;

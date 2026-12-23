@@ -23,6 +23,7 @@ pub struct ChangeFeed {
 	account: SmolStr,
 	source: FeedSource,
 	every: Option<Duration>,
+	kept: Option<Duration>,
 	tables: Option<TableStore>,
 	shared: Arc<FeedShared>,
 }
@@ -73,6 +74,7 @@ impl ChangeFeed {
 			account: account.into(),
 			source,
 			every: None,
+			kept: None,
 			tables: None,
 			shared: default(),
 		}
@@ -81,6 +83,12 @@ impl ChangeFeed {
 	/// Poll this often in place of the feed's own interval.
 	pub fn with_every(mut self, every: Option<Duration>) -> Self {
 		self.every = every;
+		self
+	}
+
+	/// Keep no row past `kept`, see [`ProductTag::KEPT`].
+	pub fn with_kept(mut self, kept: Option<Duration>) -> Self {
+		self.kept = kept;
 		self
 	}
 
@@ -252,8 +260,8 @@ impl ChangeFeed {
 	/// Send a parked change again, false where this feed holds none of `id`.
 	///
 	/// # Errors
-	/// Errors where it landed longer ago than [`ParkedChange::KEPT`], the
-	/// receipt of what its handler did being gone, or could never be read.
+	/// Errors where it has [lapsed](ParkedChange::lapses), the receipt of what
+	/// its handler did being gone, or could never be read.
 	pub async fn retry(&self, id: Tid) -> Result<bool> {
 		let found = self.rows().await?.retry(id).await?;
 		if found {
@@ -309,7 +317,8 @@ impl ChangeFeed {
 			&self.account,
 			&self.resource(),
 			&scope,
-		);
+		)
+		.with_kept(self.kept);
 		FeedClaims::take(&tables, rows.key(), self)?;
 		self.shared.keep_rows(rows.clone());
 		rows.xok()
@@ -448,6 +457,8 @@ impl FeedPass<'_> {
 		let row = self.rows.feed().await?;
 		// 1. where to read from
 		let mut cursor = match row.cursor.clone() {
+			// let go of, after everything there was had been read
+			None if row.last_pass.is_some() => self.catch_up(&row).await?,
 			None => {
 				let cursor = self.provider.start().await?;
 				self.land(Vec::new(), Some(cursor.clone()), false).await?;
@@ -516,8 +527,12 @@ impl FeedPass<'_> {
 		self.provider.lacks(ChangeAbility::Lists).is_none()
 	}
 
-	/// Whether the vendor has let go of changes nobody here has read.
+	/// Whether the vendor has let go of changes nobody here has read, or its
+	/// terms let the cursor be used no longer.
 	fn has_lapsed(&self, row: &FeedRow) -> bool {
+		if row.has_lapsed() {
+			return true;
+		}
 		let (Some(retention), Some(last_pass)) =
 			(self.provider.retention(), row.last_pass)
 		else {
@@ -790,6 +805,37 @@ pub(super) mod test {
 			.unwrap_err()
 			.to_string()
 			.xpect_contains("Lists");
+	}
+
+	/// A product that says how long its rows are kept has where it has read to
+	/// let go of, and what nobody handled. Any other keeps both.
+	#[beet::test]
+	async fn a_cursor_let_go_of_is_lost() {
+		const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+		for kept in [Some(DAY * 2), None] {
+			let (_world, tag) = tag();
+			let (script, tables) = (ScriptedFeed::default(), tables());
+			let feed = feed(&tag, &script, &tables).with_kept(kept);
+			script.then(&[("a", 1), ("b", 1)], "1");
+			feed.pass().await.unwrap();
+			let rows = feed.rows().await.unwrap();
+			let waiting = rows.waiting().await.unwrap();
+			rows.fail(&waiting[0], "no", None).await.unwrap();
+			KeptRows::pass_time(&tables, DAY).await.unwrap();
+			let state = feed.state().await.unwrap();
+			(state.waiting, state.parked).xpect_eq((1, 1));
+			KeptRows::pass_time(&tables, DAY).await.unwrap();
+			let state = feed.state().await.unwrap();
+			let is_let_go = kept.is_some();
+			state.cursor_age.is_none().xpect_eq(is_let_go);
+			state.waiting.xpect_eq(u64::from(!is_let_go));
+			state.parked.xpect_eq(u64::from(!is_let_go));
+			feed.pass().await.unwrap();
+			events(&feed).await.xpect_eq(match is_let_go {
+				true => vec!["lost".to_string()],
+				false => vec!["changed b".to_string()],
+			});
+		}
 	}
 
 	#[beet::test]

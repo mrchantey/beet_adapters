@@ -54,6 +54,19 @@ impl MockScene {
 			.await
 	}
 
+	/// The tables of its package, where receipts and feeds keep their rows.
+	pub async fn tables(&self) -> Result<TableStore> {
+		self.world
+			.entity(self.root)
+			.get_cloned::<TableStore>()
+			.await
+	}
+
+	/// Clear every row that will have lapsed `later`.
+	pub async fn pass_time(&self, later: Duration) -> Result {
+		KeptRows::pass_time(&self.tables().await?, later).await
+	}
+
 	/// The router above its feed of `posts`, holding the thread `markup`, which
 	/// an example ships as `templates/VendorThread.bsx`, its model scripted to
 	/// say again what it was told.

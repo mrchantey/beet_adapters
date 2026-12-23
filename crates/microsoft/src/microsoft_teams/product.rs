@@ -46,7 +46,6 @@ impl MicrosoftTeams {
 	const WRITE: &'static str = "Chat.ReadWrite";
 	const TEAMS: &'static str = "Team.ReadBasic.All";
 	const CHANNELS: &'static str = "Channel.ReadBasic.All";
-	const FILES: &'static str = "Files.ReadWrite";
 	const OPEN: &'static str = "Chat.Create";
 	const SEND: &'static str = "ChatMessage.Send";
 	const POST: &'static str = "ChannelMessage.Send";
@@ -65,7 +64,8 @@ impl ProductTag for MicrosoftTeams {
 
 	/// As the page of each method lists them for a chat, and no more than a
 	/// person may consent to alone. What reads or changes a channel's messages
-	/// an administrator consents to, by the account's
+	/// an administrator consents to, and a file that is no picture takes the
+	/// whole of a person's files, so each is asked for by the account's own
 	/// [`scopes`](MicrosoftAccount::scopes).
 	fn scopes() -> Vec<ScopeNeed> {
 		let reads: &[&[&str]] = &[&[Self::READ], &[Self::WRITE]];
@@ -85,15 +85,14 @@ impl ProductTag for MicrosoftTeams {
 				&[Self::READ],
 				&[Self::WRITE],
 			]),
-			("vendor-threads/file", &[&[Self::READ, Self::FILES], &[
-				Self::WRITE,
-				Self::FILES,
-			]]),
-			// a file is let be read by those in the chat, who are asked for
+			("vendor-threads/file", reads),
+			// a file is let be read by those in the chat, who are asked for.
+			// A reply in a chat takes `ChatMessage.Send`, no broader scope
+			// standing in (api/chatmessage-replywithquote)
 			("vendor-threads/send", &[
-				&[Self::SEND, Self::POST, Self::FILES, Self::CHATS],
-				&[Self::SEND, Self::POST, Self::FILES, Self::READ],
-				&[Self::WRITE, Self::POST, Self::FILES],
+				&[Self::SEND, Self::POST, Self::CHATS],
+				&[Self::SEND, Self::POST, Self::READ],
+				&[Self::SEND, Self::POST, Self::WRITE],
 			]),
 			("vendor-threads/edit", write),
 			("vendor-threads/delete", write),
@@ -111,10 +110,13 @@ impl ProductTag for MicrosoftTeams {
 	}
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
-		mount.vendor::<MicrosoftAccount>()?;
+		let account = mount.vendor::<MicrosoftAccount>()?;
 		let api = GraphApi::teams(mount)?;
 		let link = TeamsLink::new(api.clone(), mount.account()?.name());
-		mount.contract(VendorThreads::new(TeamsThreads::new(link.clone())))?;
+		mount.contract(VendorThreads::new(TeamsThreads::new(
+			link.clone(),
+			&account,
+		)))?;
 		let channels = self
 			.channels
 			.iter()

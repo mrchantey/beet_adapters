@@ -37,6 +37,10 @@ pub struct WooCommerceShop {
 
 impl ProductTag for WooCommerce {
 	const ID: &'static str = "woocommerce";
+	/// A year, the receipt of a refund being all that says it was sent once the
+	/// shop has let go of it.
+	const KEPT: Option<Duration> =
+		Some(Duration::from_secs(365 * 24 * 60 * 60));
 	fn source(&self) -> ProductSource { ProductSource::Account(self.account) }
 	fn verbs(&self) -> &[SmolStr] { &self.verbs }
 	fn watch(&self) -> &[SmolStr] { &self.watch }

@@ -130,11 +130,6 @@ impl CalendlyDesk {
 		CalendlyAccount::user(&self.api).await
 	}
 
-	/// The whole address of the `id` of a `kind`, ie `event_types`.
-	pub fn uri(kind: &str, id: &str) -> String {
-		format!("{}/{kind}/{id}", CalendlyAccount::BASE)
-	}
-
 	/// Ask for `request`, a read.
 	pub async fn read<T: DeserializeOwned>(
 		&self,

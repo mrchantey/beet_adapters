@@ -18,6 +18,7 @@ impl PaymentProvider for RaiselyClient {
 		match ability {
 			PaymentAbility::Refund
 			| PaymentAbility::ReadRefund
+			| PaymentAbility::KeepsRefunds
 			| PaymentAbility::Keyed => Some(
 				"Raisely gives money back only from its own pages, its API \
 				 having no call for it",

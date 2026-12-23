@@ -16,6 +16,8 @@ pub struct CallReceipt {
 	/// A digest of the arguments.
 	pub arguments: SmolStr,
 	pub asked: Timestamp,
+	/// When it is let go of, its token then naming a new act.
+	pub lapses: Timestamp,
 	pub outcome: CallOutcome,
 }
 
@@ -38,10 +40,14 @@ pub struct CallReceipts {
 	product: SmolStr,
 	account: SmolStr,
 	tenant: Option<TenantRef>,
+	/// What every act by it is on.
+	subject: Option<SmolStr>,
+	kept: Duration,
 }
 
 impl CallReceipts {
-	/// How long a receipt is kept, after which its token names a new act.
+	/// How long a receipt is kept unless its product
+	/// [says](ProductTag::KEPT), after which its token names a new act.
 	pub const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 	/// Receipts in `store`.
@@ -55,6 +61,8 @@ impl CallReceipts {
 			product: product.into(),
 			account: account.into(),
 			tenant: None,
+			subject: None,
+			kept: Self::KEPT,
 		}
 	}
 
@@ -71,7 +79,24 @@ impl CallReceipts {
 			product: product.into(),
 			account: account.into(),
 			tenant: None,
+			subject: None,
+			kept: Self::KEPT,
 		}
+	}
+
+	/// The receipts of the acts on one thing, ie a payment, whose
+	/// [`made`](Self::made) answers what all of them made.
+	pub fn about(&self, subject: impl Into<SmolStr>) -> Self {
+		Self {
+			subject: Some(subject.into()),
+			..self.clone()
+		}
+	}
+
+	/// Keep each receipt for `kept` at the most.
+	pub fn with_kept(mut self, kept: Duration) -> Self {
+		self.kept = kept;
+		self
 	}
 
 	/// Keep the acts in one tenant apart from another's.
@@ -129,12 +154,14 @@ impl CallReceipts {
 				.await
 				.map_err(|err| Self::no_store(act, err))?
 				.table::<CallReceipt>();
+			let asked = Timestamp::now();
 			let receipt = CallReceipt {
 				key: receipts.key(act, &token).await?,
 				token: token.as_str().into(),
 				act: act.into(),
 				arguments: digest?.as_str().into(),
-				asked: Timestamp::now(),
+				asked,
+				lapses: KeptRows::lapses(asked, receipts.kept),
 				outcome: CallOutcome::Asked,
 			};
 			let claimed = match receipt.claim(&table).await? {
@@ -158,6 +185,34 @@ impl CallReceipts {
 		})
 	}
 
+	/// The ids of what `act` has made [about](Self::about) one thing, as far
+	/// back as a receipt is kept.
+	///
+	/// # Errors
+	/// Errors where the package declares no [`PackageTableStore`].
+	pub async fn made(&self, act: &str) -> Result<Vec<SmolStr>> {
+		let about = self.prefix(act).await?;
+		self.store()
+			.await
+			.map_err(|err| Self::no_store(act, err))?
+			.table::<CallReceipt>()
+			// `0` being the character after `/`
+			.scan_all(
+				Scan::default()
+					.from(format!("{about}/"))
+					.before(format!("{about}0")),
+			)
+			.await?
+			.into_iter()
+			.filter(|receipt| !receipt.has_lapsed())
+			.flat_map(|receipt| match receipt.outcome {
+				CallOutcome::Done(ids) => ids,
+				_ => Vec::new(),
+			})
+			.collect::<Vec<_>>()
+			.xok()
+	}
+
 	fn no_store(act: &str, cause: impl core::fmt::Display) -> BevyError {
 		bevyhow!(
 			"`{act}` was asked for by token, whose receipt is kept in the \
@@ -166,19 +221,30 @@ impl CallReceipts {
 		)
 	}
 
-	/// The key of the act `token` names.
+	/// The key of the act `token` names, hashed since a caller's token may
+	/// hold what a key cannot.
 	async fn key(&self, act: &str, token: &CallToken) -> Result<SmolStr> {
+		format!(
+			"{}/{}",
+			self.prefix(act).await?,
+			CallToken::derive(&token.as_str())?.as_str()
+		)
+		.xmap(SmolStr::from)
+		.xok()
+	}
+
+	/// What the key of every `act` about its subject begins with.
+	async fn prefix(&self, act: &str) -> Result<SmolStr> {
 		let tenant = match &self.tenant {
 			Some(tenant) => Some(tenant.get().await?.id),
 			None => None,
 		};
-		// hashed, since a caller's token may hold what a key cannot
 		CallToken::derive(&(
 			&self.product,
 			&self.account,
 			tenant,
 			act,
-			token.as_str(),
+			&self.subject,
 		))?
 		.as_str()
 		.xmap(SmolStr::new)
@@ -242,10 +308,6 @@ enum ReceiptClaim {
 }
 
 impl CallReceipt {
-	/// The lapsed receipts each new one looks for beside it. Keys are hashes,
-	/// so what a claim passes over the next few reach.
-	const SWEPT: usize = 20;
-
 	/// Write this row where there is none, in one step.
 	async fn claim(&self, table: &Table<Self>) -> Result<ReceiptClaim> {
 		// a row removed or replaced between the two looks is looked at again
@@ -258,10 +320,7 @@ impl CallReceipt {
 				None => Precondition::Absent,
 			};
 			match table.put_if(self.clone(), expected).await {
-				Ok(cid) => {
-					self.sweep(table).await;
-					return ReceiptClaim::Won(cid).xok();
-				}
+				Ok(cid) => return ReceiptClaim::Won(cid).xok(),
 				Err(err) if TableError::is_conflict(&err) => {}
 				Err(err) => return Err(err),
 			}
@@ -292,35 +351,12 @@ impl CallReceipt {
 			None => table.remove_if(self.key(), expected).await,
 		}
 	}
+}
 
-	fn has_lapsed(&self) -> bool {
-		self.asked + CallReceipts::KEPT < Timestamp::now()
-	}
-
-	/// Retire the lapsed receipts next to this one. Never fails the act.
-	async fn sweep(&self, table: &Table<Self>) {
-		let beside = Scan::default().after(self.key()).limit(Self::SWEPT);
-		let swept: Result = async {
-			let lapsed = table
-				.scan(beside)
-				.await?
-				.rows
-				.iter()
-				.filter(|receipt| receipt.has_lapsed())
-				.map(TableStoreRow::key)
-				.collect::<Vec<_>>();
-			match lapsed.is_empty() {
-				true => OK,
-				false => {
-					table.store().expire(table.spec().clone(), lapsed).await
-				}
-			}
-		}
-		.await;
-		if let Err(err) = swept {
-			warn!("lapsed receipts were not retired: {err}");
-		}
-	}
+impl LapsingRow for CallReceipt {
+	fn lapses(&self) -> Option<Timestamp> { Some(self.lapses) }
+	#[cfg(any(test, feature = "testing"))]
+	fn set_lapses(&mut self, lapses: Timestamp) { self.lapses = lapses; }
 }
 
 /// The adapters' own bookkeeping, no collection of the package's.
@@ -598,20 +634,47 @@ mod test {
 		act.happened().xpect_eq(1);
 	}
 
+	/// What was made about one thing is told apart from all else.
+	#[beet::test]
+	async fn tells_what_was_made() {
+		let work = receipts(&store(), "work");
+		let act = Counted::default();
+		let ask = |about: &str, token: &str, fails| {
+			act.ask(Some(&work.about(about)), CallToken::new(token), "a", fails)
+		};
+		let first = ask("list-1", "a", None).await.unwrap();
+		let second = ask("list-1", "b", None).await.unwrap();
+		ask("list-2", "a", None).await.unwrap();
+		let lost = Some(ApiFailureKind::OutcomeUnknown);
+		ask("list-1", "c", lost).await.unwrap_err();
+		let mut made = work.about("list-1").made("tasks/create").await.unwrap();
+		made.sort();
+		made.xpect_eq(vec![first, second]);
+		work.made("tasks/create").await.unwrap().xpect_empty();
+	}
+
+	/// Kept as long as its product says, and then cleared though nobody asks.
 	#[beet::test]
 	async fn a_receipt_lapses() {
+		const HOUR: Duration = Duration::from_secs(60 * 60);
 		let store = store();
-		let work = receipts(&store, "work");
-		let act = Counted::default();
-		let token = CallToken::new("july rent");
-		act.ask(Some(&work), token.clone(), "a", None)
-			.await
-			.unwrap();
 		let table = store.table::<CallReceipt>();
+		let work = receipts(&store, "work").with_kept(HOUR * 48);
+		let act = Counted::default();
+		let ask = || act.ask(Some(&work), CallToken::new("rent"), "a", None);
+		ask().await.unwrap();
+		KeptRows::clear(&store).await.unwrap();
 		let mut receipt = table.get_all().await.unwrap().remove(0);
-		receipt.asked = Timestamp::from_secs(0);
+		(receipt.lapses > receipt.asked + HOUR * 46).xpect_true();
+		(receipt.lapses < receipt.asked + HOUR * 48).xpect_true();
+		// its time over, whether or not it was cleared by then
+		receipt.lapses = Timestamp::now();
 		table.put(receipt).await.unwrap();
-		act.ask(Some(&work), token, "a", None).await.unwrap();
+		ask().await.unwrap();
 		act.happened().xpect_eq(2);
+		KeptRows::pass_time(&store, HOUR * 46).await.unwrap();
+		table.get_all().await.unwrap().len().xpect_eq(1);
+		KeptRows::pass_time(&store, HOUR * 2).await.unwrap();
+		table.get_all().await.unwrap().xpect_empty();
 	}
 }

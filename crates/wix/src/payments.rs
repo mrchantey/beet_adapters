@@ -393,7 +393,8 @@ impl PaymentProvider for WixClient {
 			PaymentAbility::ListByTime
 			| PaymentAbility::ListByOrder
 			| PaymentAbility::Refund
-			| PaymentAbility::ReadRefund => None,
+			| PaymentAbility::ReadRefund
+			| PaymentAbility::KeepsRefunds => None,
 			PaymentAbility::CreateLink => Some(
 				"a link to pay is of an order there is already, and none is \
 				 made of a price alone",

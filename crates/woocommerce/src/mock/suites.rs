@@ -165,7 +165,7 @@ async fn keeps_payments() {
 		held: None,
 		order: Some((order(4), vec![payment(4)])),
 		fail_refund: Some(FailMockRefund::new(move |id| {
-			gateway.shop().fail_refund(id)
+			gateway.shop().remove_refund(id)
 		})),
 		links: None,
 	};
@@ -299,6 +299,54 @@ async fn reads_each_payment() {
 			for index in [7, 8] {
 				payments.get(payment(index)).await?.xpect_none();
 			}
+			OK
+		})
+		.await
+		.unwrap();
+}
+
+/// The buyer has the money of a refund a person removed from the shop, so it
+/// is sent again neither as the same decision nor as another.
+#[beet::test]
+async fn pays_no_buyer_twice() {
+	let mock = MockWooCommerce::default();
+	let books = mock.clone();
+	transport(&mock)
+		.run(&scene(r#"verbs=["payments"]"#), async move |scene| {
+			const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+			let payments = scene.handle::<Payments>().await?;
+			let refund = async |index, amount| {
+				payments
+					.refund(RefundRequest {
+						payment: payment(index),
+						amount: aud(amount),
+						refunded_before: aud(0),
+					})
+					.await
+			};
+			let paid_back = |index: usize| books.shop().orders[index].paid_back;
+			let sent = refund(0, 1_000).await?;
+			books.shop().remove_refund(&sent.id);
+			payments
+				.get(payment(0))
+				.await?
+				.unwrap()
+				.refunded
+				.xpect_eq(aud(0));
+			for days in [0, 300] {
+				scene.pass_time(DAY * days).await?;
+				for amount in [1_000, 700] {
+					let err = refund(0, amount).await.unwrap_err();
+					err.to_string()
+						.xpect_contains(&*sent.id)
+						.xpect_contains("Look at the gateway");
+					kind(err).xpect_eq(ApiFailureKind::OutcomeUnknown);
+				}
+			}
+			paid_back(0).xpect_eq(1_000);
+			// no other order waits on it
+			refund(4, 1_000).await?;
+			paid_back(4).xpect_eq(1_000);
 			OK
 		})
 		.await

@@ -34,13 +34,14 @@ pub struct Zoom {
 }
 
 impl Zoom {
-	/// The two reads a second of a free plan, the least of
-	/// [the limits](https://developers.zoom.us/docs/api/rate-limits/), which
-	/// everybody of a Zoom account shares.
+	/// The two requests a second a free plan allows of most of what is asked
+	/// here, by [the limits](https://developers.zoom.us/docs/api/rate-limits/)
+	/// everybody of a Zoom account shares. The calendar list and the writes of
+	/// events are allowed one, and are asked again where that was too often.
 	const PACE: Pace = Pace {
 		at_once: 2,
+		per_second: 2,
 		per_minute: 120,
-		..Pace::UNLIMITED
 	};
 }
 
@@ -75,7 +76,6 @@ impl ProductTag for Zoom {
 				INSTANCES,
 			]),
 			("calendars/remove", vec!["calendar:delete:event", EVENTS]),
-			("calendars/respond", vec!["calendar:update:event", EVENT]),
 			("watch/calendar-events", vec![EVENTS]),
 			("zoom/meetings", vec![MEETINGS]),
 			("zoom/recordings", vec![

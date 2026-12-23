@@ -129,8 +129,9 @@ impl ChangeFeedProvider for ZoomCalendarFeed {
 		match ability {
 			ChangeAbility::Acknowledges => Some("a cursor is all it keeps"),
 			ChangeAbility::Waits => Some(
-				"Zoom pushes only to a public address set up by hand in the \
-				 app's own page",
+				"Zoom pushes to a public address registered for the app, or \
+				 down a socket opened with the app's client secret, which \
+				 this account has none of",
 			),
 			ChangeAbility::Removals
 			| ChangeAbility::Lists

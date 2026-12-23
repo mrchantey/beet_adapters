@@ -14,7 +14,7 @@ Put the public client id of your own app and your own email below
 	<ChangeRoutes/>
 	<ZoomAccount bx:ref="office" name="office" client_id="PublicClientId" secret="OFFICE_ZOOM"/>
 	<FsStore path="target/zoom" {(JsonTableStore, PackageTableStore)}>
-		<Zoom account=$entity:office verbs=["calendars", "calendars/create", "calendars/respond"] watch=["calendar-events"] calendars=["ann@example.com"]/>
+		<Zoom account=$entity:office verbs=["calendars", "calendars/create"] watch=["calendar-events"] calendars=["ann@example.com"]/>
 	</FsStore>
 </Router>
 </CliServer>

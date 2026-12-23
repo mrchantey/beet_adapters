@@ -19,12 +19,12 @@ An account of an organization signs in. A personal one has no chats in Microsoft
 | `vendor-threads/list` | `Chat.ReadBasic`, `Team.ReadBasic.All`, `Channel.ReadBasic.All` |
 | `vendor-threads/history`, watching `posts` | `Chat.Read` |
 | `vendor-threads/actors` | `Chat.ReadBasic` |
-| `vendor-threads/file` | `Chat.Read`, `Files.ReadWrite` |
-| `vendor-threads/send` | `ChatMessage.Send`, `ChannelMessage.Send`, `Chat.ReadBasic`, `Files.ReadWrite` |
+| `vendor-threads/file` | `Chat.Read` |
+| `vendor-threads/send` | `ChatMessage.Send`, `ChannelMessage.Send`, `Chat.ReadBasic` |
 | `vendor-threads/edit`, `vendor-threads/delete`, `vendor-threads/mark-read` | `Chat.ReadWrite` |
 | `vendor-threads/open` | `Chat.Create`, `Chat.ReadBasic` |
 
-A person may consent to each alone, where their organization lets them. Reading a channel is another matter: an administrator consents to it, so it is asked for only where the account names it.
+A person may consent to each alone, where their organization lets them. [Microsoft's default consent policy](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies) does not for `Chat.Read`, `Chat.ReadWrite` or `Files.ReadWrite.All`, which an administrator then consents to. Reading a channel is another matter: an administrator consents to it, so it is asked for only where the account names it.
 
 ```html
 <MicrosoftAccount bx:ref="office" name="office"
@@ -33,7 +33,18 @@ A person may consent to each alone, where their organization lets them. Reading 
 	scopes=["ChannelMessage.Read.All"]/>
 ```
 
-`ChannelMessage.Read.All` reads what is said in a channel, `ChannelMember.Read.All` who is in it, and `ChannelMessage.ReadWrite` edits and deletes there. A file somebody else shared is read with `Files.Read.All`, beyond what `Files.ReadWrite` reaches.
+`ChannelMessage.Read.All` reads what is said in a channel, `ChannelMember.Read.All` who is in it, and `ChannelMessage.ReadWrite` edits and deletes there.
+
+A file that is no picture is asked for in the same way. Teams keeps one in OneDrive or SharePoint, and the least scope that puts it there or reads it is `Files.ReadWrite`, the whole of the person's files. Without it such a file is refused, sent or read, before anything is asked of Microsoft, and pictures are sent and read all the same.
+
+```html
+<MicrosoftAccount bx:ref="office" name="office"
+	client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
+	secret="OFFICE_MICROSOFT"
+	scopes=["Files.ReadWrite"]/>
+```
+
+`Files.ReadWrite.All` also reads one somebody else shared. Sign in again by `accounts/login` after naming either.
 
 ## Threads
 
@@ -45,7 +56,7 @@ A channel is told by when each post, or anything beneath it, last changed. Each 
 
 ## Files
 
-A picture of up to 2.5 MB is sent within the message. Any other file, up to 250 MB, is kept where Teams itself keeps one: for a chat in the person's OneDrive, under `Microsoft Teams Chat Files` and readable by those in the chat, and for a channel in its team's SharePoint. One is still there should the message not go, and after it is deleted.
+A picture of up to 2.5 MB is sent within the message. Any other file, up to 250 MB and with [`Files.ReadWrite`](#scopes), is kept where Teams itself keeps one: for a chat in the person's OneDrive, under `Microsoft Teams Chat Files` and readable by those in the chat, and for a channel in its team's SharePoint. One is still there should the message not go, and after it is deleted.
 
 ## Watching
 
@@ -83,6 +94,7 @@ A method with no verb is reached through Microsoft Graph itself.
 
 - **Showing typing.** Microsoft Graph has no call for it. Only a bot of the Bot Framework shows that it is typing.
 - **A send made once.** Microsoft Graph documents no key for one. A send whose answer was lost is never repeated: its outcome is reported unknown.
+- **A chat opened with a guest, or with another organization.** `vendor-threads/open` adds both as `owner` and names no tenant, where [Graph asks](https://learn.microsoft.com/en-us/graph/api/chat-post) that a guest of the organization be added as a `guest`, and names the tenant of somebody outside it.
 - **How far a channel is read.** Only a chat has it, so `vendor-threads/mark-read` refuses a channel.
 
 ## What is not promised

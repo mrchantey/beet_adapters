@@ -50,6 +50,7 @@ struct WireLine {
 /// Its total below zero.
 #[derive(Deserialize)]
 struct WireOrderRefund {
+	id: u64,
 	total: SmolStr,
 }
 
@@ -87,6 +88,14 @@ impl WireOrder {
 				sum.checked_sub(WireMoney::read(&refund.total, currency)?)
 			},
 		)
+	}
+
+	/// The id of each refund the shop still holds.
+	pub fn refund_ids(&self) -> Vec<SmolStr> {
+		self.refunds
+			.iter()
+			.map(|refund| refund.id.to_string().into())
+			.collect()
 	}
 
 	pub fn is_paid(&self) -> bool { self.date_paid_gmt.is_some() }

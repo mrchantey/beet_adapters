@@ -25,7 +25,6 @@ State: `mocked`. Every verb is tested against a mock written from [Zoom's docume
 | `calendars/create` | `calendar:write:event`, `calendar:read:list_calendar_lists` |
 | `calendars/update` | `calendar:update:event` and the three that read events |
 | `calendars/remove` | `calendar:delete:event`, `calendar:read:list_events` |
-| `calendars/respond` | `calendar:update:event`, `calendar:read:event` |
 | `zoom/meetings` | `meeting:read:list_meetings` |
 | `zoom/recordings` | `cloud_recording:read:list_user_recordings` |
 | `zoom/create-meeting` | `meeting:write:meeting`, `meeting:read:list_meetings` |
@@ -46,7 +45,7 @@ These are the calendars of [Zoom's own calendar service](https://developers.zoom
 
 - `zoom/meetings --since=2026-12-24 --until=2026-12-31` lists the meetings the user hosts, each with its number, title, time and where to join it. One that repeats at no fixed time is in no range, so it is left out.
 - `zoom/recordings --since=2026-12-01 --until=2026-12-24` lists the meetings recorded to Zoom's cloud, which takes a paid plan, each with where its recording is seen. Zoom gives a month at a time and the adapter as long as is asked for, so a page may be empty with more to come. A recording's passcode is never told.
-- `zoom/create-meeting` schedules one from a JSON body, ie `{"title": "Standup", "span": {..}, "token": "monday"}`, and answers how to join it. It lasts whole minutes, a day at most, and nobody is told of it. The link its host starts it by is never told, being as good as a password.
+- `zoom/create-meeting` schedules one from a JSON body, ie `{"title": "Standup", "span": {..}, "token": "monday"}`, and answers how to join it. It begins after now, Zoom moving one of the past to the present, lasts whole minutes, a day at most, and nobody is told of it. The link its host starts it by is never told, being as good as a password.
 
 A meeting scheduled here is not put in a calendar by the adapter. Zoom allows a free account 100 meetings made or changed in a day.
 
@@ -54,7 +53,7 @@ A meeting scheduled here is not put in a calendar by the adapter. Zoom allows a 
 
 `watch=["calendar-events"]` polls each calendar named in `calendars`, every five minutes or as `every` says. A series is one event, and an occurrence that differs from it another. One deleted is told of as removed. Starting reads the list of the whole calendar once, Zoom having no word for now.
 
-Zoom pushes changes too, to an address set up by hand in the app's own page, which this adapter does not read.
+Zoom pushes changes too, to a public address registered for the app or down a [WebSocket](https://developers.zoom.us/docs/api/websockets/) opened with the app's client secret, neither of which this adapter reads.
 
 ## Limits
 
@@ -62,6 +61,7 @@ Zoom pushes changes too, to an address set up by hand in the app's own page, whi
 
 ## What it lacks
 
+- `calendars/respond`: Zoom has no method to answer an invitation by, only one that writes every attendee over, so an invitation is answered in Zoom.
 - A write held to the event as it was read: Zoom gives an `etag`, and no page of it says a write may name one.
 - A `calendars/create` that Zoom itself does only once: it gives each event its id and names no request key.
 - Meetings that repeat, their settings, participants and reports, webinars, and the files of a recording.
@@ -69,7 +69,7 @@ Zoom pushes changes too, to an address set up by hand in the app's own page, whi
 ## What it does not promise
 
 - A `calendars/create` whose reply was lost is never sent again and says its outcome is unknown: look in the calendar. `zoom/create-meeting` looks for itself among the meetings of that title and time, and says the same only where they do not tell.
-- `calendars/respond` writes the event's attendees back with the user's own answer changed, there being no method to answer by, and checks that Zoom kept it. An answer or a change of somebody else's in the moment between is written over, as it is by `calendars/update`. Whether the organizer hears of it is Zoom's to do.
+- A `calendars/update` that invites or uninvites writes the event's whole list of attendees back, there being no other way. An answer somebody gave in the moment between is written over.
 - `silent` asks Zoom to tell nobody, and Zoom notes that "some emails might still be sent".
 - An occurrence moved to a time when its series has no other may be read without its series.
 

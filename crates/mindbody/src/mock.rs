@@ -824,9 +824,18 @@ impl MockStudio {
 				self.subscriptions[index]["status"] = body()?["status"].clone();
 				self.subscriptions[index].clone().xok()
 			}
+			// deactivated, so still listed, and not to be ended twice
 			(HttpMethod::Delete, ["subscriptions", id]) => {
 				let index = index(&self.subscriptions, id)?;
-				self.subscriptions.remove(index);
+				let held = &mut self.subscriptions[index];
+				if held["status"] == json!("DeactivatedByUser") {
+					return Err(Refused(
+						400,
+						"genericDomainError",
+						"The subscription has already been deactivated.".into(),
+					));
+				}
+				held["status"] = json!("DeactivatedByUser");
 				json!({ "message": "Subscription deactivated successfully." })
 					.xok()
 			}
@@ -1227,6 +1236,66 @@ mod test {
 			.unwrap();
 	}
 
+	/// The receipt of a booking, a change nobody handled and where the feed has
+	/// read to are gone within two days, and their token then books again.
+	#[beet::test]
+	async fn keeps_nothing_past_two_days() {
+		const HOUR: Duration = Duration::from_secs(60 * 60);
+		let markup =
+			scene(r#"verbs=["bookings", "appointments"] watch=["bookings"]"#);
+		let mock = MockMindbody::default();
+		transport(&mock)
+			.run(&markup, async move |scene| {
+				let appointments = scene.handle::<Appointments>().await?;
+				let slot = appointments
+					.open_slots(service(CONSULT), days(MockStudio::open(), 1))
+					.await?
+					.remove(0);
+				let book = async || {
+					let appointment = NewAppointment {
+						slot: slot.clone(),
+						guest: BookFor::Known(ContactId::parse("1")?),
+						note: String::new(),
+						notice: None,
+					};
+					appointments
+						.book(appointment, CallToken::new("Ada's consult"))
+						.await?
+						.booking
+						.id
+						.xok::<BevyError>()
+				};
+				let feed = scene.feed("bookings").await?;
+				feed.pass().await?;
+				let booked = book().await?;
+				mock.studio().attend(9_100, SOON_CLASS, "1");
+				feed.pass().await?.waiting.xpect_eq(1);
+				// 1. all of it is there for nearly as long
+				scene.pass_time(HOUR * 46).await?;
+				book().await?.xpect_eq(booked.clone());
+				feed.state().await?.waiting.xpect_eq(1);
+				// 2. and nothing of it after
+				scene.pass_time(HOUR * 2).await?;
+				let tables = scene.tables().await?;
+				for table in ["call_receipt", "change_waiting", "change_parked"]
+				{
+					tables
+						.scan(table, Scan::default())
+						.await?
+						.rows
+						.xpect_empty();
+				}
+				let state = feed.state().await?;
+				(state.waiting, state.cursor_age).xpect_eq((0, None));
+				book().await?.xpect_not_eq(booked);
+				// what it missed meanwhile is told of as lost
+				feed.pass().await?.waiting.xpect_eq(1);
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
 	/// One token is traded for however much is asked, and a wrong password
 	/// says so and is not repeated.
 	#[beet::test]
@@ -1298,10 +1367,22 @@ mod test {
 			.run(&scene(r#"watch=["bookings"]"#), async move |scene| {
 				let hook = scene.hook().await?;
 				let base = Url::parse("https://example.com")?;
-				// 1. subscribed, and again in place of the last
+				let live = || {
+					mock.studio()
+						.subscriptions
+						.iter()
+						.filter(|held| {
+							held["status"] != json!("DeactivatedByUser")
+						})
+						.cloned()
+						.collect::<Vec<_>>()
+				};
+				// 1. subscribed, and again in place of the last, past those
+				// ended before
 				hook.register(base.clone()).await?;
 				hook.register(base.clone()).await?;
-				let held = mock.studio().subscriptions.clone();
+				hook.register(base.clone()).await?;
+				let held = live();
 				held.len().xpect_eq(1);
 				held[0]["status"].clone().xpect_eq(json!("Active"));
 				held[0]["eventIds"]
@@ -1333,7 +1414,7 @@ mod test {
 				other["webhookUrl"] = json!("https://other.example.com/hook");
 				mock.studio().subscriptions.push(other);
 				hook.hook.unregister(hook.url(base)).await?;
-				let left = mock.studio().subscriptions.clone();
+				let left = live();
 				left.len().xpect_eq(1);
 				left[0]["subscriptionId"]
 					.clone()

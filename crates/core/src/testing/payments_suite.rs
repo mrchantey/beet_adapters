@@ -22,7 +22,9 @@ pub struct PaymentMockIds {
 	/// [`PaymentAbility::ListByOrder`].
 	pub order: Option<(OrderId, Vec<PaymentId>)>,
 	/// Turns the refund of this id away, as a buyer's bank may after it was
-	/// taken, `None` where the product lacks [`PaymentAbility::ReadRefund`].
+	/// taken, and forgets it where the product lacks
+	/// [`PaymentAbility::KeepsRefunds`]. `None` where the product lacks
+	/// [`PaymentAbility::ReadRefund`].
 	pub fail_refund: Option<FailMockRefund>,
 	/// `None` where the product lacks [`PaymentAbility::CreateLink`].
 	pub links: Option<PaymentMockLinks>,
@@ -264,10 +266,13 @@ impl PaymentsSuite {
 		self.expect("refund", "state", sent.status != RefundStatus::Failed)?;
 		self.is_refunded(&paid, Self::PART).await?;
 		// and the same decision again, once the bank has turned that one away
+		let is_kept = handle.supports(PaymentAbility::KeepsRefunds);
 		match (
 			&ids.fail_refund,
 			handle.supports(PaymentAbility::ReadRefund),
 		) {
+			// one gone for good is the last asked for, as 6 has it
+			(Some(_), true) if !is_kept => {}
 			(Some(FailMockRefund(fail)), true) => {
 				fail(&sent.id);
 				self.is_refunded(&paid, 0).await?;
@@ -354,8 +359,32 @@ impl PaymentsSuite {
 		// 5. all that is left, after which it is still a payment that was paid
 		let refunded = self.read(&ids.paid).await?.refunded.minor_units();
 		let whole = paid.amount.minor_units();
-		checks.ok("refund", ask(whole - refunded, refunded).await)?;
-		self.is_refunded(&paid, whole).await
+		let left = whole - refunded;
+		let last = checks.ok("refund", ask(left, refunded).await)?;
+		self.is_refunded(&paid, whole).await?;
+
+		// 6. one that has gone, which may have paid the buyer, is not sent
+		// again, whether as the same decision or as another
+		let Some(FailMockRefund(forget)) =
+			ids.fail_refund.as_ref().filter(|_| !is_kept)
+		else {
+			return OK;
+		};
+		forget(&last.id);
+		for amount in [left, Self::PART] {
+			match ask(amount, refunded).await {
+				Err(err)
+					if err.downcast_ref::<ApiError>().is_some_and(|err| {
+						err.failure.kind == ApiFailureKind::OutcomeUnknown
+					}) => {}
+				_ => bevybail!(
+					"`refund` was asked for after one that has gone and \
+					 answered no `OutcomeUnknown`"
+				),
+			}
+			self.is_refunded(&paid, refunded).await?;
+		}
+		OK
 	}
 
 	/// A link is made as asked, once for each request.
@@ -497,6 +526,9 @@ mod test {
 		account: Entity,
 		#[reflect(default)]
 		flaw: OfficeFlaw,
+		/// Whether its vendor lets go of a refund that failed.
+		#[reflect(default)]
+		forgets: bool,
 		#[reflect(default)]
 		verbs: Vec<SmolStr>,
 	}
@@ -517,6 +549,7 @@ mod test {
 			mount.contract(Payments::new(OfficeTakings {
 				api: OfficeApi(api),
 				flaw: self.flaw,
+				forgets: self.forgets,
 			}))
 		}
 	}
@@ -525,6 +558,7 @@ mod test {
 	struct OfficeTakings {
 		api: OfficeApi,
 		flaw: OfficeFlaw,
+		forgets: bool,
 	}
 
 	impl ProductProvider for OfficeTakings {
@@ -536,6 +570,9 @@ mod test {
 		fn lacks(&self, ability: PaymentAbility) -> Option<&'static str> {
 			match ability {
 				PaymentAbility::Keyed => Some("no key is documented"),
+				PaymentAbility::KeepsRefunds => {
+					self.forgets.then_some("look in the till")
+				}
 				_ => None,
 			}
 		}
@@ -577,6 +614,9 @@ mod test {
 				_ => self.api.find("refunded", json!(refund)),
 			}
 		}
+		fn held_refunds(&self, payment: PaymentId) -> Reply<Vec<SmolStr>> {
+			self.api.call("held", json!(payment), Resend::Safe)
+		}
 		fn send_link(
 			&self,
 			link: LinkRequest,
@@ -597,10 +637,12 @@ mod test {
 		links: Vec<LinkRequest>,
 		/// Each, and the payment it is of.
 		refunds: Vec<(PaymentId, Refund)>,
+		/// Whether one turned away is held no longer.
+		forgets: bool,
 	}
 
 	impl TillMock {
-		fn new() -> Self {
+		fn new(forgets: bool) -> Self {
 			let usd = |minor| {
 				Money::from_minor_units(minor, Currency::parse("USD").unwrap())
 			};
@@ -621,6 +663,7 @@ mod test {
 				payments: (1..=7).map(payment).collect(),
 				links: Vec::new(),
 				refunds: Vec::new(),
+				forgets,
 			})))
 		}
 
@@ -669,6 +712,9 @@ mod test {
 			let payment = payment.unwrap();
 			payment.refunded =
 				payment.refunded.checked_sub(refund.amount).unwrap();
+			if self.forgets {
+				self.refunds.retain(|(_, held)| held.id != id);
+			}
 		}
 
 		fn answer(&mut self, action: &str, body: &[u8]) -> Result<Response> {
@@ -727,6 +773,16 @@ mod test {
 						None => Response::not_found().xok(),
 					}
 				}
+				"held" => {
+					let payment = serde_json::from_slice::<PaymentId>(body)?;
+					let held = self
+						.refunds
+						.iter()
+						.filter(|(refunded, _)| *refunded == payment)
+						.map(|(_, held)| held.id.clone())
+						.collect::<Vec<_>>();
+					Response::with_json(&held)
+				}
 				"link" => {
 					self.links.push(serde_json::from_slice(body)?);
 					let id = format!("link-{}", self.links.len());
@@ -771,13 +827,13 @@ mod test {
 
 	// ---- its suite ----
 
-	async fn run(flaw: OfficeFlaw) -> Result {
-		let mock = TillMock::new();
+	async fn run(flaw: OfficeFlaw, forgets: bool) -> Result {
+		let mock = TillMock::new(forgets);
 		let ids = mock.ids();
 		let scene = format!(
 			r#"
 <OfficeAccount bx:ref="office" name="office"/>
-<OfficeTill account=$entity:office flaw={flaw:?} verbs=["payments"]/>
+<OfficeTill account=$entity:office flaw={flaw:?} forgets={forgets} verbs=["payments"]/>
 "#
 		);
 		MockTransport::new(mock)
@@ -789,12 +845,18 @@ mod test {
 	}
 
 	async fn found(flaw: OfficeFlaw) -> String {
-		run(flaw).await.unwrap_err().to_string()
+		run(flaw, false).await.unwrap_err().to_string()
 	}
 
 	/// A till that does everything, and honors no key.
 	#[beet::test(timeout_ms = 30_000)]
-	async fn conforms() { run(OfficeFlaw::Absent).await.unwrap(); }
+	async fn conforms() { run(OfficeFlaw::Absent, false).await.unwrap(); }
+
+	/// One whose vendor lets go of a refund that failed.
+	#[beet::test(timeout_ms = 30_000)]
+	async fn conforms_though_refunds_go() {
+		run(OfficeFlaw::Absent, true).await.unwrap();
+	}
 
 	/// One that sends a refund again when its reply is lost is found out.
 	#[beet::test(timeout_ms = 30_000)]

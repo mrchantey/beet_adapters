@@ -17,6 +17,12 @@ impl ExcelTables {
 	const PAGE: usize = 500;
 	/// How often one write is asked for whose answer is lost.
 	const TRIES: usize = 3;
+	/// Why a sheet is only read. Excel adds a row to a table and removes one
+	/// of it itself, and a row of a sheet is no more than its place, which is
+	/// another's once a person inserts one above.
+	const ONLY_READ: &'static str = "a sheet with no table has no rows of its \
+		own, so a write could land on another. In Excel, select the range and \
+		choose Insert, Table, then ask for `table/list` again";
 
 	fn moved(table: &BookTable) -> BevyError {
 		SharedTablesError::RowMoved {
@@ -155,6 +161,11 @@ impl SharedTablesProvider for ExcelTables {
 		}
 	}
 
+	fn read_only(&self, table: &SharedTableId) -> Option<&'static str> {
+		matches!(BookPlace::of(table), Some(BookPlace::Sheet(_)))
+			.then_some(Self::ONLY_READ)
+	}
+
 	fn tables(&self) -> Reply<Vec<SharedTable>> {
 		let book = self.book.clone();
 		Box::pin(async move { book.tables().await })
@@ -163,6 +174,7 @@ impl SharedTablesProvider for ExcelTables {
 	/// A column is worked out where each of its first cells is.
 	fn columns(&self, table: SharedTableId) -> Reply<Vec<SharedColumn>> {
 		let this = self.clone();
+		let is_written = self.read_only(&table).is_none();
 		Box::pin(async move {
 			let table = this.book.table(&table).await?;
 			let rows = this.first(&table).await?;
@@ -175,7 +187,8 @@ impl SharedTablesProvider for ExcelTables {
 						ValueSchema::Any,
 					)
 					.optional(),
-					writable: !BookRow::is_column_computed(&rows, column.place),
+					writable: is_written
+						&& !BookRow::is_column_computed(&rows, column.place),
 				})
 				.collect::<Vec<_>>()
 				.xok()
@@ -241,9 +254,8 @@ impl SharedTablesProvider for ExcelTables {
 			// 2. at the end, asked again only where they are not there, since
 			// what an answer was lost of may be done
 			let since = this.end(&table).await?;
-			let mut end = since;
 			for tries in 1.. {
-				let answer = this.book.act(table.append(end, &entries)).await;
+				let answer = this.book.act(table.append(&entries)?).await;
 				let lost = match answer {
 					Ok(()) => None,
 					Err(err) if Self::is_lost(&err) => Some(err),
@@ -266,13 +278,6 @@ impl SharedTablesProvider for ExcelTables {
 					(None, Some(_)) => {}
 				}
 				GraphApi::pause().await;
-				let body = table.body.start..this.book.end(&table).await?;
-				end = this
-					.end(&BookTable {
-						body,
-						..table.clone()
-					})
-					.await?;
 			}
 			unreachable!("the last try answers");
 		})
@@ -342,7 +347,7 @@ impl SharedTablesProvider for ExcelTables {
 			let table = this.book.table(&table).await?;
 			let index = this.row(&table, &row).await?.index;
 			for tries in 1.. {
-				let err = match this.book.act(table.remove(index)).await {
+				let err = match this.book.act(table.remove(index)?).await {
 					Err(err) if Self::is_lost(&err) => err,
 					answer => return answer,
 				};

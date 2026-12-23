@@ -42,6 +42,9 @@ impl ContractChecks {
 		}
 	}
 
+	/// The vendor asked, for what it was sent.
+	pub fn mock(&self) -> &MockTransport { &self.mock }
+
 	/// Check 1, for the listing a mock holds most of: every item, over at least
 	/// three pages.
 	///

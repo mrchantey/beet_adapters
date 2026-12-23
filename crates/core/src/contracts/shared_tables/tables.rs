@@ -9,6 +9,13 @@ pub trait SharedTablesProvider: ProductProvider {
 	/// What was tried for an ability the product has not got.
 	fn lacks(&self, ability: SharedTableAbility) -> Option<&'static str>;
 
+	/// Why nothing may be written to `table`, and what to do about it, `None`
+	/// where it may. Told by its id alone, before anything is sent.
+	fn read_only(&self, table: &SharedTableId) -> Option<&'static str> {
+		let _ = table;
+		None
+	}
+
 	fn tables(&self) -> Reply<Vec<SharedTable>>;
 	/// In the product's order. Two of one name are refused.
 	fn columns(&self, table: SharedTableId) -> Reply<Vec<SharedColumn>>;
@@ -91,6 +98,12 @@ pub enum SharedTablesError {
 	PartlyWritten { confirmed: Vec<RowRef> },
 	#[error("the column `{column}` is worked out by the product")]
 	NotWritable { column: SmolStr },
+	/// Nothing was sent.
+	#[error("`{table}` is only read: {why}")]
+	ReadOnly {
+		table: SharedTableId,
+		why: &'static str,
+	},
 }
 
 vendor_ids! {
@@ -107,7 +120,8 @@ pub struct SharedTable {
 }
 
 /// `schema` is Beet's, its key the column's name, `Any` for what a spreadsheet
-/// holds. `writable` is false for a formula column.
+/// holds. `writable` is false for a formula column, and for each of a table
+/// that is only read.
 ///
 /// A schema is `String`, `F64`, `Bool`, an `EnumSchema` of its choices or a
 /// `ListSchema` of one, a day or an instant ISO 8601 text as Beet writes its own
@@ -133,8 +147,6 @@ contract_handle! {
 	fn tables() -> Vec<SharedTable>;
 	fn columns(table: SharedTableId) -> Vec<SharedColumn>;
 	fn rows(table: SharedTableId, page: Option<PageCursor>) -> Paged<SharedRow>;
-	fn update(table: SharedTableId, row: RowRef, cells: Map) -> SharedRow;
-	fn remove(table: SharedTableId, row: RowRef) -> ();
 }
 
 impl SharedTables {
@@ -187,6 +199,46 @@ impl SharedTables {
 		})
 	}
 
+	/// Whether nothing may be written to `table`.
+	pub fn is_only_read(&self, table: &SharedTableId) -> bool {
+		self.provider.read_only(table).is_some()
+	}
+
+	/// # Errors
+	/// Errors where [nothing may be written](SharedTablesProvider::read_only)
+	/// to `table`.
+	fn check_written(&self, table: &SharedTableId) -> Result {
+		match self.provider.read_only(table) {
+			Some(why) => Err(SharedTablesError::ReadOnly {
+				table: table.clone(),
+				why,
+			}
+			.into()),
+			None => OK,
+		}
+	}
+
+	/// [`SharedTablesProvider::update`], of a table that may be written.
+	pub fn update(
+		&self,
+		table: SharedTableId,
+		row: RowRef,
+		cells: Map,
+	) -> Reply<SharedRow> {
+		match self.check_written(&table) {
+			Ok(()) => self.provider.update(table, row, cells),
+			Err(err) => Box::pin(async move { Err(err) }),
+		}
+	}
+
+	/// [`SharedTablesProvider::remove`], of a table that may be written.
+	pub fn remove(&self, table: SharedTableId, row: RowRef) -> Reply {
+		match self.check_written(&table) {
+			Ok(()) => self.provider.remove(table, row),
+			Err(err) => Box::pin(async move { Err(err) }),
+		}
+	}
+
 	/// Whether a cell holds `value`, a number being the same however it is
 	/// written.
 	pub fn is_same(cell: &Value, value: &Value) -> bool {
@@ -209,6 +261,9 @@ impl SharedTables {
 		key: SmolStr,
 		cells: Map,
 	) -> Reply<SharedRow> {
+		if let Err(err) = self.check_written(&table) {
+			return Box::pin(async move { Err(err) });
+		}
 		match self.supports(SharedTableAbility::Upsert) {
 			true => self.provider.upsert(table, key, cells),
 			false => self.find_then_write(table, key, cells),
@@ -250,13 +305,17 @@ impl SharedTables {
 		})
 	}
 
-	/// [`SharedTablesProvider::append`], once for each token.
+	/// [`SharedTablesProvider::append`], once for each token, of a table that
+	/// may be written.
 	pub fn append(
 		&self,
 		table: SharedTableId,
 		rows: Vec<Map>,
 		token: CallToken,
 	) -> Reply<Vec<SharedRow>> {
+		if let Err(err) = self.check_written(&table) {
+			return Box::pin(async move { Err(err) });
+		}
 		let provider = self.provider.clone();
 		let reader = self.clone();
 		let read_from = table.clone();

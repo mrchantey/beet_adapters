@@ -9,7 +9,7 @@ The tables of one Excel workbook, on the `table` contract. Status: mocked.
 
 The account is a [`<MicrosoftAccount/>`](../../README.md) of an organization. Microsoft opens no workbook in a personal OneDrive this way.
 
-`workbook` is its path from the top of the person's OneDrive, of a kind Excel has saved since 2007, ie `.xlsx`. An `.xls` is to be saved as one first.
+`workbook` is its path from the top of the person's OneDrive, an Office Open XML workbook, ie `.xlsx` or `.xlsm`. An `.xls` or `.xlsb` is to be saved as one first.
 
 ## A SharePoint site
 
@@ -25,8 +25,8 @@ The account is a [`<MicrosoftAccount/>`](../../README.md) of an organization. Mi
 
 ## What is a table
 
-- **A table made in Excel**, by *Insert* then *Table*. It is best to have one: it knows where it ends, its columns have names of their own, and it works out a calculated column in each row added.
-- **A sheet that holds none.** The first row with anything in it names the columns. One with no name is passed over, and two of one name are refused.
+- **A table made in Excel**, by *Insert* then *Table*. It alone is written to: it knows where it ends, its columns have names of their own, and it works out a calculated column in each row added.
+- **A sheet that holds none**, which is only read. The first row with anything in it names the columns. One with no name is passed over, and two of one name are refused. `table/append`, `table/upsert`, `table/update` and `table/remove` are refused of it with nothing sent, since a row there is no more than its place and a person inserting one above would have the write land on another. Make the range a table to write to it.
 
 A blank row is passed over. A column each of whose cells is a formula is one Excel works out, and is not written to.
 
@@ -43,7 +43,6 @@ Every verb asks for `Files.ReadWrite`, those that read among them, since Microso
 ## What is not promised
 
 - **A row has no id.** Its reference is its place and a digest of what was typed in it, read again before each write. One that moved or changed is refused as such, and nothing is written. A person who inserts a row in the moment between that and the write can still have it land beside where it was meant.
-- **Appending to a sheet** writes beneath its last row, so a person typing in that very row at that moment may have it written over. Excel itself adds a row to a table, with no such moment.
 - A write whose answer is lost is looked for in the workbook before it is asked for again, so it is done once.
 - `table/find` and `table/upsert` read every row, refusing past 10,000. A filter of Excel's hides rows from everybody who has the workbook open, so none is used.
 - A workbook someone has open in an old Excel, or that is protected, may refuse to be written. One open in Excel for the web or a present desktop one is shared.

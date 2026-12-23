@@ -23,6 +23,7 @@ Enable the *YouTube Data API v3* in the project of your OAuth client. The accoun
 - Everything but the last piece of a file, 256 KB at most, is uploaded before the post is published. There is no video until that piece arrives, and an answer lost on the way is asked for again, so a video is made once.
 - A scheduled video is private until its time.
 - A video is `Processing` until YouTube has made it watchable, and one it rejects says why, ie `rejected: copyright`.
+- What the package holds of a post, ie its id beside the token it was asked for under, goes within 30 days, as the [Developer Policies](https://developers.google.com/youtube/terms/developer-policies) ask. A token repeated after that posts again.
 - Whether a video is made for children is left to your channel's own setting, as is whatever else YouTube asks of an uploader.
 
 ## Quota

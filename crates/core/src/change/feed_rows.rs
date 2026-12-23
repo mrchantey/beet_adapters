@@ -14,16 +14,13 @@ pub struct ParkedChange {
 	pub change: Change,
 	pub landed: Timestamp,
 	pub parked: Timestamp,
+	/// When it is let go of, and until when it may be retried, no longer than
+	/// the receipt of what its handler did is kept.
+	pub lapses: Timestamp,
 	pub error: String,
 	/// Whether `changes/retry` may send it again, false for what could not be
 	/// read, and for what was never a change, ie a post that was not sent.
 	pub retries: bool,
-}
-
-impl ParkedChange {
-	/// How long after it landed a change may be retried, as long as the
-	/// receipt of what its handler did is kept.
-	pub const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 }
 
 /// Where a product's webhook stands, a row for each product and account.
@@ -51,6 +48,8 @@ pub(crate) struct FeedRow {
 	pub feed: SmolStr,
 	pub cursor: Option<ChangeCursor>,
 	pub cursor_at: Option<Timestamp>,
+	/// When the cursor is let go of, `None` where it is kept for good.
+	pub lapses: Option<Timestamp>,
 	pub last_pass: Option<Timestamp>,
 	/// How many changes have ever landed.
 	pub landed: u64,
@@ -67,6 +66,8 @@ pub(crate) struct WaitingChange {
 	pub id: Tid,
 	pub feed: SmolStr,
 	pub change: Change,
+	/// When it is let go of though nothing handled it, `None` for never.
+	pub lapses: Option<Timestamp>,
 	/// How many times its request failed.
 	pub failures: u32,
 	pub retry_at: Option<Timestamp>,
@@ -143,6 +144,32 @@ impl TableStoreRow for HookRegistration {
 	fn key(&self) -> TableKey { self.key.clone().into() }
 }
 
+impl LapsingRow for ParkedChange {
+	fn lapses(&self) -> Option<Timestamp> { Some(self.lapses) }
+	#[cfg(any(test, feature = "testing"))]
+	fn set_lapses(&mut self, lapses: Timestamp) { self.lapses = lapses; }
+}
+impl LapsingRow for WaitingChange {
+	fn lapses(&self) -> Option<Timestamp> { self.lapses }
+	#[cfg(any(test, feature = "testing"))]
+	fn set_lapses(&mut self, lapses: Timestamp) { self.lapses = Some(lapses); }
+}
+/// Its cursor alone lapses, the pass after it being told that it did.
+impl LapsingRow for FeedRow {
+	fn lapses(&self) -> Option<Timestamp> { self.lapses }
+	#[cfg(any(test, feature = "testing"))]
+	fn set_lapses(&mut self, lapses: Timestamp) { self.lapses = Some(lapses); }
+	fn remainder(self) -> Option<Self> {
+		Self {
+			cursor: None,
+			cursor_at: None,
+			lapses: None,
+			..self
+		}
+		.xsome()
+	}
+}
+
 /// An hour in milliseconds.
 const HOUR: i64 = 60 * 60 * 1000;
 
@@ -165,15 +192,14 @@ pub(crate) struct FeedRows {
 	feed: SmolStr,
 	/// `<product>/<account>`.
 	hook: SmolStr,
+	/// See [`ProductTag::KEPT`].
+	kept: Option<Duration>,
 }
 
 impl FeedRows {
 	/// Changes landed in one apply, each two writes beside the feed's own row,
 	/// within the hundred a Dynamo batch takes.
 	const BATCH: usize = 40;
-	/// How often rows no longer needed are cleared.
-	const SWEPT: Duration = Duration::from_secs(24 * 60 * 60);
-
 	/// How often rows another process may have left are looked for.
 	const LOOKED: Duration = Duration::from_secs(60);
 
@@ -194,7 +220,28 @@ impl FeedRows {
 			.into(),
 			hook,
 			tables,
+			kept: None,
 		}
+	}
+
+	/// Keep no row past `kept`, see [`ProductTag::KEPT`].
+	pub fn with_kept(mut self, kept: Option<Duration>) -> Self {
+		self.kept = kept;
+		self
+	}
+
+	/// When what landed or was read at `since` is let go of though it is still
+	/// of use, `None` for never.
+	fn lapses(&self, since: Timestamp) -> Option<Timestamp> {
+		self.kept.map(|kept| KeptRows::lapses(since, kept))
+	}
+
+	/// How long what is of no more use is kept, no handler's receipt being
+	/// kept for longer unless its product says.
+	fn kept(&self) -> Duration {
+		self.kept
+			.unwrap_or(CallReceipts::KEPT)
+			.min(CallReceipts::KEPT)
 	}
 
 	pub fn key(&self) -> &SmolStr { &self.feed }
@@ -239,6 +286,7 @@ impl FeedRows {
 					feed: self.feed.clone(),
 					cursor: None,
 					cursor_at: None,
+					lapses: None,
 					last_pass: None,
 					landed: 0,
 					resync: false,
@@ -365,22 +413,22 @@ impl FeedRows {
 		self.sweep(at).await
 	}
 
-	/// Clear what is older than any retry, once a day.
+	/// Clear what is older than any retry, each day of thirty it is kept for.
 	async fn sweep(&self, now: Timestamp) -> Result {
 		let row = self.feed().await?;
-		let due = row.swept.is_none_or(|swept| {
-			now.millis() - swept.millis() > Self::SWEPT.as_millis() as i64
-		});
+		let every = self.kept() / 30;
+		let due = row.swept.is_none_or(|swept| swept + every < now);
 		if !due {
 			return OK;
 		}
-		let oldest = now.millis() - ParkedChange::KEPT.as_millis() as i64;
+		// by the next time all of these will have been kept long enough
+		let oldest = now - (self.kept() - every);
 		let seen = self.tables.table::<SeenChange>();
 		let old = seen
 			.scan_all(self.beneath())
 			.await?
 			.into_iter()
-			.filter(|row| row.at.millis() < oldest)
+			.filter(|row| row.at < oldest)
 			.map(|row| row.key())
 			.collect::<Vec<_>>();
 		for keys in old.chunks(Self::BATCH) {
@@ -460,6 +508,7 @@ impl FeedRows {
 			if let Some(cursor) = &step.cursor {
 				row.cursor = Some(cursor.clone());
 				row.cursor_at = Some(now);
+				row.lapses = self.lapses(now);
 			}
 			row.resync &= !step.ends_resync;
 		}
@@ -509,6 +558,7 @@ impl FeedRows {
 						change,
 						landed: now,
 						parked: now,
+						lapses: KeptRows::lapses(now, self.kept()),
 						error,
 						retries: false,
 					},
@@ -520,6 +570,7 @@ impl FeedRows {
 					id,
 					feed,
 					change,
+					lapses: self.lapses(now),
 					failures: 0,
 					retry_at: None,
 					claim: None,
@@ -715,6 +766,7 @@ impl FeedRows {
 			change: row.change.clone(),
 			landed: row.id.timestamp(),
 			parked: Timestamp::now(),
+			lapses: KeptRows::lapses(row.id.timestamp(), self.kept()),
 			error: error.into(),
 			retries: true,
 		};
@@ -741,6 +793,7 @@ impl FeedRows {
 				change,
 				landed: now,
 				parked: now,
+				lapses: KeptRows::lapses(now, self.kept()),
 				error,
 				retries: false,
 			})
@@ -774,11 +827,11 @@ impl FeedRows {
 				 failed: say it again in its thread"
 			);
 		}
-		let age = Timestamp::now().millis() - parked.landed.millis();
-		if age > ParkedChange::KEPT.as_millis() as i64 {
+		if parked.has_lapsed() {
 			bevybail!(
-				"`{id}` landed over 30 days ago, and what its handler did then \
-				 is no longer known, so it is not sent again"
+				"`{id}` landed on {}, and what its handler did then is no \
+				 longer known, so it is not sent again",
+				Date::from(parked.landed)
 			);
 		}
 		self.tables
@@ -789,6 +842,7 @@ impl FeedRows {
 						id,
 						feed: parked.feed,
 						change: parked.change,
+						lapses: self.lapses(parked.landed),
 						failures: 0,
 						retry_at: None,
 						claim: None,

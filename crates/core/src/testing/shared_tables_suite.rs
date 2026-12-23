@@ -12,7 +12,8 @@ use std::sync::PoisonError;
 #[derive(Clone)]
 pub struct SharedTableMockIds {
 	/// A table of at least three pages, holding a blank row among them where
-	/// its vendor can.
+	/// its vendor can. One only read is run through what reads, and is asked
+	/// each write.
 	pub table: SharedTableId,
 	/// Its name.
 	pub name: SmolStr,
@@ -51,6 +52,10 @@ impl ContractSuite for SharedTables {
 			suite.columns().await?;
 			suite.rows().await?;
 			suite.finds().await?;
+			if suite.is_only_read() {
+				suite.refuses_writes().await?;
+				return suite.checks.hides_credential(&suite.handle);
+			}
 			suite.appends().await?;
 			suite.text_stays_text().await?;
 			suite.refuses_columns().await?;
@@ -73,6 +78,56 @@ struct SharedTablesSuite {
 
 impl SharedTablesSuite {
 	fn table(&self) -> SharedTableId { self.ids.table.clone() }
+
+	fn is_only_read(&self) -> bool { self.handle.is_only_read(&self.ids.table) }
+
+	/// Each write is refused of a table only read, before anything is sent.
+	async fn refuses_writes(&self) -> Result {
+		let row = self
+			.all()
+			.await?
+			.pop()
+			.ok_or_else(|| bevyhow!("give the mock a row"))?
+			.reference;
+		let table = || self.table();
+		let cells = || self.cells("check only read", 1);
+		let label = self.ids.label.clone();
+		let before = self.checks.mock().calls().len();
+		let token = CallToken::mint();
+		for (what, answer) in [
+			(
+				"append",
+				self.handle
+					.append(table(), vec![cells()], token)
+					.await
+					.map(drop),
+			),
+			(
+				"update",
+				self.handle
+					.update(table(), row.clone(), cells())
+					.await
+					.map(drop),
+			),
+			(
+				"upsert",
+				self.handle.upsert(table(), label, cells()).await.map(drop),
+			),
+			("remove", self.handle.remove(table(), row).await),
+		] {
+			let is_refused = answer.is_err_and(|err| {
+				matches!(
+					err.downcast_ref::<SharedTablesError>(),
+					Some(SharedTablesError::ReadOnly { .. })
+				)
+			});
+			self.expect(what, "`ReadOnly` of a table only read", is_refused)?;
+		}
+		let after = self.checks.mock().calls().len();
+		self.expect("append", "refusal before anything is sent", {
+			before == after
+		})
+	}
 
 	/// The cells of a row of the suite's own.
 	fn cells(&self, label: &str, number: i64) -> Map {
@@ -106,7 +161,9 @@ impl SharedTablesSuite {
 		self.expect(
 			"columns",
 			"writable columns as such",
-			label.writable && number.writable,
+			[label, number]
+				.iter()
+				.all(|column| column.writable != self.is_only_read()),
 		)?;
 		let is_typed = self.handle.supports(SharedTableAbility::TypedColumns);
 		let holds_text =

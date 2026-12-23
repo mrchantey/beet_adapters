@@ -30,8 +30,6 @@ struct ZoomState {
 	meetings: Vec<Json>,
 	/// As the list of recordings has them.
 	recordings: Vec<Json>,
-	/// Leaves every answer as it was, as an organizer's calendar elsewhere may.
-	is_deaf: bool,
 }
 
 #[derive(Clone)]
@@ -476,51 +474,9 @@ impl ZoomState {
 		let StoredEvent {
 			mut json, series, ..
 		} = self.get(id)?;
-		// 2. another's event is theirs to change, but for one's own answer
+		// 2. another's event is theirs to change
 		if json["organizer"]["email"] != ZoomMock::ADDRESS {
-			let mut answered = json.clone();
-			let answers = |json: &Json| {
-				json["attendees"]
-					.as_array()
-					.unwrap()
-					.iter()
-					.position(|one| one["email"] == ZoomMock::ADDRESS)
-					.map(|place| {
-						(
-							place,
-							json["attendees"][place]["responseStatus"].clone(),
-						)
-					})
-			};
-			if let Some((place, answer)) = answers(body) {
-				answered["attendees"][place]["responseStatus"] = answer;
-			}
-			let is_same = |field: &str| match field {
-				"attendees" => {
-					let attendees = |json: &Json| {
-						json[field]
-							.as_array()
-							.unwrap()
-							.iter()
-							.map(|one| {
-								(
-									one["email"].clone(),
-									one["responseStatus"].clone(),
-									one["optional"] == true,
-								)
-							})
-							.collect::<Vec<_>>()
-					};
-					attendees(body) == attendees(&answered)
-				}
-				field => body[field] == json[field],
-			};
-			if !body.as_object().unwrap().keys().all(|field| is_same(field)) {
-				return Err(ZoomRefusal::FORBIDDEN);
-			}
-			if self.is_deaf {
-				return Ok(json);
-			}
+			return Err(ZoomRefusal::FORBIDDEN);
 		}
 		Self::merge(&mut json, body);
 		self.keep(json, series)
@@ -887,7 +843,19 @@ impl ZoomState {
 		if !(0..=31).contains(&day("from")?.days_until(day("to")?)) {
 			return Err(ZoomRefusal::INVALID);
 		}
-		Self::page_of(parts, &Self::begun(parts, &self.recordings))
+		let mut found = Self::begun(parts, &self.recordings);
+		// My Notes are listed too, its `type` being `96`, unless left out
+		match parts.get_param("recording_source_type") {
+			Some("cloud_recording_only") => {
+				found.retain(|recording| recording["type"] != "96")
+			}
+			Some("my_notes_recording_only") => {
+				found.retain(|recording| recording["type"] == "96")
+			}
+			None => {}
+			Some(_) => return Err(ZoomRefusal::INVALID),
+		}
+		Self::page_of(parts, &found)
 	}
 
 	fn create_meeting(&mut self, asked: &Json) -> Result<Json, ZoomRefusal> {
@@ -903,13 +871,28 @@ impl ZoomState {
 		if !is_whole {
 			return Err(ZoomRefusal::INVALID);
 		}
+		// "if `start_time` is not specified or is set to a past value, it
+		// defaults to the current time"
+		let now = Timestamp::now();
+		let start_time = match asked["start_time"]
+			.as_str()
+			.and_then(Timestamp::parse_rfc3339)
+		{
+			Some(start) if start >= now => asked["start_time"].clone(),
+			Some(_) => now.format_iso8601_secs().into(),
+			None => return Err(ZoomRefusal::INVALID),
+		};
+		// whoever may schedule for the user is emailed unless said otherwise
+		if asked["settings"]["email_notification"] != false {
+			self.told.push((HttpMethod::Post, "all".to_string()));
+		}
 		let id = 92_674_392_836 + self.meetings.len() as u64;
 		let meeting = json!({
 			"id": id,
 			"uuid": format!("{id}+/a=="),
 			"type": 2,
 			"topic": asked["topic"],
-			"start_time": asked["start_time"],
+			"start_time": start_time,
 			"duration": asked["duration"],
 			"timezone": asked["timezone"],
 			"join_url": format!("https://example.com/j/{id}"),
@@ -1130,8 +1113,7 @@ async fn tells_what_changes() {
 	.await;
 }
 
-/// Whoever a write is not to tell is told nothing, and an answer Zoom does not
-/// keep is no answer.
+/// Whoever a write is not to tell is told nothing.
 #[beet::test]
 async fn tells_whom_it_is_asked_to() {
 	let mock = ZoomMock::new();
@@ -1139,28 +1121,52 @@ async fn tells_whom_it_is_asked_to() {
 	with_scene(&mock, "", |scene| async move {
 		let calendars = scene.handle::<Calendars>().await?;
 		let ids = ZoomMock::ids();
-		let answer = |response, notice| {
-			calendars.respond(
-				ids.calendar.clone(),
-				ids.invited.clone(),
-				response,
-				notice,
-			)
-		};
-		answer(AttendeeResponse::Accepted, Notice::Silent).await?;
-		// answered so already
-		answer(AttendeeResponse::Accepted, Notice::Send).await?;
-		answer(AttendeeResponse::Declined, Notice::Send).await?;
+		for (title, notice) in
+			[("Lunch out", Notice::Silent), ("Lunch in", Notice::Send)]
+		{
+			let update = EventUpdate {
+				title: Some(title.into()),
+				..default()
+			};
+			calendars
+				.update(
+					ids.calendar.clone(),
+					ids.attended.clone(),
+					update,
+					None,
+					notice,
+				)
+				.await?;
+		}
 		zoom.state().told.clone().xpect_eq(vec![
 			(HttpMethod::Patch, "none".to_string()),
 			(HttpMethod::Patch, "all".to_string()),
 		]);
-		zoom.state().is_deaf = true;
-		answer(AttendeeResponse::Tentative, Notice::Send)
+		OK
+	})
+	.await;
+}
+
+/// Zoom has no way to answer that leaves the other attendees alone, so nothing
+/// is asked of it.
+#[beet::test]
+async fn answers_no_invitation() {
+	with_scene(&ZoomMock::new(), "", |scene| async move {
+		let calendars = scene.handle::<Calendars>().await?;
+		let ids = ZoomMock::ids();
+		let asked = scene.mock.calls().len();
+		calendars
+			.respond(
+				ids.calendar,
+				ids.invited,
+				AttendeeResponse::Accepted,
+				Notice::Send,
+			)
 			.await
 			.unwrap_err()
 			.to_string()
-			.xpect_contains("left the answer");
+			.xpect_contains("answer it in Zoom");
+		scene.mock.calls().len().xpect_eq(asked);
 		OK
 	})
 	.await;
@@ -1239,6 +1245,10 @@ async fn lists_meetings_and_recordings() {
 			meeting(6, Some("2027-04-10T16:00:00Z")),
 			meeting(7, Some("2027-05-01T00:00:00Z")),
 		];
+		// a note of My Notes, which is no meeting recorded
+		let mut note = meeting(8, Some("2027-02-10T11:00:00Z"));
+		note["type"] = "96".into();
+		state.recordings.push(note);
 	}
 	let tag = r#"verbs=["zoom/meetings", "zoom/recordings"]"#;
 	with_scene(&mock, tag, |scene| async move {
@@ -1303,13 +1313,17 @@ async fn schedules_a_meeting_once() {
 	};
 	let input = |title: &str, token: Option<&str>| ZoomCreateMeetingInput {
 		title: title.into(),
-		span: span("2027-03-01T09:00", "2027-03-01T09:45"),
+		span: span("2099-03-01T09:00", "2099-03-01T09:45"),
 		token: token.map(SmolStr::new),
 	};
 	let one = input("Standup", Some("one meeting"));
 	let another = input("Standup", None);
 	let long = ZoomCreateMeetingInput {
-		span: span("2027-03-01T09:00", "2027-03-03T09:00"),
+		span: span("2099-03-01T09:00", "2099-03-03T09:00"),
+		..another.clone()
+	};
+	let past = ZoomCreateMeetingInput {
+		span: span("2020-03-02T09:00", "2020-03-02T09:45"),
 		..another.clone()
 	};
 	let tag = r#"verbs=["zoom/create-meeting"]"#;
@@ -1332,7 +1346,9 @@ async fn schedules_a_meeting_once() {
 		zoom.state().meetings.len().xpect_eq(2);
 		(found["id"] == made["id"]).xpect_false();
 		ask(&scene, create(&long)).await.xpect_err();
+		ask(&scene, create(&past)).await.xpect_err();
 		zoom.state().meetings.len().xpect_eq(2);
+		zoom.state().told.len().xpect_eq(0);
 		OK
 	})
 	.await;

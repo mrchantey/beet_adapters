@@ -56,6 +56,9 @@ impl Mindbody {
 
 impl ProductTag for Mindbody {
 	const ID: &'static str = "mindbody";
+	/// The [Developer Agreement](https://developers.mindbodyonline.com/Resources/DeveloperAgreement)
+	/// lets nothing of Mindbody's be cached "in excess of 48 hours".
+	const KEPT: Option<Duration> = Some(Duration::from_secs(48 * 60 * 60));
 	fn source(&self) -> ProductSource { ProductSource::Account(self.account) }
 	fn verbs(&self) -> &[SmolStr] { &self.verbs }
 	fn watch(&self) -> &[SmolStr] { &self.watch }
