@@ -41,7 +41,7 @@ curl -X POST "https://conversations.twilio.com/v1/Configuration/Addresses" \
 	--data-urlencode "AutoCreation.Enabled=true"
 ```
 
-From then on each new person's text begins a conversation, which the rest of theirs continue until it is closed.
+From then on each new person's text begins a conversation, which the rest of theirs continue until it is closed. It begins in the account's default service, so a tag naming a `service` needs the same SID as `AutoCreation.ConversationServiceSid` to see it.
 
 ## Threads
 
@@ -81,7 +81,7 @@ The chat bot also reads `OPENAI_API_KEY`.
 - A message is taken by Twilio before a carrier takes it. Whether it reached the phone shows in the console, and in the `delivery` of a message asked for through the client.
 - On WhatsApp a person can be written to freely for 24 hours after they last wrote, and with an approved template after that, which this does not send.
 - Two numbers talk in one conversation at a time. Somebody already in one with others through the number is texted there.
-- Many countries want a number registered before it texts anybody, and forbid texting who did not ask. Twilio's [messaging policy](https://www.twilio.com/en-us/legal/messaging-policy) says what it wants. A person who texts `STOP` is not written to again.
+- Many countries want a number registered before it texts anybody, and forbid texting who did not ask. Twilio's [messaging policy](https://www.twilio.com/en-us/legal/messaging-policy) says what it wants. A number that texted `STOP` is sent nothing more until it texts `START`, by Twilio's [error 21610](https://www.twilio.com/docs/api/errors/21610).
 
 A method with no verb is reached through `TwilioClient`, a component of the tag.
 

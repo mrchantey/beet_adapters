@@ -690,9 +690,11 @@ impl VendorMock for TwilioMock {
 			MockRefusal::NotFound => {
 				Self::error(404, 50350, "Conversation not found")
 			}
-			// https://www.twilio.com/docs/api/errors/20429, which names no wait
-			MockRefusal::Throttled { .. } => {
+			// https://www.twilio.com/docs/api/errors/20429 names no wait, so
+			// the suite's own stands in for one
+			MockRefusal::Throttled { wait } => {
 				Self::error(429, 20429, "Too many requests")
+					.with_header("retry-after", &wait.as_secs().to_string())
 			}
 			// https://www.twilio.com/docs/api/errors/20503
 			MockRefusal::Unavailable => {
