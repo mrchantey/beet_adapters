@@ -333,8 +333,11 @@ impl CalendarProvider for ZoomCalendars {
 				 no key a request may carry: an event of the same title and \
 				 time may be somebody's own",
 			),
+			CalendarAbility::Respond => Some(
+				"Zoom has no method to answer an invitation by, only one that \
+				 writes every attendee over: answer it in Zoom",
+			),
 			CalendarAbility::Write
-			| CalendarAbility::Respond
 			| CalendarAbility::BusyOf
 			| CalendarAbility::Invites
 			| CalendarAbility::SilentWrites
@@ -571,41 +574,6 @@ impl CalendarProvider for ZoomCalendars {
 					this.client.zone(&calendar).await.map(drop)
 				}
 				removed => removed.map(drop),
-			}
-		})
-	}
-
-	/// By the attendee whose address is the calendar's, a calendar's id being
-	/// the email of whoever's it is. Zoom has no method to answer by, so the
-	/// attendees are written back with that one answer changed.
-	fn respond(
-		&self,
-		calendar: CalendarId,
-		event: CalendarEventId,
-		response: AttendeeResponse,
-		notice: Notice,
-	) -> Reply {
-		let this = self.clone();
-		Box::pin(async move {
-			let address = calendar.as_str();
-			let found = this.get(&calendar, &event).await?;
-			let Some(body) = found.write_response(address, &response)? else {
-				bevybail!(
-					"nobody invited `{calendar}` to the event `{event}`, so \
-					 there is nothing to answer"
-				);
-			};
-			if found.response_of(address).as_ref() == Some(&response) {
-				return OK;
-			}
-			let written = this.patch(&calendar, &event, &body, notice).await?;
-			match written.response_of(address) == Some(response) {
-				true => OK,
-				false => Err(this.client.error(
-					"update event",
-					ApiFailureKind::Forbidden,
-					format!("Zoom left the answer to `{event}` as it was"),
-				)),
 			}
 		})
 	}

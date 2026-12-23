@@ -194,32 +194,6 @@ impl WireEvent {
 		}
 		(attendees != self.attendees).then_some(attendees)
 	}
-
-	/// The fields that give the answer of the attendee at `address`, the
-	/// others' as they were. `None` where nobody there is invited.
-	pub fn write_response(
-		&self,
-		address: &str,
-		response: &AttendeeResponse,
-	) -> Result<Option<Json>> {
-		let mut attendees = self.attendees.clone();
-		let Some(own) = attendees.iter_mut().find(|one| one.is_at(address))
-		else {
-			return None.xok();
-		};
-		own.response_status = WireAttendee::status(response).xsome();
-		self.at_its_time(json!({ "attendees": attendees }), None)?
-			.xsome()
-			.xok()
-	}
-
-	/// What the attendee at `address` has answered.
-	pub fn response_of(&self, address: &str) -> Option<AttendeeResponse> {
-		self.attendees
-			.iter()
-			.find(|one| one.is_at(address))
-			.map(|one| one.attendee().response)
-	}
 }
 
 impl WireMoment {

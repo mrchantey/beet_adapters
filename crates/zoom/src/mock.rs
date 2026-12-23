@@ -30,8 +30,6 @@ struct ZoomState {
 	meetings: Vec<Json>,
 	/// As the list of recordings has them.
 	recordings: Vec<Json>,
-	/// Leaves every answer as it was, as an organizer's calendar elsewhere may.
-	is_deaf: bool,
 }
 
 #[derive(Clone)]
@@ -476,51 +474,9 @@ impl ZoomState {
 		let StoredEvent {
 			mut json, series, ..
 		} = self.get(id)?;
-		// 2. another's event is theirs to change, but for one's own answer
+		// 2. another's event is theirs to change
 		if json["organizer"]["email"] != ZoomMock::ADDRESS {
-			let mut answered = json.clone();
-			let answers = |json: &Json| {
-				json["attendees"]
-					.as_array()
-					.unwrap()
-					.iter()
-					.position(|one| one["email"] == ZoomMock::ADDRESS)
-					.map(|place| {
-						(
-							place,
-							json["attendees"][place]["responseStatus"].clone(),
-						)
-					})
-			};
-			if let Some((place, answer)) = answers(body) {
-				answered["attendees"][place]["responseStatus"] = answer;
-			}
-			let is_same = |field: &str| match field {
-				"attendees" => {
-					let attendees = |json: &Json| {
-						json[field]
-							.as_array()
-							.unwrap()
-							.iter()
-							.map(|one| {
-								(
-									one["email"].clone(),
-									one["responseStatus"].clone(),
-									one["optional"] == true,
-								)
-							})
-							.collect::<Vec<_>>()
-					};
-					attendees(body) == attendees(&answered)
-				}
-				field => body[field] == json[field],
-			};
-			if !body.as_object().unwrap().keys().all(|field| is_same(field)) {
-				return Err(ZoomRefusal::FORBIDDEN);
-			}
-			if self.is_deaf {
-				return Ok(json);
-			}
+			return Err(ZoomRefusal::FORBIDDEN);
 		}
 		Self::merge(&mut json, body);
 		self.keep(json, series)
@@ -1130,8 +1086,7 @@ async fn tells_what_changes() {
 	.await;
 }
 
-/// Whoever a write is not to tell is told nothing, and an answer Zoom does not
-/// keep is no answer.
+/// Whoever a write is not to tell is told nothing.
 #[beet::test]
 async fn tells_whom_it_is_asked_to() {
 	let mock = ZoomMock::new();
@@ -1139,28 +1094,52 @@ async fn tells_whom_it_is_asked_to() {
 	with_scene(&mock, "", |scene| async move {
 		let calendars = scene.handle::<Calendars>().await?;
 		let ids = ZoomMock::ids();
-		let answer = |response, notice| {
-			calendars.respond(
-				ids.calendar.clone(),
-				ids.invited.clone(),
-				response,
-				notice,
-			)
-		};
-		answer(AttendeeResponse::Accepted, Notice::Silent).await?;
-		// answered so already
-		answer(AttendeeResponse::Accepted, Notice::Send).await?;
-		answer(AttendeeResponse::Declined, Notice::Send).await?;
+		for (title, notice) in
+			[("Lunch out", Notice::Silent), ("Lunch in", Notice::Send)]
+		{
+			let update = EventUpdate {
+				title: Some(title.into()),
+				..default()
+			};
+			calendars
+				.update(
+					ids.calendar.clone(),
+					ids.attended.clone(),
+					update,
+					None,
+					notice,
+				)
+				.await?;
+		}
 		zoom.state().told.clone().xpect_eq(vec![
 			(HttpMethod::Patch, "none".to_string()),
 			(HttpMethod::Patch, "all".to_string()),
 		]);
-		zoom.state().is_deaf = true;
-		answer(AttendeeResponse::Tentative, Notice::Send)
+		OK
+	})
+	.await;
+}
+
+/// Zoom has no way to answer that leaves the other attendees alone, so nothing
+/// is asked of it.
+#[beet::test]
+async fn answers_no_invitation() {
+	with_scene(&ZoomMock::new(), "", |scene| async move {
+		let calendars = scene.handle::<Calendars>().await?;
+		let ids = ZoomMock::ids();
+		let asked = scene.mock.calls().len();
+		calendars
+			.respond(
+				ids.calendar,
+				ids.invited,
+				AttendeeResponse::Accepted,
+				Notice::Send,
+			)
 			.await
 			.unwrap_err()
 			.to_string()
-			.xpect_contains("left the answer");
+			.xpect_contains("answer it in Zoom");
+		scene.mock.calls().len().xpect_eq(asked);
 		OK
 	})
 	.await;

@@ -74,7 +74,6 @@ impl ProductTag for Zoom {
 				INSTANCES,
 			]),
 			("calendars/remove", vec!["calendar:delete:event", EVENTS]),
-			("calendars/respond", vec!["calendar:update:event", EVENT]),
 			("watch/calendar-events", vec![EVENTS]),
 			("zoom/meetings", vec![MEETINGS]),
 			("zoom/recordings", vec![
