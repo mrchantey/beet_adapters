@@ -46,21 +46,19 @@ impl BulkDeleteMessages {
 impl IntoDiscordRequest for BulkDeleteMessages {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/messages/bulk-delete", self.channel_id);
-		let route_key =
+		let action =
 			format!("POST /channels/{}/messages/bulk-delete", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- CrosspostMessage -----------------------------------------------------
@@ -87,23 +85,19 @@ impl CrosspostMessage {
 impl IntoDiscordRequest for CrosspostMessage {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/messages/{}/crosspost",
 			self.channel_id, self.message_id
 		);
-		let route_key =
+		let action =
 			format!("POST /channels/{}/messages/crosspost", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -126,19 +120,15 @@ impl DeleteChannel {
 impl IntoDiscordRequest for DeleteChannel {
 	type Output = Channel;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}", self.channel_id);
-		let route_key = format!("DELETE /channels/{}", self.channel_id);
+		let action = format!("DELETE /channels/{}", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Channel, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -234,19 +224,15 @@ impl UpdateChannel {
 impl IntoDiscordRequest for UpdateChannel {
 	type Output = Channel;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}", self.channel_id);
-		let route_key = format!("PATCH /channels/{}", self.channel_id);
+		let action = format!("PATCH /channels/{}", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Channel, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -275,21 +261,15 @@ impl FollowNewsChannel {
 impl IntoDiscordRequest for FollowNewsChannel {
 	type Output = FollowedChannel;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/followers", self.channel_id);
-		let route_key = format!("POST /channels/{}/followers", self.channel_id);
+		let action = format!("POST /channels/{}/followers", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<FollowedChannel, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -308,21 +288,15 @@ impl GetChannelInvites {
 impl IntoDiscordRequest for GetChannelInvites {
 	type Output = Vec<serde_json::Value>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/invites", self.channel_id);
-		let route_key = format!("GET /channels/{}/invites", self.channel_id);
+		let action = format!("GET /channels/{}/invites", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<serde_json::Value>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -350,24 +324,22 @@ impl DeleteChannelPermission {
 impl IntoDiscordRequest for DeleteChannelPermission {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/permissions/{}",
 			self.channel_id, self.overwrite_id
 		);
-		let route_key =
+		let action =
 			format!("DELETE /channels/{}/permissions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- UpdateChannelPermission ----------------------------------------------
@@ -419,24 +391,21 @@ impl UpdateChannelPermission {
 impl IntoDiscordRequest for UpdateChannelPermission {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/permissions/{}",
 			self.channel_id, self.overwrite_id
 		);
-		let route_key =
-			format!("PUT /channels/{}/permissions", self.channel_id);
+		let action = format!("PUT /channels/{}/permissions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- GetChannelWebhooks ---------------------------------------------------
@@ -454,21 +423,15 @@ impl GetChannelWebhooks {
 impl IntoDiscordRequest for GetChannelWebhooks {
 	type Output = Vec<serde_json::Value>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/webhooks", self.channel_id);
-		let route_key = format!("GET /channels/{}/webhooks", self.channel_id);
+		let action = format!("GET /channels/{}/webhooks", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<serde_json::Value>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -519,7 +482,7 @@ impl GetReactions {
 impl IntoDiscordRequest for GetReactions {
 	type Output = Vec<User>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let encoded = url_encode_emoji(&self.emoji);
 		let mut query_parts = Vec::new();
 		if let Some(limit) = self.limit {
@@ -537,18 +500,14 @@ impl IntoDiscordRequest for GetReactions {
 			"channels/{}/messages/{}/reactions/{}{}",
 			self.channel_id, self.message_id, encoded, query
 		);
-		let route_key =
+		let action =
 			format!("GET /channels/{}/messages/reactions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<User>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -582,25 +541,23 @@ impl DeleteUserReaction {
 impl IntoDiscordRequest for DeleteUserReaction {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let encoded = url_encode_emoji(&self.emoji);
 		let path = format!(
 			"channels/{}/messages/{}/reactions/{}/{}",
 			self.channel_id, self.message_id, encoded, self.user_id
 		);
-		let route_key =
+		let action =
 			format!("DELETE /channels/{}/messages/reactions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- DeleteAllReactionsForEmoji -------------------------------------------
@@ -630,25 +587,23 @@ impl DeleteAllReactionsForEmoji {
 impl IntoDiscordRequest for DeleteAllReactionsForEmoji {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let encoded = url_encode_emoji(&self.emoji);
 		let path = format!(
 			"channels/{}/messages/{}/reactions/{}",
 			self.channel_id, self.message_id, encoded
 		);
-		let route_key =
+		let action =
 			format!("DELETE /channels/{}/messages/reactions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -669,7 +624,7 @@ mod tests {
 		]);
 		let dr = req.into_discord_request().unwrap();
 		assert_eq!(dr.path, "channels/111/messages/bulk-delete");
-		assert_eq!(dr.route_key, "POST /channels/111/messages/bulk-delete");
+		assert_eq!(dr.action, "POST /channels/111/messages/bulk-delete");
 		match &dr.body {
 			RequestBody::Json(v) => {
 				let arr = v["messages"].as_array().unwrap();
@@ -692,7 +647,7 @@ mod tests {
 		let req = DeleteChannel::new(Id::new(111));
 		let dr = req.into_discord_request().unwrap();
 		assert_eq!(dr.path, "channels/111");
-		assert_eq!(dr.route_key, "DELETE /channels/111");
+		assert_eq!(dr.action, "DELETE /channels/111");
 	}
 
 	#[beet::test]
@@ -703,7 +658,7 @@ mod tests {
 			.nsfw(true);
 		let dr = req.into_discord_request().unwrap();
 		assert_eq!(dr.path, "channels/111");
-		assert_eq!(dr.route_key, "PATCH /channels/111");
+		assert_eq!(dr.action, "PATCH /channels/111");
 		match &dr.body {
 			RequestBody::Json(v) => {
 				assert_eq!(v["name"], "new-name");
@@ -741,7 +696,7 @@ mod tests {
 		let req = DeleteChannelPermission::new(Id::new(111), Id::new(222));
 		let dr = req.into_discord_request().unwrap();
 		assert_eq!(dr.path, "channels/111/permissions/222");
-		assert_eq!(dr.route_key, "DELETE /channels/111/permissions");
+		assert_eq!(dr.action, "DELETE /channels/111/permissions");
 	}
 
 	#[beet::test]
@@ -750,7 +705,7 @@ mod tests {
 			.allow(Permissions::SEND_MESSAGES);
 		let dr = req.into_discord_request().unwrap();
 		assert_eq!(dr.path, "channels/111/permissions/222");
-		assert_eq!(dr.route_key, "PUT /channels/111/permissions");
+		assert_eq!(dr.action, "PUT /channels/111/permissions");
 		match &dr.body {
 			RequestBody::Json(v) => {
 				assert_eq!(v["type"], 1);
@@ -778,7 +733,7 @@ mod tests {
 		assert!(dr.path.contains("/reactions/%F0%9F%91%8D"));
 		assert!(dr.path.contains("limit=50"));
 		assert!(dr.path.contains("after=333"));
-		assert_eq!(dr.route_key, "GET /channels/111/messages/reactions");
+		assert_eq!(dr.action, "GET /channels/111/messages/reactions");
 	}
 
 	#[beet::test]
@@ -799,7 +754,7 @@ mod tests {
 		);
 		let dr = req.into_discord_request().unwrap();
 		assert!(dr.path.contains("/reactions/%F0%9F%91%8D/333"));
-		assert_eq!(dr.route_key, "DELETE /channels/111/messages/reactions");
+		assert_eq!(dr.action, "DELETE /channels/111/messages/reactions");
 	}
 
 	#[beet::test]
@@ -811,6 +766,6 @@ mod tests {
 		);
 		let dr = req.into_discord_request().unwrap();
 		assert!(dr.path.ends_with("/reactions/blobcat:999"));
-		assert_eq!(dr.route_key, "DELETE /channels/111/messages/reactions");
+		assert_eq!(dr.action, "DELETE /channels/111/messages/reactions");
 	}
 }

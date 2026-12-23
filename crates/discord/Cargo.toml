@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 license.workspace = true
-description = "Discord as a beet server: messages and commands are requests to a router"
+description = "Discord as Beet's vendor threads, its commands requests to a router"
 
 [dependencies]
 beet = { workspace = true }
@@ -14,9 +14,7 @@ twilight-model = "0.17"
 serde = { workspace = true }
 serde_json = { workspace = true }
 extend = { workspace = true }
-# the rest client's rate limiter, shared between clones
-async-lock = { workspace = true }
-# a backoff's jitter and `examples/command_demo.bsx`'s `roll`
+# the first heartbeat's jitter and `examples/command_demo.bsx`'s `roll`
 rand = { workspace = true }
 
 [dev-dependencies]

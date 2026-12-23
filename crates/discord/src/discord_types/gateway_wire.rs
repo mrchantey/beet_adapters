@@ -6,11 +6,8 @@
 //! that only depend on those model types.
 //!
 //! Everything here is intentionally thin — just types, constants, and
-//! conversions. The actual WebSocket transport lives in
-//! [`crate::discord_io::gateway`].
-
-use std::time::Duration;
-use std::time::Instant;
+//! conversions. The connection itself is
+//! [`DiscordGateway`](crate::prelude::DiscordGateway).
 
 // =========================================================================
 // Private imports from twilight-model used within this module
@@ -228,115 +225,6 @@ impl Session {
 }
 
 // =========================================================================
-// Latency (adapted from twilight-gateway/src/latency.rs)
-// =========================================================================
-
-/// Shard gateway connection latency.
-///
-/// Measures the difference between sending a heartbeat and receiving an
-/// acknowledgement, also known as a heartbeat period. Spurious heartbeat
-/// acknowledgements are ignored.
-#[derive(Clone, Debug)]
-pub struct Latency {
-	/// Sum of recorded latencies.
-	latency_sum: Duration,
-	/// Number of recorded heartbeat periods.
-	periods: u32,
-	/// When the last heartbeat received an acknowledgement.
-	received: Option<Instant>,
-	/// List of most recent latencies.
-	recent: [Duration; Self::RECENT_LEN],
-	/// When the last heartbeat was sent.
-	sent: Option<Instant>,
-}
-
-impl Latency {
-	/// Number of recent latencies to store.
-	const RECENT_LEN: usize = 5;
-
-	/// Create a new instance for tracking shard latency.
-	pub fn new() -> Self {
-		Self {
-			latency_sum: Duration::ZERO,
-			periods: 0,
-			received: None,
-			recent: [Duration::MAX; Self::RECENT_LEN],
-			sent: None,
-		}
-	}
-
-	/// Average latency.
-	///
-	/// For example, a reasonable value for this may be between 10 to 100
-	/// milliseconds depending on the network connection and physical location.
-	///
-	/// Returns [`None`] if no heartbeat periods have been recorded.
-	pub fn average(&self) -> Option<Duration> {
-		self.latency_sum.checked_div(self.periods)
-	}
-
-	/// Number of recorded heartbeat periods.
-	pub fn periods(&self) -> u32 { self.periods }
-
-	/// Most recent latencies from newest to oldest.
-	pub fn recent(&self) -> &[Duration] {
-		// We use the sentinel value of Duration::MAX since using
-		// `Duration::ZERO` would cause tests depending on elapsed time on fast
-		// CPUs to flake.
-		let maybe_zero_idx = self
-			.recent
-			.iter()
-			.position(|duration| *duration == Duration::MAX);
-
-		&self.recent[0..maybe_zero_idx.unwrap_or(Self::RECENT_LEN)]
-	}
-
-	/// When the last heartbeat received an acknowledgement.
-	pub fn received(&self) -> Option<Instant> { self.received }
-
-	/// When the last heartbeat was sent.
-	pub fn sent(&self) -> Option<Instant> { self.sent }
-
-	/// Record that a heartbeat acknowledgement was received, completing the
-	/// period.
-	///
-	/// The current time is subtracted against when the last heartbeat
-	/// was sent to calculate the heartbeat period's latency.
-	///
-	/// # Panics
-	///
-	/// Panics if the period is already complete or has not begun.
-	#[track_caller]
-	pub fn record_received(&mut self) {
-		debug_assert!(
-			self.received.is_none(),
-			"period completed multiple times"
-		);
-
-		let now = Instant::now();
-		let period_latency = now - self.sent.expect("period has not begun");
-		self.received = Some(now);
-		self.periods += 1;
-
-		self.latency_sum += period_latency;
-		self.recent.copy_within(..Self::RECENT_LEN - 1, 1);
-		self.recent[0] = period_latency;
-	}
-
-	/// Record that a heartbeat was sent, beginning a new period.
-	///
-	/// The current time is stored to be used in [`record_received`](Self::record_received).
-	pub fn record_sent(&mut self) {
-		self.received = None;
-		self.sent = Some(Instant::now());
-	}
-}
-
-impl Default for Latency {
-	fn default() -> Self { Self::new() }
-}
-
-// =========================================================================
 // parse_gateway_event (adapted from twilight-gateway/src/json.rs)
 // =========================================================================
 
@@ -390,58 +278,6 @@ mod tests_session {
 		let json = serde_json::to_string(&session).unwrap();
 		let deserialized: Session = serde_json::from_str(&json).unwrap();
 		assert_eq!(session, deserialized);
-	}
-}
-
-#[cfg(test)]
-mod tests_latency {
-	use super::*;
-
-	#[beet::test]
-	fn latency_new_defaults() {
-		let latency = Latency::new();
-		assert_eq!(latency.periods(), 0);
-		assert!(latency.average().is_none());
-		assert!(latency.received().is_none());
-		assert!(latency.sent().is_none());
-		assert!(latency.recent().is_empty());
-	}
-
-	#[beet::test]
-	fn latency_record_period() {
-		let mut latency = Latency::new();
-
-		latency.record_sent();
-		assert!(latency.sent().is_some());
-		assert!(latency.received().is_none());
-		assert_eq!(latency.periods(), 0);
-
-		latency.record_received();
-		assert!(latency.received().is_some());
-		assert_eq!(latency.periods(), 1);
-		assert_eq!(latency.recent().len(), 1);
-		assert!(latency.average().is_some());
-	}
-
-	#[beet::test]
-	fn latency_recent_ordering() {
-		let mut latency = Latency::new();
-
-		// Record several periods
-		for _ in 0..3 {
-			latency.record_sent();
-			latency.record_received();
-		}
-
-		assert_eq!(latency.periods(), 3);
-		assert_eq!(latency.recent().len(), 3);
-	}
-
-	#[beet::test]
-	#[should_panic(expected = "period has not begun")]
-	fn latency_record_received_without_sent() {
-		let mut latency = Latency::new();
-		latency.record_received();
 	}
 }
 

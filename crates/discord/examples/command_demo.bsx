@@ -4,10 +4,11 @@ command, the route's params its options. Run it through this repo's binary:
 
     just cli --entry=crates/discord/examples/command_demo.bsx
 
-On connecting, `{DiscordServer}` registers every static single-segment route as
-a global slash command, so `/roll sides:20` and `!roll --sides=20` are both the
-request `roll --sides=20`, answered as the interaction's reply or a reply to the
-message. Chatter is ignored, since no route answers `channels/<id>`.
+On connecting, `{DiscordCommands}` registers every static single-segment route
+as a global slash command, so `/roll sides:20` and `!roll --sides=20` are both
+the request `roll --sides=20`, answered as the interaction's reply or a reply to
+the message. Chatter is ignored, since no route answers
+`changes/posts/discord/<account>/<channel id>`.
 
 - `/uptime`: how long the bot has been connected
 - `/roll [sides]`: a die roll, six sides by default
@@ -19,14 +20,18 @@ message. Chatter is ignored, since no route answers `channels/<id>`.
 The token is `DISCORD_TOKEN`, read from the launch's environment or the secrets
 document `<Secrets/>` loads.
 -->
-<DiscordServer {CallOnReady}>
-<Router {HelpHandler}>
-	<Secrets/>
-	<Uptime/>
-	<Roll/>
-	<WhoAmI/>
-	<MessageCount/>
-	<FirstMessage/>
-	<GuildInfo/>
-</Router>
-</DiscordServer>
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
+<FsStore path="target/discord_commands" {(JsonTableStore, PackageTableStore)}>
+	<Router {HelpHandler}>
+		<Discord account=$entity:bot watch=["posts"] {(PostArrivals, DiscordCommands)}/>
+		<Uptime/>
+		<Roll/>
+		<WhoAmI/>
+		<MessageCount/>
+		<FirstMessage/>
+		<GuildInfo/>
+	</Router>
+</FsStore>
+</ChangeServer>

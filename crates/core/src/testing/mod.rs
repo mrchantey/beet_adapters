@@ -31,6 +31,7 @@ mod mock_secrets;
 mod mock_transport;
 mod task_suite;
 mod vendor_mock;
+mod vendor_threads_suite;
 
 pub use change_checks::*;
 pub use contract_checks::*;
@@ -41,3 +42,4 @@ use mock_secrets::*;
 pub use mock_transport::*;
 pub use task_suite::*;
 pub use vendor_mock::*;
+pub use vendor_threads_suite::*;

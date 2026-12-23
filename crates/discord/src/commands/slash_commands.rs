@@ -1,4 +1,4 @@
-//! [`SlashCommands`], a [`DiscordServer`]'s routes as Discord slash commands.
+//! [`SlashCommands`], a router's routes as Discord slash commands.
 use crate::prelude::*;
 use beet::prelude::*;
 use twilight_model::application::command::Command;
@@ -6,8 +6,9 @@ use twilight_model::application::command::CommandOptionType;
 use twilight_model::application::interaction::InteractionData;
 use twilight_model::application::interaction::application_command::CommandDataOption;
 use twilight_model::application::interaction::application_command::CommandOptionValue;
+use twilight_model::id::marker::ApplicationMarker;
 
-/// The slash commands a [`DiscordServer`]'s router answers: one per route
+/// The slash commands the router of a [`DiscordCommands`] answers: one per route
 /// with a static single-segment path, its description the route's and its
 /// options the route's own params. A command's invocation is the request
 /// [`Self::request`] builds, so `/roll sides:20` reaches `roll --sides=20`.
@@ -84,31 +85,27 @@ impl SlashCommands {
 		}
 	}
 
-	/// Register the commands of the router beneath `server` as `bot`'s global
-	/// commands, replacing whatever it registered before.
-	pub async fn register(
-		server: &AsyncEntity,
-		http: &DiscordHttpClient,
-		bot: &DiscordBot,
+	/// Register the commands of the nearest router above `tag` as the global
+	/// commands of `application`, replacing whatever it registered before.
+	pub(crate) async fn register(
+		tag: &AsyncEntity,
+		application: Id<ApplicationMarker>,
 	) -> Result {
-		let id = server.id();
-		let commands = server
-			.world()
-			.with_state::<(Query<&Children>, Query<&RouteTree>), _>(
-				move |(children, trees)| {
-					children
-						.iter_descendants(id)
-						.find_map(|entity| trees.get(entity).ok())
-						.map(Self::of_tree)
-						.unwrap_or_default()
-				},
-			)
-			.await;
+		let commands = tag
+			.with_state::<AncestorQuery<&RouteTree>, _>(|entity, trees| {
+				trees.get(entity).map(Self::of_tree)
+			})
+			.await?
+			.map_err(|_| {
+				bevyhow!("`<Discord/>` answers commands beneath a `<Router/>`")
+			})?;
 		let count = commands.len();
-		http.send(SetGlobalCommands::new(bot.application_id(), commands.0))
+		tag.get_cloned::<DiscordHttpClient>()
+			.await?
+			.send(SetGlobalCommands::new(application, commands.0))
 			.await?;
 		info!("discord: registered {count} slash commands");
-		Ok(())
+		OK
 	}
 
 	/// The request a slash command `interaction` makes, its name the path,
@@ -166,12 +163,15 @@ impl SlashCommands {
 mod test {
 	use crate::prelude::*;
 	use beet::prelude::*;
+	use beet_adapters_core::prelude::*;
 	use twilight_model::application::command::CommandOptionType;
 
 	/// The commands `examples/command_demo.bsx`'s router registers.
 	fn demo_commands() -> SlashCommands {
 		let mut app = App::new();
-		app.add_plugins((BeetPlugins, DiscordPlugin));
+		app.add_plugins(BeetPlugins)
+			.install_types::<AdaptersCorePlugin>()
+			.add_plugins(DiscordPlugin);
 		let world = app.world_mut();
 		BsxParser::spawn_checked(
 			world,

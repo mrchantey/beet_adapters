@@ -321,8 +321,19 @@ impl VendorAccount {
 			return OK;
 		};
 		let transport = VendorTransport::nearest(world, entity);
-		let account =
-			Self::new(tag.clone(), nearest_secrets(world, entity), transport)?;
+		// a declaration naming it answers first, ie a deploy's
+		// `<SecretBlock/>`, its absence here being signed out
+		let declared = StoredSecret::nearest(world, entity, tag.secret());
+		let secret = StoredSecret::new(
+			declared.store().clone(),
+			declared.secret().clone(),
+		);
+		let account = Self::new(
+			tag.clone(),
+			secret,
+			nearest_secrets(world, entity),
+			transport,
+		)?;
 		world.entity_mut(entity).insert(account);
 		ProductLanding::land_products(world, entity);
 		OK
@@ -330,13 +341,10 @@ impl VendorAccount {
 
 	fn new<T: Clone + VendorAccountProvider>(
 		tag: T,
+		secret: StoredSecret,
 		secrets: SecretStore,
 		transport: Option<ApiTransport>,
 	) -> Result<Self> {
-		let secret = StoredSecret::new(
-			secrets.clone(),
-			SecretRef::new(tag.secret().clone()),
-		);
 		let flow = |client: OAuthClient| {
 			let flow = OAuthFlow::new(client);
 			match &transport {
@@ -685,6 +693,33 @@ mod test {
 		account
 			.supports(VendorAccountAbility::GrantedScopes)
 			.xpect_false();
+	}
+
+	/// A key a deploy declares is read where the deploy put it.
+	#[beet::test]
+	async fn reads_a_declared_key() {
+		let mut world = AsyncPlugin.into_world();
+		let declared = StoredSecret::new(
+			holding("key-1").await,
+			SecretRef::new("BEETMANIA"),
+		);
+		let elsewhere = SecretStore::new(MemorySecretStore::default());
+		let stack = world.spawn(elsewhere).id();
+		world.spawn((
+			ChildOf(stack),
+			SecretName(BeetmaniaAccount::key().secret),
+			declared,
+		));
+		let entity =
+			world.spawn((ChildOf(stack), BeetmaniaAccount::key())).id();
+		world.flush();
+		let account =
+			world.entity(entity).get::<VendorAccount>().unwrap().clone();
+		account
+			.state()
+			.await
+			.unwrap()
+			.xpect_eq(VendorAccountState::Ready { granted: None });
 	}
 
 	#[beet::test]

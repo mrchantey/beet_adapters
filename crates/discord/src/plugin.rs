@@ -1,16 +1,20 @@
-//! The plugin registering every route action and reflect type this crate
+//! The plugin registering every tag, route action and reflect type this crate
 //! defines, so an entry resolves them by tag.
 use crate::prelude::*;
 use beet::prelude::*;
+use beet_adapters_core::prelude::*;
 
-/// This crate's types, registered so an entry resolves them by tag.
+/// This crate's types, registered so an entry resolves them by tag, and the
+/// core's.
 #[derive(Default)]
 pub struct DiscordPlugin;
 
 impl Plugin for DiscordPlugin {
 	fn build(&self, app: &mut App) {
-		app.register_type::<DiscordServer>()
-			.register_type::<DiscordHttpClient>()
+		app.install_types::<AdaptersCorePlugin>()
+			.register_type::<DiscordAccount>()
+			.register_type::<Discord>()
+			.register_type::<DiscordCommands>()
 			.register_type::<GuildInfo>()
 			.register_type::<Uptime>()
 			.register_type::<Roll>()
@@ -38,7 +42,7 @@ mod test {
 
 	#[beet::test]
 	fn chatbot_thread_loads() {
-		load(include_str!("../examples/templates/ChatbotThread.bsx"));
+		load(include_str!("../examples/templates/VendorThread.bsx"));
 	}
 
 	#[beet::test]
@@ -97,6 +101,6 @@ mod test {
 		(&config).xpect_contains("/beet-discord-chatbot/dev/discord-token");
 		(&config).xpect_contains("/beet-discord-chatbot/dev/openai-api-key");
 		// the box boots the bot, its route the one the unit dispatches
-		config.xpect_contains("app --server=discord serve");
+		config.xpect_contains("app --server=changes serve");
 	}
 }

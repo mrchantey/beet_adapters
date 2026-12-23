@@ -1,5 +1,5 @@
 //! The commands `examples/command_demo.bsx` serves, each a route a
-//! [`DiscordServer`] registers as a slash command and answers to `!<name>`.
+//! [`DiscordCommands`] registers as a slash command and answers to `!<name>`.
 use crate::prelude::*;
 use beet::prelude::*;
 
@@ -8,7 +8,10 @@ use beet::prelude::*;
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn Uptime(cx: ActionContext<Request>) -> Result<MediaBytes> {
-	let bot = cx.caller.get_in_ancestors_cloned::<DiscordBot>().await?;
+	let bot = DiscordArrival::expect(&cx.input, "uptime")?
+		.tag()
+		.get_cloned::<DiscordBot>()
+		.await?;
 	let secs = bot.connected().elapsed().as_secs();
 	MediaBytes::new_markdown(format!(
 		"⏱️ up {}h {}m {}s",
@@ -58,7 +61,7 @@ pub async fn MessageCount(cx: ActionContext<Request>) -> Result<MediaBytes> {
 	let channel = DiscordArrival::expect(&cx.input, "count")?
 		.channel_id()
 		.ok_or_else(|| bevyhow!("the request names no channel"))?;
-	let count = DiscordHttpClient::of(&cx.caller)
+	let count = DiscordHttpClient::of(&cx.caller, &cx.input)
 		.await?
 		.count_messages(channel)
 		.await?;
@@ -74,10 +77,11 @@ pub async fn FirstMessage(cx: ActionContext<Request>) -> Result<MediaBytes> {
 	let channel = DiscordArrival::expect(&cx.input, "first")?
 		.channel_id()
 		.ok_or_else(|| bevyhow!("the request names no channel"))?;
-	let message = DiscordHttpClient::of(&cx.caller)
+	let message = DiscordHttpClient::of(&cx.caller, &cx.input)
 		.await?
 		.get_first_message(channel)
-		.await?;
+		.await?
+		.ok_or_else(|| bevyhow!("nothing was ever said here"))?;
 	MediaBytes::new_markdown(format!(
 		"📜 the first message, by **{}**:\n> {}",
 		message.author.name, message.content

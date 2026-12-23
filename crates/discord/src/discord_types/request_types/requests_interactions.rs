@@ -9,6 +9,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 use twilight_model::application::command::Command as ApplicationCommand;
 use twilight_model::application::command::permissions::GuildCommandPermissions;
+use twilight_model::channel::message::AllowedMentions;
 use twilight_model::channel::message::Message;
 use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::embed::Embed;
@@ -46,23 +47,18 @@ impl GetOriginalInteractionResponse {
 impl IntoDiscordRequest for GetOriginalInteractionResponse {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}/messages/@original",
 			self.application_id, self.interaction_token
 		);
-		let route_key =
-			"GET /webhooks/interaction/messages/@original".to_string();
+		let action = "GET /webhooks/interaction/messages/@original".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -90,24 +86,22 @@ impl DeleteOriginalInteractionResponse {
 impl IntoDiscordRequest for DeleteOriginalInteractionResponse {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}/messages/@original",
 			self.application_id, self.interaction_token
 		);
-		let route_key =
+		let action =
 			"DELETE /webhooks/interaction/messages/@original".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -131,6 +125,8 @@ pub struct CreateFollowup {
 	pub components: Option<Vec<Component>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub flags: Option<u64>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub allowed_mentions: Option<AllowedMentions>,
 }
 
 impl CreateFollowup {
@@ -144,12 +140,19 @@ impl CreateFollowup {
 			content: None,
 			embeds: None,
 			components: None,
+			allowed_mentions: None,
 			flags: None,
 		}
 	}
 
 	pub fn content(mut self, text: impl Into<String>) -> Self {
 		self.content = Some(text.into());
+		self
+	}
+
+	/// Who the message may ring, everybody it names where unset.
+	pub fn allowed_mentions(mut self, allowed: AllowedMentions) -> Self {
+		self.allowed_mentions = Some(allowed);
 		self
 	}
 
@@ -172,22 +175,18 @@ impl CreateFollowup {
 impl IntoDiscordRequest for CreateFollowup {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}",
 			self.application_id, self.interaction_token
 		);
-		let route_key = "POST /webhooks/interaction".to_string();
+		let action = "POST /webhooks/interaction".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -218,22 +217,18 @@ impl GetFollowup {
 impl IntoDiscordRequest for GetFollowup {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}/messages/{}",
 			self.application_id, self.interaction_token, self.message_id
 		);
-		let route_key = "GET /webhooks/interaction/messages".to_string();
+		let action = "GET /webhooks/interaction/messages".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -291,22 +286,18 @@ impl UpdateFollowup {
 impl IntoDiscordRequest for UpdateFollowup {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}/messages/{}",
 			self.application_id, self.interaction_token, self.message_id
 		);
-		let route_key = "PATCH /webhooks/interaction/messages".to_string();
+		let action = "PATCH /webhooks/interaction/messages".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -337,23 +328,21 @@ impl DeleteFollowup {
 impl IntoDiscordRequest for DeleteFollowup {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}/messages/{}",
 			self.application_id, self.interaction_token, self.message_id
 		);
-		let route_key = "DELETE /webhooks/interaction/messages".to_string();
+		let action = "DELETE /webhooks/interaction/messages".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -377,22 +366,16 @@ impl GetGlobalCommands {
 impl IntoDiscordRequest for GetGlobalCommands {
 	type Output = Vec<ApplicationCommand>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("applications/{}/commands", self.application_id);
-		let route_key =
+		let action =
 			format!("GET /applications/{}/commands", self.application_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<ApplicationCommand>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -420,25 +403,19 @@ impl GetGlobalCommand {
 impl IntoDiscordRequest for GetGlobalCommand {
 	type Output = ApplicationCommand;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/commands/{}",
 			self.application_id, self.command_id
 		);
-		let route_key =
+		let action =
 			format!("GET /applications/{}/commands", self.application_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<ApplicationCommand, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -466,24 +443,22 @@ impl DeleteGlobalCommand {
 impl IntoDiscordRequest for DeleteGlobalCommand {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/commands/{}",
 			self.application_id, self.command_id
 		);
-		let route_key =
+		let action =
 			format!("DELETE /applications/{}/commands", self.application_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -514,27 +489,21 @@ impl GetGuildCommands {
 impl IntoDiscordRequest for GetGuildCommands {
 	type Output = Vec<ApplicationCommand>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/guilds/{}/commands",
 			self.application_id, self.guild_id
 		);
-		let route_key = format!(
+		let action = format!(
 			"GET /applications/{}/guilds/{}/commands",
 			self.application_id, self.guild_id
 		);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<ApplicationCommand>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -565,27 +534,21 @@ impl GetGuildCommand {
 impl IntoDiscordRequest for GetGuildCommand {
 	type Output = ApplicationCommand;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/guilds/{}/commands/{}",
 			self.application_id, self.guild_id, self.command_id
 		);
-		let route_key = format!(
+		let action = format!(
 			"GET /applications/{}/guilds/{}/commands",
 			self.application_id, self.guild_id
 		);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<ApplicationCommand, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -616,26 +579,24 @@ impl DeleteGuildCommand {
 impl IntoDiscordRequest for DeleteGuildCommand {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/guilds/{}/commands/{}",
 			self.application_id, self.guild_id, self.command_id
 		);
-		let route_key = format!(
+		let action = format!(
 			"DELETE /applications/{}/guilds/{}/commands",
 			self.application_id, self.guild_id
 		);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -669,27 +630,21 @@ impl GetCommandPermissions {
 impl IntoDiscordRequest for GetCommandPermissions {
 	type Output = GuildCommandPermissions;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/guilds/{}/commands/{}/permissions",
 			self.application_id, self.guild_id, self.command_id
 		);
-		let route_key = format!(
+		let action = format!(
 			"GET /applications/{}/guilds/{}/commands/permissions",
 			self.application_id, self.guild_id
 		);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<GuildCommandPermissions, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -717,27 +672,21 @@ impl GetGuildCommandPermissions {
 impl IntoDiscordRequest for GetGuildCommandPermissions {
 	type Output = Vec<GuildCommandPermissions>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/guilds/{}/commands/permissions",
 			self.application_id, self.guild_id
 		);
-		let route_key = format!(
+		let action = format!(
 			"GET /applications/{}/guilds/{}/commands/permissions",
 			self.application_id, self.guild_id
 		);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<GuildCommandPermissions>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -762,10 +711,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "webhooks/100/tok123/messages/@original");
-		assert_eq!(
-			req.route_key,
-			"GET /webhooks/interaction/messages/@original"
-		);
+		assert_eq!(req.action, "GET /webhooks/interaction/messages/@original");
 		assert!(matches!(req.method, HttpMethod::Get));
 		assert!(matches!(req.body, RequestBody::None));
 	}
@@ -777,7 +723,7 @@ mod tests {
 			.unwrap();
 		assert_eq!(req.path, "webhooks/100/tok123/messages/@original");
 		assert_eq!(
-			req.route_key,
+			req.action,
 			"DELETE /webhooks/interaction/messages/@original"
 		);
 		assert!(matches!(req.method, HttpMethod::Delete));
@@ -794,7 +740,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "webhooks/100/tok123");
-		assert_eq!(req.route_key, "POST /webhooks/interaction");
+		assert_eq!(req.action, "POST /webhooks/interaction");
 		assert!(matches!(req.method, HttpMethod::Post));
 		match &req.body {
 			RequestBody::Json(v) => {
@@ -827,7 +773,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "webhooks/100/tok123/messages/400");
-		assert_eq!(req.route_key, "GET /webhooks/interaction/messages");
+		assert_eq!(req.action, "GET /webhooks/interaction/messages");
 		assert!(matches!(req.method, HttpMethod::Get));
 		assert!(matches!(req.body, RequestBody::None));
 	}
@@ -839,7 +785,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "webhooks/100/tok123/messages/400");
-		assert_eq!(req.route_key, "PATCH /webhooks/interaction/messages");
+		assert_eq!(req.action, "PATCH /webhooks/interaction/messages");
 		assert!(matches!(req.method, HttpMethod::Patch));
 		match &req.body {
 			RequestBody::Json(v) => {
@@ -855,7 +801,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "webhooks/100/tok123/messages/400");
-		assert_eq!(req.route_key, "DELETE /webhooks/interaction/messages");
+		assert_eq!(req.action, "DELETE /webhooks/interaction/messages");
 		assert!(matches!(req.method, HttpMethod::Delete));
 		assert!(matches!(req.body, RequestBody::None));
 	}
@@ -868,7 +814,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "applications/100/commands");
-		assert_eq!(req.route_key, "GET /applications/100/commands");
+		assert_eq!(req.action, "GET /applications/100/commands");
 		assert!(matches!(req.method, HttpMethod::Get));
 		assert!(matches!(req.body, RequestBody::None));
 	}
@@ -879,7 +825,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "applications/100/commands/300");
-		assert_eq!(req.route_key, "GET /applications/100/commands");
+		assert_eq!(req.action, "GET /applications/100/commands");
 		assert!(matches!(req.method, HttpMethod::Get));
 	}
 
@@ -889,7 +835,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "applications/100/commands/300");
-		assert_eq!(req.route_key, "DELETE /applications/100/commands");
+		assert_eq!(req.action, "DELETE /applications/100/commands");
 		assert!(matches!(req.method, HttpMethod::Delete));
 		assert!(matches!(req.body, RequestBody::None));
 	}
@@ -902,7 +848,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "applications/100/guilds/200/commands");
-		assert_eq!(req.route_key, "GET /applications/100/guilds/200/commands");
+		assert_eq!(req.action, "GET /applications/100/guilds/200/commands");
 		assert!(matches!(req.method, HttpMethod::Get));
 	}
 
@@ -912,7 +858,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "applications/100/guilds/200/commands/300");
-		assert_eq!(req.route_key, "GET /applications/100/guilds/200/commands");
+		assert_eq!(req.action, "GET /applications/100/guilds/200/commands");
 	}
 
 	#[beet::test]
@@ -921,10 +867,7 @@ mod tests {
 			.into_discord_request()
 			.unwrap();
 		assert_eq!(req.path, "applications/100/guilds/200/commands/300");
-		assert_eq!(
-			req.route_key,
-			"DELETE /applications/100/guilds/200/commands"
-		);
+		assert_eq!(req.action, "DELETE /applications/100/guilds/200/commands");
 		assert!(matches!(req.method, HttpMethod::Delete));
 		assert!(matches!(req.body, RequestBody::None));
 	}
@@ -941,7 +884,7 @@ mod tests {
 			"applications/100/guilds/200/commands/300/permissions"
 		);
 		assert_eq!(
-			req.route_key,
+			req.action,
 			"GET /applications/100/guilds/200/commands/permissions"
 		);
 		assert!(matches!(req.method, HttpMethod::Get));
@@ -958,7 +901,7 @@ mod tests {
 			"applications/100/guilds/200/commands/permissions"
 		);
 		assert_eq!(
-			req.route_key,
+			req.action,
 			"GET /applications/100/guilds/200/commands/permissions"
 		);
 		assert!(matches!(req.method, HttpMethod::Get));

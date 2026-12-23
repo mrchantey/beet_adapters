@@ -44,17 +44,23 @@ A live deploy needs AWS credentials in the environment, plus `tofu` and
 		<SecretBlock bx:ref="discord_token" label="DISCORD_TOKEN" env="DISCORD_TOKEN" note="the bot's Discord token"/>
 		<SecretBlock bx:ref="openai_api_key" label="OPENAI_API_KEY" env="OPENAI_API_KEY" note="the chat model's api key"/>
 		<!-- the bot, the box's boot route -->
-		<Route path="serve" {DiscordServer}>
-			<Router>
-				<FsStore path="target/chatbot" {JsonTableStore}>
-					<Route path="channels/:channel" {ThreadRoute{source:Document("templates/ChatbotThread.bsx"), message:"{author}: {content}"}}/>
-				</FsStore>
-			</Router>
+		<Route path="serve" {ChangeServer}>
+			<DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
+			<FsStore path="target/discord" {(JsonTableStore, PackageTableStore)}>
+				<Router>
+					<Discord account=$entity:bot watch=["posts"] {PostArrivals}/>
+					<Route path="changes/posts/:product/:account/:thread" {(
+						VendorThreadRoute,
+						MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+						HoldThread{source:Document("templates/VendorThread.bsx")}
+					)}/>
+				</Router>
+			</FsStore>
 		</Route>
 		<Group bx:ref="deploy_up">
 			<!-- the bot alone booted: a box boots http unless its bootstrap
 			     names its servers -->
-			<LightsailBlock exec_route="serve" bootstrap={server:ServerFilter(["discord"])} {ReadsSecrets([$entity:discord_token, $entity:openai_api_key])}/>
+			<LightsailBlock exec_route="serve" bootstrap={server:ServerFilter(["changes"])} {ReadsSecrets([$entity:discord_token, $entity:openai_api_key])}/>
 			<!-- the public repo every release is published into -->
 			<S3BucketBlock label="package" {PackageStoreBlock}/>
 			<!-- the ssh authority the box trusts, before the apply that boots it -->

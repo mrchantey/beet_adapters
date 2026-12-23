@@ -6,8 +6,7 @@ use twilight_model::guild::Guild;
 /// Describe a Discord server: its name, owner, members and channels.
 ///
 /// The guild named by `id`, else the one the request arrived in
-/// ([`DiscordArrival`]). Reaches Discord through the nearest
-/// [`DiscordHttpClient`].
+/// ([`DiscordArrival`]). Reaches Discord by [`DiscordHttpClient::of`].
 #[action(route = "guild-info")]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
@@ -26,26 +25,22 @@ pub async fn GuildInfo(
 				bevyhow!("a direct message has no guild, so name one with --id")
 			})?,
 	};
-	let guild = DiscordHttpClient::of(&cx.caller)
-		.await?
-		.send(GetGuild::new(guild_id).with_counts(true))
-		.await?;
-	MediaBytes::new_markdown(GuildInfo::describe(&guild)).xok()
+	let http = DiscordHttpClient::of(&cx.caller, &cx.input).await?;
+	let guild = http.send(GetGuild::new(guild_id).with_counts(true)).await?;
+	let channels = http.send(GetGuildChannels::new(guild_id)).await?;
+	MediaBytes::new_markdown(GuildInfo::describe(&guild, channels.len())).xok()
 }
 
 impl GuildInfo {
 	/// `guild` as markdown.
-	fn describe(guild: &Guild) -> String {
+	fn describe(guild: &Guild, channels: usize) -> String {
 		let members = guild
 			.approximate_member_count
 			.map(|count| count.to_string())
 			.unwrap_or_else(|| "unknown".into());
 		format!(
-			"**{}**\n- id: {}\n- owner: <@{}>\n- members: {members}\n- channels: {}",
-			guild.name,
-			guild.id,
-			guild.owner_id,
-			guild.channels.len(),
+			"**{}**\n- id: {}\n- owner: <@{}>\n- members: {members}\n- channels: {channels}",
+			guild.name, guild.id, guild.owner_id,
 		)
 	}
 }

@@ -24,7 +24,7 @@ What differs from Beet's conventions:
 
 ### Discord
 
-- The wire types are `twilight-model`'s, imported from it directly. Only the gateway and rest client live here (`crates/discord/src/discord_io`), never a twilight client crate, which would bring tokio.
+- The wire types are `twilight-model`'s, imported from it directly. The gateway (`crates/discord/src/gateway.rs`) and the rest client (`client.rs`) are this crate's own, never a twilight client crate, which would bring tokio.
 
 ## Commands
 

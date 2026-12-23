@@ -1,27 +1,33 @@
 <!--
 A chat bot: every message the bot is addressed by, in a direct message, a
-mention or a channel named after it, is a conversation the router answers.
-Run it through this repo's binary:
+mention, a reply to it or a channel named after it, is a turn of a thread held
+open per channel. Run it through this repo's binary:
 
     just cli --entry=crates/discord/examples/chatbot.bsx
 
-`{DiscordServer}` turns each such message into `POST channels/<channel id>`
-with its `content` and `author` as params. The route is a `{ThreadRoute}`: it
-builds `templates/ChatbotThread.bsx` for the request, enters the thread its
-store path names (one per channel), posts the message and answers the agent's
-reply back into the channel. The threads are rows under `discord/` in the json
-file `{JsonTableStore}` keeps under `target/chatbot`, so a channel's
-conversation survives a restart.
+`watch=["posts"]` holds the bot's gateway open, landing each message as it is
+said, and asks for what was said while it was closed. `{PostArrivals}` sends
+what is said to the bot to `changes/posts/discord/<account>/<channel id>`, where
+the route mounts the channel's thread, holds it open as
+`templates/VendorThread.bsx` and sends what the agent says back. The threads
+and the feed's place are kept under `target/discord`, so a conversation
+survives a restart.
 
 The bot's token is `DISCORD_TOKEN`, the model's `OPENAI_API_KEY`, each read
 from the launch's environment or the secrets document `<Secrets/>` loads
 (`crates/discord/examples/secrets.toml`, beside this entry).
 -->
-<DiscordServer {CallOnReady}>
-<Router>
-	<Secrets/>
-	<FsStore path="target/chatbot" {JsonTableStore}>
-		<Route path="channels/:channel" {ThreadRoute{source:Document("templates/ChatbotThread.bsx"), message:"{author}: {content}"}}/>
-	</FsStore>
-</Router>
-</DiscordServer>
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
+<FsStore path="target/discord" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Discord account=$entity:bot watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

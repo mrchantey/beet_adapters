@@ -1,15 +1,22 @@
 <!--
-Discord's rest api as cli commands, no gateway: each route a call of the
-bot's `{DiscordHttpClient}`. Run it through this repo's binary:
+A bot's channels as cli commands, no gateway: the reads of `vendor-threads`,
+and a route of its own reaching Discord through the same tag. Run it through
+this repo's binary:
 
+    just cli --entry=crates/discord/examples/http_api.bsx vendor-threads/list
+    just cli --entry=crates/discord/examples/http_api.bsx vendor-threads/history --thread=<channel id>
     just cli --entry=crates/discord/examples/http_api.bsx guild-info --id=<guild id>
+    just cli --entry=crates/discord/examples/http_api.bsx accounts/check
 
 The token is `DISCORD_TOKEN`, read from the launch's environment or the secrets
 document `<Secrets/>` loads.
 -->
-<CliServer {(CallOnReady, DiscordHttpClient)}>
+<CliServer {CallOnReady}>
+<Secrets/>
+<DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
 <Router {(RequestLogger, HelpHandler)}>
-	<Secrets/>
+	<VendorAccountRoutes/>
+	<Discord account=$entity:bot verbs=["vendor-threads"]/>
 	<GuildInfo/>
 </Router>
 </CliServer>

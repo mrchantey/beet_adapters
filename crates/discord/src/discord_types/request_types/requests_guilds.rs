@@ -2,7 +2,7 @@
 //!
 //! Each struct stores the data needed for one API call and implements
 //! [`IntoDiscordRequest`] so it can be dispatched via
-//! [`DiscordHttpClient::send`](crate::discord_io::DiscordHttpClient::send).
+//! [`DiscordHttpClient::send`](DiscordHttpClient::send).
 
 use crate::prelude::*;
 use beet::prelude::*;
@@ -41,20 +41,18 @@ impl DeleteGuild {
 impl IntoDiscordRequest for DeleteGuild {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}", self.guild_id);
-		let route_key = format!("DELETE /guilds/{}", self.guild_id);
+		let action = format!("DELETE /guilds/{}", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- UpdateGuild ----------------------------------------------------------
@@ -176,19 +174,15 @@ impl UpdateGuild {
 impl IntoDiscordRequest for UpdateGuild {
 	type Output = Guild;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}", self.guild_id);
-		let route_key = format!("PATCH /guilds/{}", self.guild_id);
+		let action = format!("PATCH /guilds/{}", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Guild, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -207,20 +201,18 @@ impl LeaveGuild {
 impl IntoDiscordRequest for LeaveGuild {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("users/@me/guilds/{}", self.guild_id);
-		let route_key = format!("DELETE /users/@me/guilds/{}", self.guild_id);
+		let action = format!("DELETE /users/@me/guilds/{}", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- CreateGuildChannel ---------------------------------------------------
@@ -318,19 +310,15 @@ impl CreateGuildChannel {
 impl IntoDiscordRequest for CreateGuildChannel {
 	type Output = Channel;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/channels", self.guild_id);
-		let route_key = format!("POST /guilds/{}/channels", self.guild_id);
+		let action = format!("POST /guilds/{}/channels", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Channel, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -349,19 +337,15 @@ impl GetGuildPreview {
 impl IntoDiscordRequest for GetGuildPreview {
 	type Output = GuildPreview;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/preview", self.guild_id);
-		let route_key = format!("GET /guilds/{}/preview", self.guild_id);
+		let action = format!("GET /guilds/{}/preview", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<GuildPreview, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -380,21 +364,15 @@ impl GetGuildWebhooks {
 impl IntoDiscordRequest for GetGuildWebhooks {
 	type Output = Vec<serde_json::Value>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/webhooks", self.guild_id);
-		let route_key = format!("GET /guilds/{}/webhooks", self.guild_id);
+		let action = format!("GET /guilds/{}/webhooks", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<serde_json::Value>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -437,7 +415,7 @@ impl GetGuildMembers {
 impl IntoDiscordRequest for GetGuildMembers {
 	type Output = Vec<Member>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let mut query_parts = Vec::new();
 		if let Some(limit) = self.limit {
 			query_parts.push(format!("limit={}", limit));
@@ -451,17 +429,13 @@ impl IntoDiscordRequest for GetGuildMembers {
 			format!("?{}", query_parts.join("&"))
 		};
 		let path = format!("guilds/{}/members{}", self.guild_id, query);
-		let route_key = format!("GET /guilds/{}/members", self.guild_id);
+		let action = format!("GET /guilds/{}/members", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Member>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -494,24 +468,20 @@ impl SearchGuildMembers {
 impl IntoDiscordRequest for SearchGuildMembers {
 	type Output = Vec<Member>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let mut query_parts = vec![format!("query={}", self.query)];
 		if let Some(limit) = self.limit {
 			query_parts.push(format!("limit={}", limit));
 		}
 		let qs = format!("?{}", query_parts.join("&"));
 		let path = format!("guilds/{}/members/search{}", self.guild_id, qs);
-		let route_key = format!("GET /guilds/{}/members/search", self.guild_id);
+		let action = format!("GET /guilds/{}/members/search", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Member>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -533,19 +503,15 @@ impl GetGuildMember {
 impl IntoDiscordRequest for GetGuildMember {
 	type Output = Member;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/members/{}", self.guild_id, self.user_id);
-		let route_key = format!("GET /guilds/{}/members", self.guild_id);
+		let action = format!("GET /guilds/{}/members", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Member, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -567,20 +533,18 @@ impl RemoveGuildMember {
 impl IntoDiscordRequest for RemoveGuildMember {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/members/{}", self.guild_id, self.user_id);
-		let route_key = format!("DELETE /guilds/{}/members", self.guild_id);
+		let action = format!("DELETE /guilds/{}/members", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- UpdateGuildMember ----------------------------------------------------
@@ -663,19 +627,15 @@ impl UpdateGuildMember {
 impl IntoDiscordRequest for UpdateGuildMember {
 	type Output = Member;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/members/{}", self.guild_id, self.user_id);
-		let route_key = format!("PATCH /guilds/{}/members", self.guild_id);
+		let action = format!("PATCH /guilds/{}/members", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Member, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -708,19 +668,15 @@ impl UpdateCurrentMember {
 impl IntoDiscordRequest for UpdateCurrentMember {
 	type Output = Member;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/members/@me", self.guild_id);
-		let route_key = format!("PATCH /guilds/{}/members/@me", self.guild_id);
+		let action = format!("PATCH /guilds/{}/members/@me", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Member, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -751,23 +707,21 @@ impl AddGuildMemberRole {
 impl IntoDiscordRequest for AddGuildMemberRole {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"guilds/{}/members/{}/roles/{}",
 			self.guild_id, self.user_id, self.role_id
 		);
-		let route_key = format!("PUT /guilds/{}/members/roles", self.guild_id);
+		let action = format!("PUT /guilds/{}/members/roles", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- RemoveGuildMemberRole ------------------------------------------------
@@ -797,24 +751,21 @@ impl RemoveGuildMemberRole {
 impl IntoDiscordRequest for RemoveGuildMemberRole {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"guilds/{}/members/{}/roles/{}",
 			self.guild_id, self.user_id, self.role_id
 		);
-		let route_key =
-			format!("DELETE /guilds/{}/members/roles", self.guild_id);
+		let action = format!("DELETE /guilds/{}/members/roles", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -836,19 +787,15 @@ impl GetGuildRoles {
 impl IntoDiscordRequest for GetGuildRoles {
 	type Output = Vec<Role>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/roles", self.guild_id);
-		let route_key = format!("GET /guilds/{}/roles", self.guild_id);
+		let action = format!("GET /guilds/{}/roles", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Role>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -917,19 +864,15 @@ impl CreateGuildRole {
 impl IntoDiscordRequest for CreateGuildRole {
 	type Output = Role;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/roles", self.guild_id);
-		let route_key = format!("POST /guilds/{}/roles", self.guild_id);
+		let action = format!("POST /guilds/{}/roles", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Role, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -951,20 +894,18 @@ impl DeleteGuildRole {
 impl IntoDiscordRequest for DeleteGuildRole {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/roles/{}", self.guild_id, self.role_id);
-		let route_key = format!("DELETE /guilds/{}/roles", self.guild_id);
+		let action = format!("DELETE /guilds/{}/roles", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- UpdateGuildRole ------------------------------------------------------
@@ -1035,19 +976,15 @@ impl UpdateGuildRole {
 impl IntoDiscordRequest for UpdateGuildRole {
 	type Output = Role;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/roles/{}", self.guild_id, self.role_id);
-		let route_key = format!("PATCH /guilds/{}/roles", self.guild_id);
+		let action = format!("PATCH /guilds/{}/roles", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Role, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1098,7 +1035,7 @@ impl GetGuildBans {
 impl IntoDiscordRequest for GetGuildBans {
 	type Output = Vec<Ban>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let mut query_parts = Vec::new();
 		if let Some(limit) = self.limit {
 			query_parts.push(format!("limit={}", limit));
@@ -1115,17 +1052,13 @@ impl IntoDiscordRequest for GetGuildBans {
 			format!("?{}", query_parts.join("&"))
 		};
 		let path = format!("guilds/{}/bans{}", self.guild_id, query);
-		let route_key = format!("GET /guilds/{}/bans", self.guild_id);
+		let action = format!("GET /guilds/{}/bans", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Ban>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1147,19 +1080,15 @@ impl GetGuildBan {
 impl IntoDiscordRequest for GetGuildBan {
 	type Output = Ban;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/bans/{}", self.guild_id, self.user_id);
-		let route_key = format!("GET /guilds/{}/bans", self.guild_id);
+		let action = format!("GET /guilds/{}/bans", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Ban, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1195,9 +1124,9 @@ impl CreateGuildBan {
 impl IntoDiscordRequest for CreateGuildBan {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/bans/{}", self.guild_id, self.user_id);
-		let route_key = format!("PUT /guilds/{}/bans", self.guild_id);
+		let action = format!("PUT /guilds/{}/bans", self.guild_id);
 		let body = if self.delete_message_seconds.is_some() {
 			json_body(&self)?
 		} else {
@@ -1206,14 +1135,12 @@ impl IntoDiscordRequest for CreateGuildBan {
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- DeleteGuildBan -------------------------------------------------------
@@ -1234,20 +1161,18 @@ impl DeleteGuildBan {
 impl IntoDiscordRequest for DeleteGuildBan {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/bans/{}", self.guild_id, self.user_id);
-		let route_key = format!("DELETE /guilds/{}/bans", self.guild_id);
+		let action = format!("DELETE /guilds/{}/bans", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -1293,17 +1218,13 @@ impl Default for UpdateCurrentUser {
 impl IntoDiscordRequest for UpdateCurrentUser {
 	type Output = User;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path: "users/@me".to_string(),
-			route_key: "PATCH /users/@me".to_string(),
+			action: "PATCH /users/@me".to_string(),
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<User, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1322,20 +1243,15 @@ impl GetCurrentUserGuildMember {
 impl IntoDiscordRequest for GetCurrentUserGuildMember {
 	type Output = Member;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("users/@me/guilds/{}/member", self.guild_id);
-		let route_key =
-			format!("GET /users/@me/guilds/{}/member", self.guild_id);
+		let action = format!("GET /users/@me/guilds/{}/member", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Member, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1348,19 +1264,13 @@ pub struct GetCurrentUserConnections;
 impl IntoDiscordRequest for GetCurrentUserConnections {
 	type Output = Vec<Connection>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path: "users/@me/connections".to_string(),
-			route_key: "GET /users/@me/connections".to_string(),
+			action: "GET /users/@me/connections".to_string(),
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<Connection>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1379,18 +1289,17 @@ impl CreatePrivateChannel {
 impl IntoDiscordRequest for CreatePrivateChannel {
 	type Output = Channel;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path: "users/@me/channels".to_string(),
-			route_key: "POST /users/@me/channels".to_string(),
+			action: "POST /users/@me/channels".to_string(),
 			body: json_body(&self)?,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<Channel, DiscordJsonError> {
-		parse_json(bytes)
-	}
+	/// The channel there is, or a new one.
+	fn resend(&self) -> Option<Resend> { Some(Resend::Safe) }
 }
 
 // ---- GetUser --------------------------------------------------------------
@@ -1408,19 +1317,15 @@ impl GetUser {
 impl IntoDiscordRequest for GetUser {
 	type Output = User;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("users/{}", self.user_id);
-		let route_key = format!("GET /users/{}", self.user_id);
+		let action = format!("GET /users/{}", self.user_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<User, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1463,7 +1368,7 @@ impl GetGuildPruneCount {
 impl IntoDiscordRequest for GetGuildPruneCount {
 	type Output = GuildPrune;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let mut query_parts = Vec::new();
 		if let Some(days) = self.days {
 			query_parts.push(format!("days={}", days));
@@ -1479,17 +1384,13 @@ impl IntoDiscordRequest for GetGuildPruneCount {
 			format!("?{}", query_parts.join("&"))
 		};
 		let path = format!("guilds/{}/prune{}", self.guild_id, query);
-		let route_key = format!("GET /guilds/{}/prune", self.guild_id);
+		let action = format!("GET /guilds/{}/prune", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<GuildPrune, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1540,19 +1441,15 @@ impl CreateGuildPrune {
 impl IntoDiscordRequest for CreateGuildPrune {
 	type Output = GuildPrune;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/prune", self.guild_id);
-		let route_key = format!("POST /guilds/{}/prune", self.guild_id);
+		let action = format!("POST /guilds/{}/prune", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<GuildPrune, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1571,21 +1468,15 @@ impl GetGuildIntegrations {
 impl IntoDiscordRequest for GetGuildIntegrations {
 	type Output = Vec<serde_json::Value>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/integrations", self.guild_id);
-		let route_key = format!("GET /guilds/{}/integrations", self.guild_id);
+		let action = format!("GET /guilds/{}/integrations", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<serde_json::Value>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1613,22 +1504,19 @@ impl DeleteGuildIntegration {
 impl IntoDiscordRequest for DeleteGuildIntegration {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"guilds/{}/integrations/{}",
 			self.guild_id, self.integration_id
 		);
-		let route_key =
-			format!("DELETE /guilds/{}/integrations", self.guild_id);
+		let action = format!("DELETE /guilds/{}/integrations", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }

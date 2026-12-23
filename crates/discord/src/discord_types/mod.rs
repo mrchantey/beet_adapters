@@ -2,13 +2,9 @@
 //! `twilight-model`.
 mod custom;
 pub use custom::*;
-mod events;
-pub use events::*;
 mod ext;
 pub use ext::*;
-mod tw_gateway;
-pub use tw_gateway::*;
-mod tw_http;
-pub use tw_http::*;
+mod gateway_wire;
+pub use gateway_wire::*;
 mod request_types;
 pub use request_types::*;

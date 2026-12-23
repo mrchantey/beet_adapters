@@ -807,7 +807,6 @@ dependencies = [
 name = "beet_adapters_discord"
 version = "0.1.0"
 dependencies = [
- "async-lock",
  "beet",
  "beet_adapters_core",
  "extend",

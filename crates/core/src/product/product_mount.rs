@@ -55,6 +55,9 @@ impl ProductMount {
 		});
 	}
 
+	/// The product's tag, for what a scene spreads beside it.
+	pub fn tag(&self) -> &AsyncEntity { &self.tag }
+
 	/// # Errors
 	/// Errors for a product worked through a browser.
 	pub fn account(&self) -> Result<&VendorAccount> {
@@ -129,12 +132,26 @@ impl ProductMount {
 		audience: Audience,
 		reader: impl ReplyReader,
 	) -> Result<ApiClient> {
-		let account = self.account()?;
-		let client =
-			ApiClient::new(self.product, base, account.auth(audience), reader);
+		let auth = self.account()?.auth(audience);
+		self.transported(ApiClient::new(self.product, base, auth, reader))
+	}
+
+	/// A client handed no credential, for an address the vendor signed itself,
+	/// ie a link to a file.
+	pub fn open_api(
+		&self,
+		base: Url,
+		reader: impl ReplyReader,
+	) -> Result<ApiClient> {
+		let auth = Arc::new(NoAuth);
+		self.transported(ApiClient::new(self.product, base, auth, reader))
+	}
+
+	/// `client`, sent through the product's own transport or its account's.
+	fn transported(&self, client: ApiClient) -> Result<ApiClient> {
 		match &self.transport {
 			Some(transport) => client.with_transport(transport.clone()),
-			None => account.transported(client),
+			None => self.account()?.transported(client),
 		}
 		.xok()
 	}

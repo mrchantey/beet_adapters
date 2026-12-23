@@ -2,15 +2,12 @@
 //!
 //! Each struct stores the data needed for one API call and implements
 //! [`IntoDiscordRequest`] so it can be dispatched via
-//! [`DiscordHttpClient::send`](crate::discord_io::DiscordHttpClient::send).
-//!
-//! Helper utilities ([`json_body`], [`parse_json`], [`parse_empty`], …) live
-//! in [`super::custom`] and are used here to keep implementations DRY.
-
+//! [`DiscordHttpClient::send`].
 use crate::prelude::*;
 use beet::prelude::*;
 use twilight_model::application::command::Command as ApplicationCommand;
 use twilight_model::channel::Channel;
+use twilight_model::channel::message::AllowedMentions;
 use twilight_model::channel::message::Message;
 use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::embed::Embed;
@@ -33,7 +30,11 @@ use twilight_model::user::CurrentUserGuild;
 
 /// Create a message in a channel.
 ///
+/// It rings whoever its content mentions, or only those its
+/// [`allowed_mentions`](Self::allowed_mentions) name where it is given any.
+///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -42,7 +43,7 @@ use twilight_model::user::CurrentUserGuild;
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, some_message_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, some_message_id: Id<MessageMarker>) -> Result {
 /// let msg = CreateMessage::new(channel_id)
 ///     .content("Hello!")
 ///     .reply_to(some_message_id);
@@ -64,9 +65,28 @@ pub struct CreateMessage {
 	pub components: Option<Vec<Component>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub flags: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub allowed_mentions: Option<AllowedMentions>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	nonce: Option<SmolStr>,
+	#[serde(skip_serializing_if = "std::ops::Not::not")]
+	enforce_nonce: bool,
+	/// The files, listed in the body and sent beside it.
+	#[serde(
+		rename = "attachments",
+		skip_serializing_if = "Vec::is_empty",
+		serialize_with = "CreateMessage::list_files"
+	)]
+	files: Vec<MultipartPart>,
 }
 
 impl CreateMessage {
+	/// The longest [`nonce`](Self::nonce) Discord takes.
+	pub const MAX_NONCE: usize = 25;
+	/// How long a nonce is relied on. Discord promises
+	/// "the past few minutes".
+	const NONCE_HELD: Duration = Duration::from_secs(120);
+
 	pub fn new(channel_id: Id<ChannelMarker>) -> Self {
 		Self {
 			channel_id,
@@ -75,6 +95,10 @@ impl CreateMessage {
 			message_reference: None,
 			components: None,
 			flags: None,
+			allowed_mentions: None,
+			nonce: None,
+			enforce_nonce: false,
+			files: Vec::new(),
 		}
 	}
 
@@ -112,100 +136,79 @@ impl CreateMessage {
 		self.flags = Some(flags);
 		self
 	}
+
+	/// Who the message may ping.
+	pub fn allowed_mentions(mut self, allowed: AllowedMentions) -> Self {
+		self.allowed_mentions = Some(allowed);
+		self
+	}
+
+	/// A key under which Discord makes the message once, however often it is
+	/// asked within a few minutes: at most [`MAX_NONCE`](Self::MAX_NONCE)
+	/// characters.
+	pub fn nonce(mut self, nonce: impl Into<SmolStr>) -> Self {
+		self.nonce = Some(nonce.into());
+		self.enforce_nonce = true;
+		self
+	}
+
+	/// Attach a file.
+	pub fn file(
+		mut self,
+		filename: impl Into<SmolStr>,
+		media: impl Into<MediaBytes>,
+	) -> Self {
+		let part = MultipartPart::new(media)
+			.with_name(format!("files[{}]", self.files.len()))
+			.with_filename(filename);
+		self.files.push(part);
+		self
+	}
+
+	fn list_files<S: serde::Serializer>(
+		files: &[MultipartPart],
+		serializer: S,
+	) -> Result<S::Ok, S::Error> {
+		serializer.collect_seq(files.iter().enumerate().map(
+			|(id, file)| serde_json::json!({ "id": id, "filename": file.filename() }),
+		))
+	}
 }
 
 impl IntoDiscordRequest for CreateMessage {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/messages", self.channel_id);
-		let route_key = format!("POST /channels/{}/messages", self.channel_id);
+		let action = format!("POST /channels/{}/messages", self.channel_id);
+		let body = match self.files.is_empty() {
+			true => json_body(&self)?,
+			false => {
+				let payload =
+					MediaBytes::new_json(serde_json::to_string(&self)?);
+				let payload =
+					MultipartPart::new(payload).with_name("payload_json");
+				self.files
+					.into_iter()
+					.fold(
+						Multipart::default().with_part(payload),
+						|form, file| form.with_part(file),
+					)
+					.xmap(RequestBody::Form)
+			}
+		};
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
-			body: json_body(&self)?,
+			action,
+			body,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
-	}
-}
-
-// ---- CreateMessageWithFile ------------------------------------------------
-
-/// Create a message with a file attachment (multipart upload).
-///
-/// ```no_run
-/// # use beet_adapters_discord::prelude::*;
-/// # use twilight_model::application::command::Command as ApplicationCommand;
-/// # use twilight_model::channel::message::Message;
-/// # use twilight_model::guild::Guild;
-/// # use twilight_model::http::interaction::InteractionResponse;
-/// # use twilight_model::id::marker::*;
-/// # use twilight_model::user::CurrentUser;
-/// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, bytes: Vec<u8>) -> Result<(), HttpError> {
-/// let req = CreateMessageWithFile::new(channel_id, "logo.png", bytes)
-///     .content("Here's the file!");
-/// let msg: Message = http.send(req).await?;
-/// # Ok(())
-/// # }
-/// ```
-#[derive(Debug, Clone)]
-pub struct CreateMessageWithFile {
-	channel_id: Id<ChannelMarker>,
-	content: Option<String>,
-	filename: String,
-	file_data: Vec<u8>,
-}
-
-impl CreateMessageWithFile {
-	pub fn new(
-		channel_id: Id<ChannelMarker>,
-		filename: impl Into<String>,
-		file_data: Vec<u8>,
-	) -> Self {
-		Self {
-			channel_id,
-			content: None,
-			filename: filename.into(),
-			file_data,
-		}
-	}
-
-	pub fn content(mut self, text: impl Into<String>) -> Self {
-		self.content = Some(text.into());
-		self
-	}
-}
-
-impl IntoDiscordRequest for CreateMessageWithFile {
-	type Output = Message;
-
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
-		let path = format!("channels/{}/messages", self.channel_id);
-		let route_key = format!("POST /channels/{}/messages", self.channel_id);
-		let boundary = generate_boundary();
-		let data = build_multipart(
-			&boundary,
-			self.content.as_deref(),
-			&self.filename,
-			&self.file_data,
-		);
-		let content_type =
-			format!("multipart/form-data; boundary={}", boundary);
-		Ok(DiscordRequest {
-			method: HttpMethod::Post,
-			path,
-			route_key,
-			body: RequestBody::Raw { content_type, data },
+	fn resend(&self) -> Option<Resend> {
+		self.enforce_nonce.then(|| Resend::Keyed {
+			until: Timestamp::now() + Self::NONCE_HELD,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -214,6 +217,7 @@ impl IntoDiscordRequest for CreateMessageWithFile {
 /// Fetch messages from a channel with optional pagination.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -222,7 +226,7 @@ impl IntoDiscordRequest for CreateMessageWithFile {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, some_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, some_id: Id<MessageMarker>) -> Result {
 /// let msgs: Vec<Message> = http.send(
 ///     GetChannelMessages::new(channel_id).limit(100).before(some_id)
 /// ).await?;
@@ -277,7 +281,7 @@ impl GetChannelMessages {
 impl IntoDiscordRequest for GetChannelMessages {
 	type Output = Vec<Message>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let mut query_parts = Vec::new();
 		if let Some(limit) = self.limit {
 			query_parts.push(format!("limit={}", limit));
@@ -297,17 +301,13 @@ impl IntoDiscordRequest for GetChannelMessages {
 			format!("?{}", query_parts.join("&"))
 		};
 		let path = format!("channels/{}/messages{}", self.channel_id, query);
-		let route_key = format!("GET /channels/{}/messages", self.channel_id);
+		let action = format!("GET /channels/{}/messages", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Message>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -316,6 +316,7 @@ impl IntoDiscordRequest for GetChannelMessages {
 /// Get a single message by ID.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -324,7 +325,7 @@ impl IntoDiscordRequest for GetChannelMessages {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result {
 /// let msg: Message = http.send(GetMessage::new(channel_id, message_id)).await?;
 /// # Ok(())
 /// # }
@@ -350,22 +351,18 @@ impl GetMessage {
 impl IntoDiscordRequest for GetMessage {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/messages/{}",
 			self.channel_id, self.message_id
 		);
-		let route_key = format!("GET /channels/{}/messages", self.channel_id);
+		let action = format!("GET /channels/{}/messages", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -374,6 +371,7 @@ impl IntoDiscordRequest for GetMessage {
 /// Delete a message.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -382,7 +380,7 @@ impl IntoDiscordRequest for GetMessage {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result {
 /// http.send(DeleteMessage::new(channel_id, message_id)).await?;
 /// # Ok(())
 /// # }
@@ -408,24 +406,21 @@ impl DeleteMessage {
 impl IntoDiscordRequest for DeleteMessage {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/messages/{}",
 			self.channel_id, self.message_id
 		);
-		let route_key =
-			format!("DELETE /channels/{}/messages", self.channel_id);
+		let action = format!("DELETE /channels/{}/messages", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- EditMessage ----------------------------------------------------------
@@ -433,6 +428,7 @@ impl IntoDiscordRequest for DeleteMessage {
 /// Edit an existing message.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -441,7 +437,7 @@ impl IntoDiscordRequest for DeleteMessage {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result {
 /// let edited: Message = http.send(
 ///     EditMessage::new(channel_id, message_id).content("updated!")
 /// ).await?;
@@ -462,6 +458,8 @@ pub struct EditMessage {
 	pub components: Option<Vec<Component>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub flags: Option<u32>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub allowed_mentions: Option<AllowedMentions>,
 }
 
 impl EditMessage {
@@ -476,11 +474,18 @@ impl EditMessage {
 			embeds: None,
 			components: None,
 			flags: None,
+			allowed_mentions: None,
 		}
 	}
 
 	pub fn content(mut self, text: impl Into<String>) -> Self {
 		self.content = Some(text.into());
+		self
+	}
+
+	/// Who the message may ping.
+	pub fn allowed_mentions(mut self, allowed: AllowedMentions) -> Self {
+		self.allowed_mentions = Some(allowed);
 		self
 	}
 
@@ -498,22 +503,18 @@ impl EditMessage {
 impl IntoDiscordRequest for EditMessage {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/messages/{}",
 			self.channel_id, self.message_id
 		);
-		let route_key = format!("PATCH /channels/{}/messages", self.channel_id);
+		let action = format!("PATCH /channels/{}/messages", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -526,6 +527,7 @@ impl IntoDiscordRequest for EditMessage {
 /// Get channel information.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -534,7 +536,7 @@ impl IntoDiscordRequest for EditMessage {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>) -> Result {
 /// let ch: Channel = http.send(GetChannel::new(channel_id)).await?;
 /// # Ok(())
 /// # }
@@ -551,19 +553,15 @@ impl GetChannel {
 impl IntoDiscordRequest for GetChannel {
 	type Output = Channel;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}", self.channel_id);
-		let route_key = format!("GET /channels/{}", self.channel_id);
+		let action = format!("GET /channels/{}", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Channel, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -572,6 +570,7 @@ impl IntoDiscordRequest for GetChannel {
 /// Fire a *Typing Start* event in a channel.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -580,7 +579,7 @@ impl IntoDiscordRequest for GetChannel {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>) -> Result {
 /// http.send(CreateTypingTrigger::new(channel_id)).await?;
 /// # Ok(())
 /// # }
@@ -597,20 +596,20 @@ impl CreateTypingTrigger {
 impl IntoDiscordRequest for CreateTypingTrigger {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/typing", self.channel_id);
-		let route_key = format!("POST /channels/{}/typing", self.channel_id);
+		let action = format!("POST /channels/{}/typing", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn resend(&self) -> Option<Resend> { Some(Resend::Safe) }
+
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- GetPins --------------------------------------------------------------
@@ -618,6 +617,7 @@ impl IntoDiscordRequest for CreateTypingTrigger {
 /// Get all pinned messages in a channel.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -626,7 +626,7 @@ impl IntoDiscordRequest for CreateTypingTrigger {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>) -> Result {
 /// let pins: Vec<Message> = http.send(GetPins::new(channel_id)).await?;
 /// # Ok(())
 /// # }
@@ -643,19 +643,15 @@ impl GetPins {
 impl IntoDiscordRequest for GetPins {
 	type Output = Vec<Message>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("channels/{}/pins", self.channel_id);
-		let route_key = format!("GET /channels/{}/pins", self.channel_id);
+		let action = format!("GET /channels/{}/pins", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Message>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -664,6 +660,7 @@ impl IntoDiscordRequest for GetPins {
 /// Pin a message in a channel.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -672,7 +669,7 @@ impl IntoDiscordRequest for GetPins {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result {
 /// http.send(CreatePin::new(channel_id, message_id)).await?;
 /// # Ok(())
 /// # }
@@ -698,21 +695,19 @@ impl CreatePin {
 impl IntoDiscordRequest for CreatePin {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path =
 			format!("channels/{}/pins/{}", self.channel_id, self.message_id);
-		let route_key = format!("PUT /channels/{}/pins", self.channel_id);
+		let action = format!("PUT /channels/{}/pins", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- DeletePin ------------------------------------------------------------
@@ -720,6 +715,7 @@ impl IntoDiscordRequest for CreatePin {
 /// Unpin a message in a channel.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -728,7 +724,7 @@ impl IntoDiscordRequest for CreatePin {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, message_id: Id<MessageMarker>) -> Result {
 /// http.send(DeletePin::new(channel_id, message_id)).await?;
 /// # Ok(())
 /// # }
@@ -754,21 +750,19 @@ impl DeletePin {
 impl IntoDiscordRequest for DeletePin {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path =
 			format!("channels/{}/pins/{}", self.channel_id, self.message_id);
-		let route_key = format!("DELETE /channels/{}/pins", self.channel_id);
+		let action = format!("DELETE /channels/{}/pins", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -780,6 +774,7 @@ impl IntoDiscordRequest for DeletePin {
 /// Get guild information (with approximate member counts by default).
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -788,7 +783,7 @@ impl IntoDiscordRequest for DeletePin {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, guild_id: Id<GuildMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, guild_id: Id<GuildMarker>) -> Result {
 /// let guild: Guild = http.send(GetGuild::new(guild_id)).await?;
 /// # Ok(())
 /// # }
@@ -818,23 +813,19 @@ impl GetGuild {
 impl IntoDiscordRequest for GetGuild {
 	type Output = Guild;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = if self.with_counts {
 			format!("guilds/{}?with_counts=true", self.guild_id)
 		} else {
 			format!("guilds/{}", self.guild_id)
 		};
-		let route_key = format!("GET /guilds/{}", self.guild_id);
+		let action = format!("GET /guilds/{}", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Guild, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -843,6 +834,7 @@ impl IntoDiscordRequest for GetGuild {
 /// List all channels in a guild.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -851,7 +843,7 @@ impl IntoDiscordRequest for GetGuild {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, guild_id: Id<GuildMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, guild_id: Id<GuildMarker>) -> Result {
 /// let channels: Vec<Channel> = http.send(
 ///     GetGuildChannels::new(guild_id)
 /// ).await?;
@@ -870,19 +862,15 @@ impl GetGuildChannels {
 impl IntoDiscordRequest for GetGuildChannels {
 	type Output = Vec<Channel>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("guilds/{}/channels", self.guild_id);
-		let route_key = format!("GET /guilds/{}/channels", self.guild_id);
+		let action = format!("GET /guilds/{}/channels", self.guild_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Vec<Channel>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -891,6 +879,7 @@ impl IntoDiscordRequest for GetGuildChannels {
 /// List guilds the current user (bot) is a member of.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -899,7 +888,7 @@ impl IntoDiscordRequest for GetGuildChannels {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient) -> Result {
 /// let guilds: Vec<CurrentUserGuild> = http.send(
 ///     GetCurrentUserGuilds::new().limit(100)
 /// ).await?;
@@ -948,7 +937,7 @@ impl Default for GetCurrentUserGuilds {
 impl IntoDiscordRequest for GetCurrentUserGuilds {
 	type Output = Vec<CurrentUserGuild>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let mut query_parts = Vec::new();
 		if let Some(limit) = self.limit {
 			query_parts.push(format!("limit={}", limit));
@@ -965,19 +954,13 @@ impl IntoDiscordRequest for GetCurrentUserGuilds {
 			format!("?{}", query_parts.join("&"))
 		};
 		let path = format!("users/@me/guilds{}", query);
-		let route_key = "GET /users/@me/guilds".to_string();
+		let action = "GET /users/@me/guilds".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<CurrentUserGuild>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -990,6 +973,7 @@ impl IntoDiscordRequest for GetCurrentUserGuilds {
 /// Get the current bot user.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -998,7 +982,7 @@ impl IntoDiscordRequest for GetCurrentUserGuilds {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient) -> Result {
 /// let me: CurrentUser = http.send(GetCurrentUser).await?;
 /// # Ok(())
 /// # }
@@ -1009,17 +993,13 @@ pub struct GetCurrentUser;
 impl IntoDiscordRequest for GetCurrentUser {
 	type Output = CurrentUser;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		Ok(DiscordRequest {
 			method: HttpMethod::Get,
 			path: "users/@me".to_string(),
-			route_key: "GET /users/@me".to_string(),
+			action: "GET /users/@me".to_string(),
 			body: RequestBody::None,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<CurrentUser, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1032,6 +1012,7 @@ impl IntoDiscordRequest for GetCurrentUser {
 /// Respond to an interaction (initial response).
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1040,7 +1021,7 @@ impl IntoDiscordRequest for GetCurrentUser {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, token: String, interaction: Interaction) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, token: String, interaction: Interaction) -> Result {
 /// http.send(CreateInteractionResponse::new(
 ///     interaction.id,
 ///     interaction.token.clone(),
@@ -1073,26 +1054,23 @@ impl CreateInteractionResponse {
 impl IntoDiscordRequest for CreateInteractionResponse {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"interactions/{}/{}/callback",
 			self.interaction_id, self.interaction_token
 		);
-		let route_key = "POST /interactions/callback".to_string();
-		let body = serde_json::to_value(&self.response)
-			.map(RequestBody::Json)
-			.map_err(|e| DiscordJsonError(e.to_string()))?;
+		let action = "POST /interactions/callback".to_string();
+		let body =
+			serde_json::to_value(&self.response).map(RequestBody::Json)?;
 		Ok(DiscordRequest {
 			method: HttpMethod::Post,
 			path,
-			route_key,
+			action,
 			body,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- EditOriginalInteractionResponse --------------------------------------
@@ -1100,6 +1078,7 @@ impl IntoDiscordRequest for CreateInteractionResponse {
 /// Edit the original interaction response (for deferred or follow-up).
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1108,7 +1087,7 @@ impl IntoDiscordRequest for CreateInteractionResponse {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, app_id: Id<ApplicationMarker>, token: String) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, app_id: Id<ApplicationMarker>, token: String) -> Result {
 /// let msg: Message = http.send(
 ///     EditOriginalInteractionResponse::new(app_id, token)
 ///         .content("Done!")
@@ -1128,6 +1107,8 @@ pub struct EditOriginalInteractionResponse {
 	pub embeds: Option<Vec<Embed>>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub components: Option<Vec<Component>>,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub allowed_mentions: Option<AllowedMentions>,
 }
 
 impl EditOriginalInteractionResponse {
@@ -1141,11 +1122,18 @@ impl EditOriginalInteractionResponse {
 			content: None,
 			embeds: None,
 			components: None,
+			allowed_mentions: None,
 		}
 	}
 
 	pub fn content(mut self, text: impl Into<String>) -> Self {
 		self.content = Some(text.into());
+		self
+	}
+
+	/// Who the message may ring, everybody it names where unset.
+	pub fn allowed_mentions(mut self, allowed: AllowedMentions) -> Self {
+		self.allowed_mentions = Some(allowed);
 		self
 	}
 
@@ -1163,23 +1151,19 @@ impl EditOriginalInteractionResponse {
 impl IntoDiscordRequest for EditOriginalInteractionResponse {
 	type Output = Message;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"webhooks/{}/{}/messages/@original",
 			self.application_id, self.interaction_token
 		);
-		let route_key =
+		let action =
 			"PATCH /webhooks/interaction/messages/@original".to_string();
 		Ok(DiscordRequest {
 			method: HttpMethod::Patch,
 			path,
-			route_key,
+			action,
 			body: json_body(&self)?,
 		})
-	}
-
-	fn parse_response(bytes: &[u8]) -> Result<Message, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1192,6 +1176,7 @@ impl IntoDiscordRequest for EditOriginalInteractionResponse {
 /// Register (or overwrite) global application commands.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1200,7 +1185,7 @@ impl IntoDiscordRequest for EditOriginalInteractionResponse {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, app_id: Id<ApplicationMarker>, commands: Vec<ApplicationCommand>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, app_id: Id<ApplicationMarker>, commands: Vec<ApplicationCommand>) -> Result {
 /// let registered: Vec<ApplicationCommand> = http.send(
 ///     SetGlobalCommands::new(app_id, commands)
 /// ).await?;
@@ -1228,25 +1213,18 @@ impl SetGlobalCommands {
 impl IntoDiscordRequest for SetGlobalCommands {
 	type Output = Vec<ApplicationCommand>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!("applications/{}/commands", self.application_id);
-		let route_key =
+		let action =
 			format!("PUT /applications/{}/commands", self.application_id);
-		let body = serde_json::to_value(&self.commands)
-			.map(RequestBody::Json)
-			.map_err(|e| DiscordJsonError(e.to_string()))?;
+		let body =
+			serde_json::to_value(&self.commands).map(RequestBody::Json)?;
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<ApplicationCommand>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1255,6 +1233,7 @@ impl IntoDiscordRequest for SetGlobalCommands {
 /// Register (or overwrite) guild-scoped application commands.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1263,7 +1242,7 @@ impl IntoDiscordRequest for SetGlobalCommands {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, guild_id: Id<GuildMarker>, app_id: Id<ApplicationMarker>, commands: Vec<ApplicationCommand>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, guild_id: Id<GuildMarker>, app_id: Id<ApplicationMarker>, commands: Vec<ApplicationCommand>) -> Result {
 /// let registered: Vec<ApplicationCommand> = http.send(
 ///     SetGuildCommands::new(app_id, guild_id, commands)
 /// ).await?;
@@ -1294,30 +1273,23 @@ impl SetGuildCommands {
 impl IntoDiscordRequest for SetGuildCommands {
 	type Output = Vec<ApplicationCommand>;
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"applications/{}/guilds/{}/commands",
 			self.application_id, self.guild_id
 		);
-		let route_key = format!(
+		let action = format!(
 			"PUT /applications/{}/guilds/{}/commands",
 			self.application_id, self.guild_id
 		);
-		let body = serde_json::to_value(&self.commands)
-			.map(RequestBody::Json)
-			.map_err(|e| DiscordJsonError(e.to_string()))?;
+		let body =
+			serde_json::to_value(&self.commands).map(RequestBody::Json)?;
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body,
 		})
-	}
-
-	fn parse_response(
-		bytes: &[u8],
-	) -> Result<Vec<ApplicationCommand>, DiscordJsonError> {
-		parse_json(bytes)
 	}
 }
 
@@ -1330,6 +1302,7 @@ impl IntoDiscordRequest for SetGuildCommands {
 /// Add a reaction to a message.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1338,7 +1311,7 @@ impl IntoDiscordRequest for SetGuildCommands {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, msg_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, msg_id: Id<MessageMarker>) -> Result {
 /// // Unicode emoji
 /// http.send(CreateReaction::new(channel_id, msg_id, "👍")).await?;
 /// // Custom emoji
@@ -1371,25 +1344,23 @@ impl CreateReaction {
 impl IntoDiscordRequest for CreateReaction {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let encoded = url_encode_emoji(&self.emoji);
 		let path = format!(
 			"channels/{}/messages/{}/reactions/{}/@me",
 			self.channel_id, self.message_id, encoded
 		);
-		let route_key =
+		let action =
 			format!("PUT /channels/{}/messages/reactions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Put,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- DeleteOwnReaction ----------------------------------------------------
@@ -1397,6 +1368,7 @@ impl IntoDiscordRequest for CreateReaction {
 /// Remove the bot's own reaction from a message.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1405,7 +1377,7 @@ impl IntoDiscordRequest for CreateReaction {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, msg_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, msg_id: Id<MessageMarker>) -> Result {
 /// http.send(DeleteOwnReaction::new(channel_id, msg_id, "👍")).await?;
 /// # Ok(())
 /// # }
@@ -1434,25 +1406,23 @@ impl DeleteOwnReaction {
 impl IntoDiscordRequest for DeleteOwnReaction {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let encoded = url_encode_emoji(&self.emoji);
 		let path = format!(
 			"channels/{}/messages/{}/reactions/{}/@me",
 			self.channel_id, self.message_id, encoded
 		);
-		let route_key =
+		let action =
 			format!("DELETE /channels/{}/messages/reactions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ---- DeleteAllReactions ---------------------------------------------------
@@ -1460,6 +1430,7 @@ impl IntoDiscordRequest for DeleteOwnReaction {
 /// Remove all reactions from a message.
 ///
 /// ```no_run
+/// # use beet::prelude::Result;
 /// # use beet_adapters_discord::prelude::*;
 /// # use twilight_model::application::command::Command as ApplicationCommand;
 /// # use twilight_model::channel::message::Message;
@@ -1468,7 +1439,7 @@ impl IntoDiscordRequest for DeleteOwnReaction {
 /// # use twilight_model::id::marker::*;
 /// # use twilight_model::user::CurrentUser;
 /// # use twilight_model::user::CurrentUserGuild;
-/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, msg_id: Id<MessageMarker>) -> Result<(), HttpError> {
+/// # async fn send(http: DiscordHttpClient, channel_id: Id<ChannelMarker>, msg_id: Id<MessageMarker>) -> Result {
 /// http.send(DeleteAllReactions::new(channel_id, msg_id)).await?;
 /// # Ok(())
 /// # }
@@ -1494,24 +1465,22 @@ impl DeleteAllReactions {
 impl IntoDiscordRequest for DeleteAllReactions {
 	type Output = ();
 
-	fn into_discord_request(self) -> Result<DiscordRequest, DiscordJsonError> {
+	fn into_discord_request(self) -> Result<DiscordRequest> {
 		let path = format!(
 			"channels/{}/messages/{}/reactions",
 			self.channel_id, self.message_id
 		);
-		let route_key =
+		let action =
 			format!("DELETE /channels/{}/messages/reactions", self.channel_id);
 		Ok(DiscordRequest {
 			method: HttpMethod::Delete,
 			path,
-			route_key,
+			action,
 			body: RequestBody::None,
 		})
 	}
 
-	fn parse_response(bytes: &[u8]) -> Result<(), DiscordJsonError> {
-		parse_empty(bytes)
-	}
+	fn parse_response(_: &ApiResponse) -> Result { OK }
 }
 
 // ===========================================================================
@@ -1556,34 +1525,50 @@ mod tests {
 		let req = msg.into_discord_request().unwrap();
 		assert!(matches!(req.method, HttpMethod::Post));
 		assert_eq!(req.path, "channels/42/messages");
-		assert_eq!(req.route_key, "POST /channels/42/messages");
+		assert_eq!(req.action, "POST /channels/42/messages");
 		assert!(matches!(req.body, RequestBody::Json(_)));
 	}
 
-	// ---- CreateMessageWithFile -------------------------------------------
-
+	/// The files go beside a body that lists them.
 	#[beet::test]
-	fn create_message_with_file_into_request() {
-		let req = CreateMessageWithFile::new(
-			Id::new(42),
-			"test.txt",
-			b"hello".to_vec(),
-		)
-		.content("attached")
-		.into_discord_request()
-		.unwrap();
+	fn create_message_with_files_into_request() {
+		let req = CreateMessage::new(Id::new(42))
+			.content("attached")
+			.file("test.txt", MediaBytes::new_text("hello"))
+			.file("test.md", MediaBytes::new_markdown("# hello"))
+			.into_discord_request()
+			.unwrap();
 
 		assert!(matches!(req.method, HttpMethod::Post));
 		assert_eq!(req.path, "channels/42/messages");
-		match &req.body {
-			RequestBody::Raw { content_type, data } => {
-				assert!(content_type.starts_with("multipart/form-data"));
-				let body_str = String::from_utf8_lossy(data);
-				assert!(body_str.contains("test.txt"));
-				assert!(body_str.contains("attached"));
-			}
-			_ => panic!("expected Raw body"),
-		}
+		let RequestBody::Form(form) = &req.body else {
+			panic!("expected a form");
+		};
+		let [payload, first, second] = form.parts() else {
+			panic!("expected three parts");
+		};
+		payload.name().unwrap().xpect_eq("payload_json");
+		payload
+			.media()
+			.as_utf8()
+			.unwrap()
+			.xpect_contains("attached")
+			.xpect_contains(r#"{"id":1,"filename":"test.md"}"#);
+		first.name().unwrap().xpect_eq("files[0]");
+		second.name().unwrap().xpect_eq("files[1]");
+		second.filename().unwrap().xpect_eq("test.md");
+	}
+
+	/// A nonce is what lets a message be sent again, and is asked to hold.
+	#[beet::test]
+	fn a_nonce_is_enforced() {
+		let plain = CreateMessage::new(Id::new(42)).content("hi");
+		plain.resend().xpect_none();
+		let keyed = plain.nonce("one");
+		matches!(keyed.resend(), Some(Resend::Keyed { .. })).xpect_true();
+		let json = serde_json::to_value(&keyed).unwrap();
+		json["nonce"].as_str().unwrap().xpect_eq("one");
+		json["enforce_nonce"].as_bool().unwrap().xpect_true();
 	}
 
 	// ---- GetChannelMessages ----------------------------------------------
