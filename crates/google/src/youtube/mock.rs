@@ -22,6 +22,10 @@ struct Channel {
 	/// The newest last.
 	videos: Vec<StoredVideo>,
 	sessions: Vec<Session>,
+	/// The most it holds of the next part sent, as of one cut short.
+	keeps: Option<usize>,
+	/// Whether the account signed in has no channel.
+	is_unlinked: bool,
 }
 
 struct StoredVideo {
@@ -190,6 +194,14 @@ impl YouTubeMock {
 					|| param("part")? != "contentDetails"
 				{
 					return Err(Refusal::INVALID);
+				}
+				// https://developers.google.com/youtube/v3/docs/errors
+				if channel.is_unlinked {
+					return Err(Refusal(
+						401,
+						"youtubeSignupRequired",
+						"Unauthorized",
+					));
 				}
 				json!({"items": [{
 					"kind": "youtube#channel",
@@ -422,8 +434,10 @@ impl Channel {
 		{
 			return Err(Refusal::INVALID);
 		}
-		session.bytes.extend_from_slice(body);
-		if !is_last {
+		// "Don't assume that the server received all (or none) of the bytes"
+		let kept = self.keeps.take().unwrap_or(body.len()).min(body.len());
+		session.bytes.extend_from_slice(&body[..kept]);
+		if !is_last || kept < body.len() {
 			return Self::incomplete(session).xok();
 		}
 		// 3. the video, once it is whole
@@ -535,8 +549,9 @@ impl VendorMock for YouTubeMock {
 				"backendError",
 				"A backend service is temporarily unavailable.",
 			),
+			// a `403` as https://developers.google.com/youtube/v3/docs/errors has
 			MockRefusal::Throttled { .. } => Refusal(
-				429,
+				403,
 				"rateLimitExceeded",
 				"Too many requests have been sent within a given time span.",
 			),
@@ -660,6 +675,51 @@ async fn a_lost_answer_is_asked_for_again() {
 		})
 		.await;
 	}
+}
+
+/// What YouTube holds of a part is what its `Range` says, and the rest is sent
+/// again.
+#[beet::test]
+async fn sends_again_what_was_not_held() {
+	let mock = YouTubeMock::new();
+	let state = mock.clone();
+	with_scene(&mock, async move |social, _| {
+		let video = YouTubeMock::blob("part.mp4", YouTubeMock::film()).await;
+		let post = film_post("Come along", None, video);
+		state.channel().keeps = Some(YouTubeMock::CHUNK);
+		let prepared = social.prepare(post, PublishTime::Now).await?;
+		state.channel().sessions[0]
+			.bytes
+			.len()
+			.xpect_eq(2 * YouTubeMock::CHUNK);
+		state.channel().keeps = Some(500);
+		social.publish(prepared, CallToken::mint()).await?;
+		let channel = state.channel();
+		channel.videos.len().xpect_eq(13);
+		channel
+			.videos
+			.last()
+			.unwrap()
+			.bytes
+			.xpect_eq(YouTubeMock::film());
+		OK
+	})
+	.await;
+}
+
+/// An account with no channel is told so, and not that its sign in lapsed.
+#[beet::test]
+async fn an_account_without_a_channel_is_told_so() {
+	let mock = YouTubeMock::new();
+	mock.channel().is_unlinked = true;
+	with_scene(&mock, async move |social, _| {
+		let err = social.list(None).await.unwrap_err();
+		let failure = &err.downcast_ref::<ApiError>().unwrap().failure;
+		failure.kind.xpect_eq(ApiFailureKind::Forbidden);
+		failure.message.as_str().xpect_contains("youtube.com");
+		OK
+	})
+	.await;
 }
 
 /// An id YouTube knows nothing of is left out of its answer, and is missing.

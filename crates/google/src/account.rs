@@ -46,8 +46,21 @@ impl GoogleAccount {
 		mount: &ProductMount,
 		base: &str,
 	) -> Result<ApiClient> {
+		Self::client_read_by(mount, base, GoogleReader)
+	}
+
+	/// As [`client`](Self::client), its replies read by a product's own
+	/// `reader`.
+	///
+	/// # Errors
+	/// Errors for a product with no account.
+	pub(crate) fn client_read_by(
+		mount: &ProductMount,
+		base: &str,
+		reader: impl ReplyReader,
+	) -> Result<ApiClient> {
 		mount
-			.api(Url::parse(base)?, Audience::Account, GoogleReader)?
+			.api(Url::parse(base)?, Audience::Account, reader)?
 			.with_backoff(Backoff::new(
 				7,
 				Duration::from_secs(1),

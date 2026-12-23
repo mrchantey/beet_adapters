@@ -69,7 +69,11 @@ impl ProductTag for YouTube {
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
 		mount.vendor::<GoogleAccount>()?;
-		let api = GoogleAccount::client(mount, YouTubeApi::BASE)?;
+		let api = GoogleAccount::client_read_by(
+			mount,
+			YouTubeApi::BASE,
+			YouTubeReader,
+		)?;
 		mount.contract(SocialClient::new(YouTubeSocial {
 			api: YouTubeApi { api },
 		}))
