@@ -9,7 +9,7 @@ The tables of one Excel workbook, on the `table` contract. Status: mocked.
 
 The account is a [`<MicrosoftAccount/>`](../../README.md) of an organization. Microsoft opens no workbook in a personal OneDrive this way.
 
-`workbook` is its path from the top of the person's OneDrive, of a kind Excel has saved since 2007, ie `.xlsx`. An `.xls` is to be saved as one first.
+`workbook` is its path from the top of the person's OneDrive, an Office Open XML workbook, ie `.xlsx` or `.xlsm`. An `.xls` or `.xlsb` is to be saved as one first.
 
 ## A SharePoint site
 

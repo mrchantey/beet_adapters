@@ -34,6 +34,8 @@ struct BookState {
 	made: usize,
 	/// The name of the workbook, which a person may change.
 	name: String,
+	/// Whether the next write meets a `502`.
+	is_gateway_down: bool,
 }
 
 #[derive(Default)]
@@ -89,6 +91,16 @@ const LAPSED: ExcelRefusal = ExcelRefusal {
 	code: "notFound",
 	detail: "invalidSessionReCreatable",
 	message: "The session specified in the request does not exist.",
+};
+
+/// `workbook-error-codes`, the detail `assumed` to be one that
+/// `workbook-error-handling` gives no instructions for.
+const BAD_GATEWAY: ExcelRefusal = ExcelRefusal {
+	status: 502,
+	code: "badGateway",
+	detail: "badGatewayUncategorized",
+	message: "The server encountered a temporary error and couldn't complete \
+		your request.",
 };
 
 type Answered = Result<(u16, Json), ExcelRefusal>;
@@ -319,6 +331,9 @@ impl BookState {
 		assert!(session.is_some(), "asked under no session");
 		if session.map(str::to_string) != self.session {
 			return Err(LAPSED);
+		}
+		if method != Get && std::mem::take(&mut self.is_gateway_down) {
+			return Err(BAD_GATEWAY);
 		}
 		// 3. the rest
 		match (method, path) {
@@ -868,6 +883,24 @@ async fn opens_another_session() {
 	.await;
 }
 
+/// A `502` that names no code to act on has another session opened
+/// (`workbook-error-handling`, "Special case handling").
+#[beet::test]
+async fn leaves_a_session_after_a_bad_gateway() {
+	let mock = ExcelMock::new(false);
+	let seen = mock.clone();
+	with_tables(&mock, |_, tables| async move {
+		let table = tables.table("Bookings").await?.id;
+		let row = tables.rows(table.clone(), None).await?.items.remove(0);
+		seen.state().is_gateway_down = true;
+		let cells = Map::new([("Guest", "Wren")]);
+		tables.update(table, row.reference, cells).await?;
+		seen.state().made.xpect_eq(2);
+		OK
+	})
+	.await;
+}
+
 /// Excel works out a calculated column of a row it adds.
 #[beet::test]
 async fn fills_calculated_columns() {
@@ -891,7 +924,13 @@ async fn fills_calculated_columns() {
 /// Only a workbook's path will do.
 #[beet::test]
 fn refuses_what_is_no_workbook() {
-	for path in ["", "Shop/", "Shop/Orders.xls", "Shop/Orders.csv"] {
+	for path in [
+		"",
+		"Shop/",
+		"Shop/Orders.xls",
+		"Shop/Orders.xlsb",
+		"Shop/Orders.csv",
+	] {
 		let link = GraphApi {
 			api: ApiClient::new(
 				Excel::ID,
