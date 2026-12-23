@@ -25,6 +25,7 @@
 //! - [`ChangeChecks`]: the same for a feed and a hook.
 mod accounting_suite;
 mod appointments_suite;
+mod articles_suite;
 mod bookings_suite;
 mod calendar_suite;
 mod catalog_suite;
@@ -47,6 +48,7 @@ mod vendor_threads_suite;
 
 pub use accounting_suite::*;
 pub use appointments_suite::*;
+pub use articles_suite::*;
 pub use bookings_suite::*;
 pub use calendar_suite::*;
 pub use catalog_suite::*;

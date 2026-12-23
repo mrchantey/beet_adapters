@@ -1,0 +1,24 @@
+<!--
+The posts of a WordPress site as commands: what there is, and one published or
+taken back once a person allows it. Make an application password,
+save it as `BLOG_WORDPRESS` (`crates/wordpress/README.md`), name your own site
+and user below, then run it through this repo's binary:
+
+    just cli --entry=crates/wordpress/examples/articles.bsx articles/list
+    just cli --entry=crates/wordpress/examples/articles.bsx articles/publish/<article id> --at=2027-07-01T09:00:00Z
+    just cli --entry=crates/wordpress/examples/articles.bsx changes/poll
+
+`articles/save` reads a JSON body, so it is for a tool or a server to call.
+What was created and what was seen is kept beneath `target/wordpress`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<WordPressAccount bx:ref="blog" name="blog" secret="BLOG_WORDPRESS" site="https://blog.example.com" user="editor"/>
+	<FsStore path="target/wordpress" {(JsonTableStore, PackageTableStore)}>
+		<WordPress account=$entity:blog verbs=["articles", "articles/save", "articles/publish", "articles/unpublish", "articles/remove"] watch=["articles"]/>
+	</FsStore>
+</Router>
+</CliServer>
