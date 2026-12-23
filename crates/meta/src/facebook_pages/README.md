@@ -31,7 +31,7 @@ Removing a post is not offered. Meta's guide shows it, and [its reference](https
 
 - Meta takes no key that makes a call safe to repeat. A post whose answer was lost is reported as unknown, never sent again: look on the Page and among its scheduled posts.
 - A video is `Processing` until Facebook has made it ready, which `social/status` tells. It is known by the video's own id, and `social/list` shows it by that of the post holding it.
-- A scheduled video is `Scheduled` in the answer that made it. Asked for later it is `Processing`, then `Unknown` until it goes out, Facebook naming no time for it.
+- A scheduled video is `Scheduled` in the answer that made it. Asked for later it is `Processing` until Facebook has made it ready, then `Scheduled` again.
 - Images prepared and never published are deleted by Facebook within a day.
 - A list holds what Meta ranks of the Page's posts, about 600 a year.
 - Facebook names no limit to a text, so one too long is refused by Facebook and not before.

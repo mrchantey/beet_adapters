@@ -321,18 +321,32 @@ impl PageState {
 	}
 
 	/// `GET /{video-id}?fields=status`, processed by the second time it is
-	/// asked for
+	/// asked for, a phase that is done being `completed` and publishing saying
+	/// whether and when it goes out
 	/// (<https://developers.facebook.com/documentation/video-api/guides/reels-publishing>).
 	fn video(&mut self, id: &str) -> Result<Json, MetaRefusal> {
-		let is_waiting = self.posts.iter().any(|post| {
-			post.scheduled.is_some() && post.media == [id.to_string()]
-		});
+		let scheduled = self
+			.posts
+			.iter()
+			.find(|post| post.media == [id.to_string()])
+			.and_then(|post| post.scheduled);
 		let video = self.videos.get_mut(id).ok_or(MetaRefusal::NOT_FOUND)?;
 		let is_ready = video.asked.is_some_and(|asked| asked > 0);
 		video.asked = video.asked.map(|asked| asked + 1);
 		let phase = |is_done: bool| match is_done {
-			true => "complete",
+			true => "completed",
 			false => "not_started",
+		};
+		let publishing = match (is_ready, scheduled) {
+			(false, _) => json!({"status": phase(false)}),
+			(true, None) => json!({
+				"status": phase(true), "publish_status": "published",
+			}),
+			(true, Some(time)) => json!({
+				"status": phase(false),
+				"publish_status": "scheduled",
+				"publish_time": time,
+			}),
 		};
 		Ok(json!({ "id": id, "status": {
 			"video_status": match is_ready {
@@ -341,7 +355,7 @@ impl PageState {
 			},
 			"uploading_phase": {"status": phase(true)},
 			"processing_phase": {"status": phase(is_ready)},
-			"publishing_phase": {"status": phase(is_ready && !is_waiting)},
+			"publishing_phase": publishing,
 		}}))
 	}
 }
@@ -575,6 +589,30 @@ async fn publishes_a_video() {
 			.settled(receipt.id, Duration::from_secs(5))
 			.await?
 			.xpect_eq(SocialPostState::Published { url: None });
+		OK
+	})
+	.await
+	.unwrap();
+}
+
+/// A video that waits is told of with when it goes out.
+#[beet::test]
+async fn schedules_a_video() {
+	with_scene(FacebookMock::new(), |social, _| async move {
+		let video = MockFiles::file("open.mp4", FacebookMock::VIDEO).await?;
+		let at = Timestamp::from_secs(Timestamp::now().secs() + 60 * 60);
+		let receipt = social
+			.post(
+				post("Come along", Some(SocialEmbed::Video(video))),
+				PublishTime::At(at),
+				CallToken::mint(),
+			)
+			.await?;
+		receipt.state.xpect_eq(SocialPostState::Scheduled(at));
+		social
+			.settled(receipt.id, Duration::from_secs(5))
+			.await?
+			.xpect_eq(SocialPostState::Scheduled(at));
 		OK
 	})
 	.await
