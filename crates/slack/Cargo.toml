@@ -19,6 +19,7 @@ beet = { workspace = true, features = [
 	"compile",
 	"scene",
 	"serde_plain",
+	"markdown",
 	"style",
 	"template",
 	"vault",

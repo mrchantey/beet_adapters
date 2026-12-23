@@ -147,6 +147,22 @@ impl ProductMount {
 		self.transported(ApiClient::new(self.product, base, auth, reader))
 	}
 
+	/// A client authorized by a secret beside the account's own, ie the
+	/// app-level token Slack's Socket Mode opens with.
+	pub fn keyed_api(
+		&self,
+		base: Url,
+		secret: &str,
+		placement: KeyPlacement,
+		reader: impl ReplyReader,
+	) -> Result<ApiClient> {
+		let auth = Arc::new(KeyAuth {
+			secret: self.secret(secret),
+			placement,
+		});
+		self.transported(ApiClient::new(self.product, base, auth, reader))
+	}
+
 	/// `client`, sent through the product's own transport or its account's.
 	fn transported(&self, client: ApiClient) -> Result<ApiClient> {
 		match &self.transport {

@@ -1,0 +1,22 @@
+<!--
+A workspace's channels as commands: what there is, what was said, and saying
+something. No connection is held open. Run it through this repo's binary:
+
+    just cli --entry=crates/slack/examples/threads.bsx accounts/check work
+    just cli --entry=crates/slack/examples/threads.bsx vendor-threads/list
+    just cli --entry=crates/slack/examples/threads.bsx vendor-threads/history --thread=<channel id>
+    just cli --entry=crates/slack/examples/threads.bsx vendor-threads/send --thread=<channel id> --text="**hello**"
+
+The bot's token is `SLACK_BOT_TOKEN`, read from the launch's environment or the
+secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<SlackAccount bx:ref="work" name="work" secret="SLACK_BOT_TOKEN"/>
+	<FsStore path="target/slack" {(JsonTableStore, PackageTableStore)}>
+		<Slack account=$entity:work verbs=["vendor-threads", "vendor-threads/send"]/>
+	</FsStore>
+</Router>
+</CliServer>

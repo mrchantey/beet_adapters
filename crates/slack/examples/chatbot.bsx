@@ -1,0 +1,35 @@
+<!--
+A chat bot: every message the app is addressed by, in a direct message, a
+mention, an answer beneath its words or a thread it is already in, is a turn of a
+conversation held open per channel and per thread. Run it through this repo's
+binary:
+
+    just cli --entry=crates/slack/examples/chatbot.bsx
+
+`watch=["posts"]` holds a Socket Mode connection open, landing each message as
+it is said, and asks for what was said while it was closed. `{PostArrivals}`
+sends what is said to the app to `changes/posts/slack/<account>/<thread id>`,
+where the route mounts the conversation, holds it open as
+`templates/VendorThread.bsx` and sends what the agent says back. The
+conversations and the feed's place are kept under `target/slack`, so each
+survives a restart.
+
+The bot's token is `SLACK_BOT_TOKEN`, the app-level one `SLACK_APP_TOKEN` and
+the model's `OPENAI_API_KEY`, each read from the launch's environment or the
+secrets document `<Secrets/>` loads (`crates/slack/examples/secrets.toml`,
+beside this entry).
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<SlackAccount bx:ref="work" name="work" secret="SLACK_BOT_TOKEN" app_token="SLACK_APP_TOKEN"/>
+<FsStore path="target/slack" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Slack account=$entity:work watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>
