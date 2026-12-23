@@ -685,12 +685,7 @@ impl ImapMail {
 		let sent = self.sent_folder().await?;
 		self.submit(SEND, &from, &to, &mime).await?;
 		if !keeps_sent {
-			let hidden = headers
-				.iter()
-				.filter(|(name, _)| name.eq_ignore_ascii_case("bcc"))
-				.map(|(name, value)| format!("{name}: {value}\r\n"))
-				.collect::<String>();
-			let copy = [hidden.as_bytes(), &mime].concat();
+			let copy = [hidden_lines(&mail.mime), mime.to_vec()].concat();
 			self.keep_sent(sent, &message_id, &copy).await;
 		}
 		// 3. a draft no more
@@ -706,6 +701,27 @@ impl ImapMail {
 		}
 		message_id.xok()
 	}
+}
+
+/// The `Bcc` of `mime` as it stands, folded as it was, since a line made one
+/// may be longer than a mail's can be
+/// ([RFC 5322](https://www.rfc-editor.org/rfc/rfc5322.html#section-2.1.1)).
+fn hidden_lines(mime: &[u8]) -> Vec<u8> {
+	let mut is_hidden = false;
+	mime.split_inclusive(|byte| *byte == b'\n')
+		.take_while(|line| !line.trim_ascii().is_empty())
+		.filter(|line| {
+			// a line begun by a space goes on with the one before it
+			if !matches!(line.first(), Some(b' ' | b'\t')) {
+				let name = line.split(|byte| *byte == b':').next();
+				let name = name.unwrap_or_default().trim_ascii();
+				is_hidden = name.eq_ignore_ascii_case(b"bcc");
+			}
+			is_hidden
+		})
+		.flatten()
+		.copied()
+		.collect()
 }
 
 /// Whether what was asked for is not there.

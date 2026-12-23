@@ -52,11 +52,18 @@ impl ImapReader {
 				ApiFailureKind::Conflict
 			}
 			(_, "OVERQUOTA", _) => ApiFailureKind::QuotaSpent,
-			(_, "CANNOT" | "CLIENTBUG" | "LIMIT" | "BADCHARSET", _)
+			// `TOOBIG` is of a mail too large to keep
+			// (https://www.rfc-editor.org/rfc/rfc7889.html#section-4)
+			(
+				_,
+				"CANNOT" | "CLIENTBUG" | "LIMIT" | "BADCHARSET" | "TOOBIG",
+				_,
+			)
 			| (StatusWord::Bad, ..) => ApiFailureKind::Invalid,
 			(_, _, "authenticate" | "login") => ApiFailureKind::Unauthorized,
-			// an older server says no more than that it will not open it
-			(_, _, "select" | "examine") => ApiFailureKind::NotFound,
+			// an older server says no more than that it will not open it,
+			// where a code such as `SERVERBUG` says it is there to open
+			(_, "", "select" | "examine") => ApiFailureKind::NotFound,
 			_ => ApiFailureKind::Unknown,
 		}
 	}
@@ -137,6 +144,11 @@ mod test {
 			),
 			("uid1 NO [NOPERM] Read only\r\n", ApiFailureKind::Forbidden),
 			("uid1 BAD What\r\n", ApiFailureKind::Invalid),
+			("append0 NO [TOOBIG] Too large\r\n", ApiFailureKind::Invalid),
+			(
+				"examine0 NO [SERVERBUG] This should not happen\r\n",
+				ApiFailureKind::Unknown,
+			),
 			("* BYE Going down\r\n", ApiFailureKind::Unavailable),
 		] {
 			read(body).xpect_eq(Some(kind));

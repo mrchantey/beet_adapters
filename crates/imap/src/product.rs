@@ -58,7 +58,8 @@ impl Imap {
 		let account = mount.account()?;
 		if account.vendor() == Self::GOOGLE {
 			// as https://developers.google.com/workspace/gmail/imap/imap-smtp
-			// has them, which also says that Gmail keeps what is sent
+			// has them, Gmail keeping what is sent by SMTP
+			// (https://support.google.com/mail/answer/78892)
 			return MailServers {
 				imap: MailServer::parse(
 					MailProtocol::Imap,
