@@ -125,7 +125,9 @@ impl CampaignMonitorClient {
 		email: &str,
 	) -> Result<Option<WireSubscriber>> {
 		let url = Self::path("subscribers", &[audience.as_str()])?;
-		let request = Request::get(url).with_param("email", email);
+		let request = Request::get(url)
+			.with_param("email", email)
+			.with_param("includetrackingpreference", "true");
 		match self.read("read subscription", request).await {
 			Err(err) if Self::code(&err) == Some(AddRefusal::NOT_IN_LIST) => {
 				None.xok()
@@ -167,15 +169,24 @@ impl CampaignMonitorClient {
 		}
 	}
 
-	/// Whether any list of the client knows `email`.
-	async fn is_known(&self, email: &str) -> Result<bool> {
+	/// Whether the client holds a yes or no of `email` to tracking, one answer
+	/// for all its lists, so any list that knows them tells it.
+	async fn has_said_tracking(&self, email: &str) -> Result<bool> {
 		let request = Request::get(self.beneath_client("listsforemail").await?)
 			.with_param("email", email);
 		let lists = self
 			.read("read the lists of a subscriber", request)
 			.await?
-			.json::<Vec<Value>>()?;
-		(!lists.is_empty()).xok()
+			.json::<Vec<WireEmailList>>()?;
+		let Some(list) = lists.first() else {
+			return false.xok();
+		};
+		let audience = AudienceId::parse(&list.id)?;
+		self.subscriber(&audience, email)
+			.await?
+			.and_then(|held| held.consent_to_track)
+			.is_some_and(|said| matches!(said.as_str(), "Yes" | "No"))
+			.xok()
 	}
 }
 
@@ -203,9 +214,9 @@ impl NewsletterProvider for CampaignMonitorClient {
 		})
 	}
 
-	/// One active in the list is, whatever the suppression list says, since
-	/// only their own signing up again leaves them
-	/// [in both](https://help.campaignmonitor.com/articles/Knowledge/suppression-list).
+	/// One active in the list is, whatever the suppression list says, since one
+	/// resubscribed to a list is
+	/// [still on it](https://help.campaignmonitor.com/articles/Knowledge/suppression-list).
 	fn subscription(
 		&self,
 		audience: AudienceId,
@@ -247,9 +258,9 @@ impl NewsletterProvider for CampaignMonitorClient {
 	) -> Reply {
 		let this = self.clone();
 		Box::pin(async move {
-			// 1. they agreed to mail and not to be tracked, which is one answer
-			// for the whole client, so one it holds already is left
-			let tracking = match this.is_known(&email).await? {
+			// 1. they agreed to mail and not to be tracked, and an answer they
+			// gave before is left. `Unchanged` with none held is read as a yes
+			let tracking = match this.has_said_tracking(&email).await? {
 				true => "Unchanged",
 				false => "No",
 			};

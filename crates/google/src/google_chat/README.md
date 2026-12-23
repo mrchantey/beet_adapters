@@ -18,7 +18,7 @@ What is sent is sent by the person, under their own name, with the app named bes
 | `vendor-threads/list` | `chat.spaces.readonly`, and `chat.memberships.readonly` to name who a direct message is with |
 | `vendor-threads/history`, `vendor-threads/file` | `chat.messages.readonly` |
 | `vendor-threads/actors` | `chat.memberships.readonly` |
-| `vendor-threads/send` | `chat.messages.create`, and to quote a message `chat.messages.readonly` too |
+| `vendor-threads/send` | `chat.messages.create`, and `chat.messages.readonly` to read what is quoted |
 | `vendor-threads/edit`, `vendor-threads/delete` | `chat.messages` |
 | `vendor-threads/open` | `chat.spaces.create` |
 | `vendor-threads/mark-read` | `chat.users.readstate` and `chat.messages.readonly` |

@@ -27,11 +27,11 @@ pub struct HubSpot {
 }
 
 impl HubSpot {
-	/// Five a second, which is what
+	/// Five together and 300 a minute, which averages the five a second
 	/// [searching](https://developers.hubspot.com/docs/api-reference/latest/crm/search-the-crm)
-	/// allows and is half of what the
+	/// allows and half of what the
 	/// [least plan](https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines)
-	/// does.
+	/// does, though neither is held to over a shorter span.
 	const PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 300,

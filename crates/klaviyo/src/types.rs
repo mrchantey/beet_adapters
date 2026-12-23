@@ -86,7 +86,7 @@ pub(crate) struct WireList {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct WireListAttributes {
-	pub name: SmolStr,
+	pub name: Option<SmolStr>,
 	/// Never of a segment.
 	#[serde(default)]
 	pub opt_in_process: Option<SmolStr>,
@@ -159,12 +159,12 @@ pub(crate) struct WireProfileAttributes {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct WireSubscriptions {
-	pub email: WireEmailSubscriptions,
+	pub email: Option<WireEmailSubscriptions>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct WireEmailSubscriptions {
-	pub marketing: WireEmailMarketing,
+	pub marketing: Option<WireEmailMarketing>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -208,7 +208,7 @@ impl WireProfile {
 		self.attributes
 			.subscriptions
 			.as_ref()
-			.map(|held| &held.email.marketing)
+			.and_then(|held| held.email.as_ref()?.marketing.as_ref())
 	}
 
 	/// The last thing keeping mail from it, of the whole account.
@@ -319,7 +319,7 @@ pub(crate) struct WireMessageAttributes {
 
 #[derive(Debug, Clone, Deserialize)]
 struct WireMessageDefinition {
-	status: SmolStr,
+	status: Option<SmolStr>,
 	#[serde(default)]
 	send_options: Option<WireSendOptions>,
 }
@@ -339,7 +339,7 @@ pub(crate) struct WireAudienceAttributes {
 pub(crate) struct WireAudienceDefinition {
 	/// Lists and segments alike.
 	#[serde(default)]
-	pub included: Vec<SmolStr>,
+	pub included: Option<Vec<SmolStr>>,
 }
 
 impl WireCampaign {
@@ -376,7 +376,7 @@ impl WireCampaign {
 			["draft", "scheduled", "sending", "sent", "cancelled"];
 		let held = self
 			.messages(parts)
-			.map(|message| message.status.as_str())
+			.map(|message| message.status.as_deref().unwrap_or("untold"))
 			.collect::<Vec<_>>();
 		if let Some(other) = held.iter().find(|held| !KNOWN.contains(held)) {
 			return CampaignState::Unknown((*other).into());
@@ -561,6 +561,45 @@ mod test {
 			.state("L2", true)
 			.0
 			.xpect_eq(SubscriptionState::Subscribed);
+	}
+
+	/// What the schema lets be null is read, and never as a yes.
+	#[beet::test]
+	fn reads_what_may_be_null() {
+		for subscriptions in [
+			json!({ "email": null }),
+			json!({ "email": { "marketing": null } }),
+		] {
+			serde_json::from_value::<WireProfile>(json!({
+				"id": "p1",
+				"attributes": {
+					"email": "ada@example.com",
+					"subscriptions": subscriptions,
+				},
+			}))
+			.unwrap()
+			.state("L1", true)
+			.0
+			.xpect_eq(SubscriptionState::Unknown("untold".into()));
+		}
+		serde_json::from_value::<WireList>(
+			json!({ "id": "L1", "attributes": { "name": null } }),
+		)
+		.unwrap()
+		.attributes
+		.name
+		.xpect_none();
+		serde_json::from_value::<WireAudienceDefinition>(
+			json!({ "included": null }),
+		)
+		.unwrap()
+		.included
+		.xpect_none();
+		serde_json::from_value::<WireCampaignPart>(json!({
+			"type": "campaign-message", "id": "m1",
+			"attributes": { "definition": { "status": null } },
+		}))
+		.unwrap();
 	}
 
 	/// A campaign partly gone out is on its way.

@@ -87,6 +87,9 @@ pub(crate) struct WireSubscriber {
 	pub state: SmolStr,
 	/// When they came to be so, by the client's wall clock.
 	pub date: SmolStr,
+	/// `Yes`, `No` or empty, told only where asked for.
+	#[serde(default)]
+	pub consent_to_track: Option<SmolStr>,
 }
 
 impl WireSubscriber {
@@ -120,6 +123,13 @@ impl WireSubscriber {
 		}
 		.xok()
 	}
+}
+
+/// Of `GET /clients/{clientid}/listsforemail`.
+#[derive(Deserialize)]
+pub(crate) struct WireEmailList {
+	#[serde(rename = "ListID")]
+	pub id: SmolStr,
 }
 
 /// Of `GET /clients/{clientid}/suppressionlist`.

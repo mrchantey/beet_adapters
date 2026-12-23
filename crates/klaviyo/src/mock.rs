@@ -613,10 +613,22 @@ impl MockAccount {
 			let marketing = self.marketing(&id);
 			marketing["last_updated"] = json!(wire_time(now));
 			if consent == "SUBSCRIBED" {
-				// "will remove any UNSUBSCRIBE, SPAM_REPORT or USER_SUPPRESSED"
+				// "will remove any `UNSUBSCRIBE`, `SPAM_REPORT` or
+				// `USER_SUPPRESSED` suppressions", so a bounce stays. A
+				// profile calls the second `SPAM_COMPLAINT`.
 				marketing["consent"] = json!(consent);
-				marketing["suppression"] = json!([]);
-				marketing["list_suppressions"] = json!([]);
+				for kind in ["suppression", "list_suppressions"] {
+					if let Some(held) = marketing[kind].as_array_mut() {
+						held.retain(|held| {
+							!matches!(
+								text(held, "reason"),
+								"UNSUBSCRIBE"
+									| "SPAM_REPORT" | "SPAM_COMPLAINT"
+									| "USER_SUPPRESSED"
+							)
+						});
+					}
+				}
 				if !is_member {
 					self.join(list, &id, now);
 				}
@@ -1339,6 +1351,28 @@ mod test {
 				state("Lst2")
 					.await?
 					.xpect_eq(SubscriptionState::Unsubscribed);
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// The business can lift a block, and whoever asked to leave meanwhile has
+	/// left.
+	#[beet::test]
+	async fn unsubscribes_who_is_blocked() {
+		let mock = MockKlaviyo::default();
+		let account = mock.clone();
+		MockTransport::new(mock)
+			.run(&scene(r#"verbs=["newsletter"]"#), async move |scene| {
+				let news = scene.handle::<NewsletterClient>().await?;
+				// blocked by the business, and one whose mail came back
+				for email in ["person4@example.com", "person3@example.com"] {
+					news.unsubscribe(audience(NEWS), email.into()).await?;
+					let account = account.account();
+					let id = account.holder("email", email).unwrap();
+					account.is_member(NEWS, &id).xpect_eq(false);
+				}
 				OK
 			})
 			.await

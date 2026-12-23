@@ -25,9 +25,9 @@ A trial of 30 days needs no payment details and mails few people. Sending to mor
 
 - Somebody who left, whose mail came back or who was removed is refused, since only they may return. Campaign Monitor is told the same, `Resubscribe` never being sent as true.
 - Somebody in no list is looked for in the client's suppression list, and refused where they are there, the state being by the reason it gives. Nothing answers for one address alone, so that is a call for each thousand suppressed.
-- Somebody active in a list is `Subscribed` though suppressed, since they came back by [their own signing up](https://help.campaignmonitor.com/articles/Knowledge/suppression-list).
+- Somebody active in a list is `Subscribed` though suppressed, since one [resubscribed to a list](https://help.campaignmonitor.com/articles/Knowledge/suppression-list) stays suppressed for the rest.
 - A list with confirmed opt-in asks them to confirm, and they are `Pending` until they do.
-- They agreed to be mailed and not to be tracked, so somebody new to the client is added with tracking refused. It is one answer for the whole client, so what somebody known to it said before is left.
+- They agreed to be mailed and not to be tracked, so somebody the client holds no answer of is added with tracking refused. It is one answer for the whole client, so a yes or no they gave before is left.
 
 `newsletter/unsubscribe` may reach wider than its list: one set to unsubscribe from all lists does.
 

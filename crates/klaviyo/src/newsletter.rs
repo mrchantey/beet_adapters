@@ -162,7 +162,11 @@ impl NewsletterProvider for KlaviyoClient {
 					NewsletterAudience {
 						id: AudienceId::parse(&list.id)?,
 						double_opt_in: list.double_opt_in(),
-						name: list.attributes.name,
+						// one with no name of its own
+						name: list
+							.attributes
+							.name
+							.unwrap_or_else(|| list.id.clone()),
 					}
 					.xok()
 				})
@@ -228,21 +232,17 @@ impl NewsletterProvider for KlaviyoClient {
 	}
 
 	/// Klaviyo unsubscribes one who is not on the list from every list, so only
-	/// a member is ever sent, and once.
+	/// a member is ever sent, and once. One blocked is sent too, since a block
+	/// may be lifted and their consent would still stand.
 	fn unsubscribe(&self, audience: AudienceId, email: SmolStr) -> Reply {
 		let this = self.clone();
 		Box::pin(async move {
-			let is_mailed =
+			let is_leaving =
 				this.listed(&audience, &email).await?.is_some_and(|held| {
 					held.is_member
-						&& matches!(
-							held.state,
-							SubscriptionState::Subscribed
-								| SubscriptionState::NotSubscribed
-								| SubscriptionState::Unknown(_)
-						)
+						&& held.state != SubscriptionState::Unsubscribed
 				});
-			if !is_mailed {
+			if !is_leaving {
 				return OK;
 			}
 			let job = Self::consent_job(
