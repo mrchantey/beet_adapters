@@ -38,6 +38,7 @@ impl Stripe {
 	/// by [rate limits](https://docs.stripe.com/rate-limits).
 	const PACE: Pace = Pace {
 		at_once: 10,
+		per_second: 20,
 		per_minute: 1_200,
 	};
 }

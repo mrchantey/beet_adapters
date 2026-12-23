@@ -39,8 +39,12 @@ struct MockBooks {
 	endpoints: Vec<Json>,
 	/// The form each link was made from.
 	links: Vec<RequestParams>,
-	/// Each idempotency key, the request it came with and its answer.
-	keys: HashMap<String, (String, Json)>,
+	/// Each idempotency key, the request it came with and the status and body
+	/// of its answer.
+	keys: HashMap<String, (String, u16, Json)>,
+	/// Whether an [approval rule](https://docs.stripe.com/account/approvals)
+	/// holds every refund for a reviewer.
+	needs_approval: bool,
 	/// How many ids have been made.
 	made: usize,
 }
@@ -92,6 +96,7 @@ impl Default for MockBooks {
 			endpoints: default(),
 			links: default(),
 			keys: default(),
+			needs_approval: false,
 			made: 0,
 		};
 		// 1. payments an hour apart, a few of them not paid
@@ -470,7 +475,7 @@ impl MockBooks {
 			}
 			["customers", "search"] => {
 				Self::only(params, &["limit", "page", "query"])?;
-				Ok(self.search(params.get("query").unwrap_or_default()))
+				Ok(self.search(params))
 			}
 			["customers", id] => Self::found(&self.customers, "customer", id),
 			["events"] => {
@@ -503,10 +508,18 @@ impl MockBooks {
 		}
 	}
 
-	/// By [Search](https://docs.stripe.com/search): the email whole, in either
-	/// case, and nobody made within the minute.
-	fn search(&self, query: &str) -> Json {
-		let sought = query
+	/// By [Search](https://docs.stripe.com/search): the email, a `string`
+	/// field matched by any address holding it in either case, and nobody made
+	/// within the minute. Paged by
+	/// [`page`](https://docs.stripe.com/api/customers/search), the `next_page`
+	/// of the answer before.
+	fn search(&self, params: &RequestParams) -> Json {
+		let number = |key: &str| {
+			params.get(key).and_then(|text| text.parse::<usize>().ok())
+		};
+		let sought = params
+			.get("query")
+			.unwrap_or_default()
 			.strip_prefix("email:\"")
 			.and_then(|query| query.strip_suffix('"'))
 			.expect("a query for an email");
@@ -516,15 +529,20 @@ impl MockBooks {
 			.filter(|customer| {
 				customer["created"].as_i64().unwrap() < now() - 60
 					&& customer["email"].as_str().is_some_and(|email| {
-						email.to_lowercase() == sought.to_lowercase()
+						email.to_lowercase().contains(&sought.to_lowercase())
 					})
 			})
+			.rev()
 			.collect::<Vec<_>>();
+		let start = number("page").unwrap_or(0).min(found.len());
+		let end = (start + number("limit").unwrap_or(10)).min(found.len());
+		let has_more = end < found.len();
 		json!({
 			"object": "search_result",
 			"url": "/v1/customers/search",
-			"has_more": false,
-			"data": found,
+			"has_more": has_more,
+			"next_page": has_more.then(|| end.to_string()),
+			"data": found[start..end],
 		})
 	}
 
@@ -607,6 +625,15 @@ impl MockBooks {
 			.get("amount")
 			.and_then(|amount| amount.parse::<i64>().ok())
 			.expect("an amount");
+		// "Stripe returns an `approval_required` error", at a status it does
+		// not publish
+		if self.needs_approval {
+			return Err(Refused::new(
+				400,
+				"approval_required",
+				"This refund requires approval.",
+			));
+		}
 		let refund = self.id("re");
 		let Some(payment) =
 			self.payments.iter_mut().find(|held| held["id"] == id)
@@ -702,7 +729,8 @@ impl MockBooks {
 			"DELETE" => return self.remove(path),
 			_ => {}
 		}
-		// 2. a form, answered again for a key seen, and refused with another
+		// 2. a form, answered again for a key seen, a refusal too, and refused
+		// with another
 		// (https://docs.stripe.com/api/idempotent_requests)
 		assert_eq!(
 			header("content-type").and_then(|kind| kind.split(';').next()),
@@ -712,7 +740,10 @@ impl MockBooks {
 		let key = header("idempotency-key").unwrap_or_default().to_string();
 		let asked = format!("{} {body}", path.join("/"));
 		match self.keys.get(&key) {
-			Some((same, answer)) if *same == asked => Ok(answer.clone()),
+			Some((same, 200, answer)) if *same == asked => Ok(answer.clone()),
+			Some((same, status, refusal)) if *same == asked => {
+				Err(Refused(*status, refusal.clone()))
+			}
 			Some(_) => Err(Refused(
 				400,
 				json!({ "error": {
@@ -723,9 +754,22 @@ impl MockBooks {
 			)),
 			None => {
 				let answer =
-					self.write(path, &RequestParams::parse_query(body))?;
-				self.keys.insert(key, (asked, answer.clone()));
-				Ok(answer)
+					self.write(path, &RequestParams::parse_query(body));
+				let saved = match &answer {
+					Ok(body) => Some((200, body.clone())),
+					// "If incoming parameters fail validation [..] we don't
+					// save the idempotent result"
+					Err(Refused(_, body))
+						if body["error"]["code"] == "parameter_unknown" =>
+					{
+						None
+					}
+					Err(Refused(status, body)) => Some((*status, body.clone())),
+				};
+				if let Some((status, body)) = saved {
+					self.keys.insert(key, (asked, status, body));
+				}
+				answer
 			}
 		}
 	}
@@ -1067,6 +1111,76 @@ mod test {
 						expected: usd(0),
 						found: usd(5_000),
 					}));
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// A refund held for a reviewer may still be made, so it is not said to
+	/// have failed.
+	#[beet::test]
+	async fn says_a_refund_waits_for_approval() {
+		let mock = MockStripe::default();
+		mock.books().needs_approval = true;
+		transport(&mock)
+			.run(&scene(r#"verbs=["payments"]"#), async move |scene| {
+				let stripe = scene
+					.world()
+					.with_state::<Query<&StripeClient>, _>(|query| {
+						query.iter().next().cloned()
+					})
+					.await
+					.unwrap();
+				let err = stripe
+					.send_refund(
+						RefundRequest {
+							payment: payment(1),
+							amount: usd(1_000),
+							refunded_before: usd(0),
+						},
+						CallToken::mint(),
+					)
+					.await
+					.unwrap_err();
+				let failure = &err.downcast_ref::<ApiError>().unwrap().failure;
+				failure.kind.xpect_eq(ApiFailureKind::OutcomeUnknown);
+				failure.message.as_str().xpect_contains("approves it");
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// More than a page of customers at one address, found by the list in the
+	/// case given and by the search in any other.
+	#[beet::test]
+	async fn finds_every_page_of_an_address() {
+		let mock = MockStripe::default();
+		for index in 0..150 {
+			let mut customer = MockBooks::customer(
+				&format!("cus_many{index:04}"),
+				now() - DAY,
+			);
+			customer["email"] = json!("Many@Example.com");
+			mock.books().customers.push(customer);
+		}
+		transport(&mock)
+			.run(&scene(r#"verbs=["contacts"]"#), async move |scene| {
+				let stripe = scene
+					.world()
+					.with_state::<Query<&StripeClient>, _>(|query| {
+						query.iter().next().cloned()
+					})
+					.await
+					.unwrap();
+				for email in ["Many@Example.com", "MANY@example.com"] {
+					stripe
+						.find_by_email(email.into())
+						.await?
+						.len()
+						.xpect_eq(150);
+				}
 				OK
 			})
 			.await

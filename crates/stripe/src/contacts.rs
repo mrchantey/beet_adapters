@@ -143,42 +143,57 @@ impl ContactProvider for StripeClient {
 				return Vec::new().xok();
 			}
 			// 1. as it was given, and as most are written
-			let mut requests = vec![email.to_string()];
+			let mut queries = vec![("customers", "email", email.to_string())];
 			if sought != email {
-				requests.push(sought.clone());
+				queries.push(("customers", "email", sought.clone()));
 			}
-			let mut requests = requests
-				.into_iter()
-				.map(|email| {
-					Self::listing("customers", None).with_param("email", &email)
-				})
-				.collect::<Vec<_>>();
 			// 2. in any case
 			let quoted = sought.replace('\\', "\\\\").replace('"', "\\\"");
-			requests.push(
-				Request::get("customers/search")
-					.with_param("limit", Self::PAGE)
-					.with_param("query", &format!("email:\"{quoted}\"")),
-			);
-			// 3. each once, and nobody whose address is only like it
+			queries.push((
+				"customers/search",
+				"query",
+				format!("email:\"{quoted}\""),
+			));
+			// 3. every page of each, each customer once, and nobody whose
+			// address is only like it
 			let mut found = Vec::<Contact>::new();
-			for request in requests {
-				let answer = this
-					.list::<WireCustomer>("find customers", request)
-					.await?;
-				for customer in answer.data {
-					let Some(contact) = customer.read()? else {
-						continue;
-					};
-					let is_theirs = contact
-						.details
-						.email
-						.as_ref()
-						.is_some_and(|held| held.to_lowercase() == sought);
-					let is_new =
-						found.iter().all(|other| other.id != contact.id);
-					if is_theirs && is_new {
-						found.push(contact);
+			for (path, key, value) in queries {
+				// the parameter and value the next page is asked by
+				let mut page = None::<(&str, SmolStr)>;
+				loop {
+					let mut request = Request::get(path)
+						.with_param("limit", Self::PAGE)
+						.with_param(key, &value);
+					if let Some((param, cursor)) = &page {
+						request = request.with_param(param, cursor);
+					}
+					let answer = this
+						.list::<WireCustomer>("find customers", request)
+						.await?;
+					page = match answer.next_page {
+						Some(token) => Some(("page", token)),
+						None => answer
+							.data
+							.last()
+							.map(|last| ("starting_after", last.id.clone())),
+					}
+					.filter(|_| answer.has_more);
+					for customer in answer.data {
+						let Some(contact) = customer.read()? else {
+							continue;
+						};
+						let is_theirs =
+							contact.details.email.as_ref().is_some_and(
+								|held| held.to_lowercase() == sought,
+							);
+						let is_new =
+							found.iter().all(|other| other.id != contact.id);
+						if is_theirs && is_new {
+							found.push(contact);
+						}
+					}
+					if page.is_none() {
+						break;
 					}
 				}
 			}
