@@ -36,9 +36,10 @@ impl TeamsThreads {
 	/// Where what became of a send would show.
 	const LOOK: &'static str = "look in the chat";
 
-	pub fn new(link: TeamsLink) -> Self {
+	/// Of the person `account` signs in.
+	pub fn new(link: TeamsLink, account: &MicrosoftAccount) -> Self {
 		Self {
-			files: TeamsFiles { link: link.clone() },
+			files: TeamsFiles::new(link.clone(), account),
 			link,
 		}
 	}

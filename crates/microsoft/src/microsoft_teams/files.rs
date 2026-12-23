@@ -3,6 +3,7 @@ use super::ids::*;
 use super::link::*;
 use super::markup::*;
 use super::types::*;
+use crate::prelude::*;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
@@ -18,7 +19,10 @@ use serde_json::json;
 /// ([Send chatMessage](https://learn.microsoft.com/en-us/graph/api/chatmessage-post)).
 #[derive(Clone)]
 pub(super) struct TeamsFiles {
-	pub link: TeamsLink,
+	link: TeamsLink,
+	/// The [`scopes`](MicrosoftAccount::scopes) the account names, each by its
+	/// name alone.
+	scopes: Vec<SmolStr>,
 }
 
 /// What a message says of its files.
@@ -44,11 +48,53 @@ impl TeamsFiles {
 	const FOLDER: &'static str = "Microsoft Teams Chat Files";
 	const LOOK: &'static str =
 		"nothing was said, and the file may be in OneDrive already";
+	/// The least that puts a file in a drive or reads one a message links
+	/// ([Upload small files](https://learn.microsoft.com/en-us/graph/api/driveitem-put-content),
+	/// [Access shared items](https://learn.microsoft.com/en-us/graph/api/shares-get)).
+	const SCOPE: &'static str = "Files.ReadWrite";
+	/// What reaches further, and so will do as well.
+	const BROADER: [&'static str; 2] =
+		["Files.ReadWrite.All", "Sites.ReadWrite.All"];
+
+	pub fn new(link: TeamsLink, account: &MicrosoftAccount) -> Self {
+		Self {
+			link,
+			scopes: account
+				.scopes
+				.iter()
+				.map(|scope| scope.rsplit('/').next().unwrap_or(scope).into())
+				.collect(),
+		}
+	}
+
+	/// That the account names a scope reaching the drives `name` would be in,
+	/// a whole drive being more than to ask for unasked.
+	///
+	/// # Errors
+	/// Errors where it does not, before anything is sent.
+	fn check_reached(&self, name: &str) -> Result {
+		match [Self::SCOPE]
+			.iter()
+			.chain(&Self::BROADER)
+			.any(|scope| self.scopes.iter().any(|named| named == scope))
+		{
+			true => OK,
+			false => bevybail!(
+				"`{name}` is no picture sent within a message, so Teams keeps \
+				 it in OneDrive or SharePoint, which takes `{0}`, the whole of \
+				 the person's files: name it in the account's own scopes, \
+				 `<MicrosoftAccount scopes=[\"{0}\"]/>`, then sign in again \
+				 by `accounts/login`",
+				Self::SCOPE
+			),
+		}
+	}
 
 	/// Put `files` where the members of `place` can read them.
 	///
 	/// # Errors
-	/// Errors where one is too large, before any is put.
+	/// Errors where one is too large, or is to be kept where the account names
+	/// no scope for, before any is put.
 	pub async fn attach(
 		&self,
 		place: &TeamsPlace,
@@ -66,15 +112,26 @@ impl TeamsFiles {
 			}
 			.into());
 		}
-		let mut attached = TeamsAttached::default();
+		// 1. which go within the message, the rest being kept in a drive
 		let mut within = 0;
-		for (name, file) in files {
-			let is_picture = matches!(
-				file.media_type(),
-				MediaType::Png | MediaType::Jpeg | MediaType::Gif
-			);
-			if is_picture && within + file.len() <= Self::WITHIN {
-				within += file.len();
+		let files = files
+			.into_iter()
+			.map(|(name, file)| {
+				let is_within = matches!(
+					file.media_type(),
+					MediaType::Png | MediaType::Jpeg | MediaType::Gif
+				) && within + file.len() <= Self::WITHIN;
+				match is_within {
+					true => within += file.len(),
+					false => self.check_reached(&name)?,
+				}
+				(name, file, is_within).xok()
+			})
+			.collect::<Result<Vec<_>>>()?;
+		// 2. each in its order
+		let mut attached = TeamsAttached::default();
+		for (name, file, is_within) in files {
+			if is_within {
 				let id = attached.hosted.len() + 1;
 				attached.html.push_str(&TeamsMarkup::picture(&format!(
 					"../hostedContents/{id}/$value"
@@ -223,15 +280,18 @@ impl TeamsFiles {
 			)
 			.with_header_raw("ConsistencyLevel", "eventual"),
 			// api/shares-get, "Encoding sharing URLs"
-			TeamsFileRef::Shared(url) => Request::get(
-				Url::coerce("shares")
-					.push(format!(
-						"u!{}",
-						BASE64_URL_SAFE_NO_PAD.encode(url.as_str())
-					))
-					.push("driveItem")
-					.push("content"),
-			),
+			TeamsFileRef::Shared(url) => {
+				self.check_reached(file.name.as_deref().unwrap_or(&url))?;
+				Request::get(
+					Url::coerce("shares")
+						.push(format!(
+							"u!{}",
+							BASE64_URL_SAFE_NO_PAD.encode(url.as_str())
+						))
+						.push("driveItem")
+						.push("content"),
+				)
+			}
 		};
 		let response = self.link.api.ask("read file", request).await?;
 		let media_type = file

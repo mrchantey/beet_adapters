@@ -1213,11 +1213,23 @@ async fn with_scene<Fut>(
 ) where
 	Fut: 'static + Future<Output = Result>,
 {
+	with_scopes(mock, "", tag, test).await;
+}
+
+/// [`with_scene`], the account naming `scopes` of its own.
+async fn with_scopes<Fut>(
+	mock: TeamsMock,
+	scopes: &str,
+	tag: &str,
+	test: impl 'static + FnOnce(MockScene) -> Fut,
+) where
+	Fut: 'static + Future<Output = Result>,
+{
 	let scene = format!(
 		r#"
 <MicrosoftAccount bx:ref="office" name="office"
 	client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
-	secret="OFFICE_MICROSOFT"/>
+	secret="OFFICE_MICROSOFT" scopes=[{scopes}]/>
 <Router>
 	<MicrosoftTeams account=$entity:office {tag} {{PostArrivals{{hourly: 1000}}}}/>
 </Router>
@@ -1368,7 +1380,7 @@ async fn a_post_of_a_channel_is_a_thread() {
 async fn a_file_is_shared_with_the_chat() {
 	let mock = TeamsMock::new();
 	let state = mock.0.clone();
-	with_scene(mock, "", |scene| async move {
+	with_scopes(mock, r#""Files.ReadWrite""#, "", |scene| async move {
 		let threads = scene.handle::<VendorThreads>().await?;
 		let file = || IntoPost::Bytes {
 			media_type: MediaType::Pdf,
@@ -1405,6 +1417,61 @@ async fn a_file_is_shared_with_the_chat() {
 			.xpect_eq(vec![TeamsMock::BILLY, TeamsMock::CASEY]);
 		// a channel's folder is its team's already
 		files[1].readers.is_empty().xpect_true();
+		OK
+	})
+	.await;
+}
+
+/// A sign in asks for nobody's whole drive, so what would be kept in one is
+/// refused before anything is sent, a picture beside it too.
+#[beet::test]
+async fn a_file_needs_a_scope_named() {
+	MicrosoftTeams::scopes()
+		.iter()
+		.flat_map(|need| need.any_of.iter())
+		.flat_map(ScopeSet::iter)
+		.any(|scope| scope.contains("Files.") || scope.contains("Sites."))
+		.xpect_false();
+	with_scene(TeamsMock::new(), "", |scene| async move {
+		let threads = scene.handle::<VendorThreads>().await?;
+		let asked = scene.mock.calls().len();
+		let held = |media_type: MediaType, bytes: Vec<u8>| IntoPost::Bytes {
+			media_type,
+			bytes,
+			file_stem: Some("plan".into()),
+		};
+		let refusals = [
+			threads
+				.send(
+					TeamsMock::chat_thread(TeamsMock::GROUP),
+					vec![
+						held(MediaType::Png, TeamsMock::PICTURE.to_vec()),
+						held(MediaType::Pdf, b"%PDF-1.7 plan".to_vec()),
+					],
+					None,
+					CallToken::mint(),
+				)
+				.await
+				.unwrap_err(),
+			threads
+				.read_file(VendorFile {
+					reference: "https://contoso.sharepoint.com/plan.pdf".into(),
+					name: Some("plan.pdf".into()),
+					media_type: None,
+					size: None,
+				})
+				.await
+				.unwrap_err(),
+		];
+		for refusal in refusals {
+			refusal
+				.to_string()
+				.xpect_contains("`plan.pdf`")
+				.xpect_contains(
+					"<MicrosoftAccount scopes=[\"Files.ReadWrite\"]/>",
+				);
+		}
+		scene.mock.calls().len().xpect_eq(asked);
 		OK
 	})
 	.await;

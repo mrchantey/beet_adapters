@@ -33,7 +33,7 @@ An app registered for one organization alone names it, `tenant="contoso.example"
 
 Sign in opens a browser on this machine. On one without, a code is typed on another device, or the address the browser was sent to is pasted back.
 
-A sign in asks for `User.Read`, which names the account, for `offline_access`, which lets it last, and for the scopes of the verbs you mount. `scopes=["ChannelMessage.Read.All"]` asks for more, ie those an administrator must consent to.
+A sign in asks for `User.Read`, which names the account, for `offline_access`, which lets it last, and for the scopes of the verbs you mount. `scopes=["ChannelMessage.Read.All"]` asks for more, ie those an administrator must consent to, and `scopes=["Files.ReadWrite"]` has Teams send and read files that are no pictures.
 
 ## Worth knowing
 
