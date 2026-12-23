@@ -1,0 +1,24 @@
+<!--
+What one Raisely campaign was given, as commands: its donations by when they
+were made, one of them whole and what has changed. Take the campaign's uuid and
+key from its settings (`crates/raisely/README.md`), write the uuid below, then
+run it through this repo's binary:
+
+    just cli --entry=crates/raisely/examples/donations.bsx secrets/set RUN_RAISELY
+    just cli --entry=crates/raisely/examples/donations.bsx payments/list --since=2026-07-01
+    just cli --entry=crates/raisely/examples/donations.bsx raisely/donation/<donation uuid>
+    just cli --entry=crates/raisely/examples/donations.bsx changes/poll
+
+The key is kept as `RUN_RAISELY` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<RaiselyAccount bx:ref="run" name="run" campaign="00000000-0000-0000-0000-000000000000" secret="RUN_RAISELY"/>
+	<FsStore path="target/raisely" {(JsonTableStore, PackageTableStore)}>
+		<Raisely account=$entity:run verbs=["payments", "raisely/donation"] watch=["payments"]/>
+	</FsStore>
+</Router>
+</CliServer>
