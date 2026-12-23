@@ -668,7 +668,8 @@ impl MockBooks {
 	}
 
 	/// A write under its `PayPal-Request-Id`, which answers one asked again as
-	/// it now stands and makes nothing.
+	/// [it now stands](https://developer.paypal.com/reference/guidelines/idempotency/)
+	/// and makes nothing.
 	fn once(
 		&mut self,
 		parts: &RequestParts,
@@ -683,7 +684,11 @@ impl MockBooks {
 		assert!(key.len() <= 38, "a key of {}", key.len());
 		if let Some((held, answer)) = self.keys.get(&key) {
 			assert_eq!(held, path, "one key for two requests");
-			return Ok(answer.clone());
+			// a refund may have failed since, a link is as it was made
+			let now = answer["id"]
+				.as_str()
+				.and_then(|id| self.part("refunds", id).ok());
+			return Ok(now.unwrap_or_else(|| answer.clone()));
 		}
 		let answer = write(self)?;
 		self.keys.insert(key, (path.into(), answer.clone()));
@@ -729,9 +734,23 @@ impl MockBooks {
 					let mut made = json.clone();
 					made["id"] = json!(id);
 					made["status"] = json!("ACTIVE");
-					made["payment_link"] = json!(format!(
-						"https://www.sandbox.paypal.com/ncp/payment/{id}"
-					));
+					// as the create examples of
+					// https://developer.paypal.com/api/payment-links-buttons/
+					// have it, the url among the links alone
+					made["links"] = json!([
+						link(
+							"self",
+							"GET",
+							&format!("v1/checkout/payment-resources/{id}")
+						),
+						{
+							"href": format!(
+								"https://www.sandbox.paypal.com/ncp/payment/{id}"
+							),
+							"rel": "payment_link",
+							"method": "GET",
+						},
+					]);
 					Ok(made)
 				})
 			}
