@@ -1,0 +1,23 @@
+<!--
+What is answered to one survey at SurveyMonkey. Store the account's token
+(`crates/surveymonkey/README.md`), put your own survey's id below, as `forms/list`
+gives it, then run it through this repo's binary:
+
+    just cli --entry=crates/surveymonkey/examples/watch.bsx accounts/login studio
+    just cli --entry=crates/surveymonkey/examples/watch.bsx changes/poll
+    just cli --entry=crates/surveymonkey/examples/watch.bsx forms/response/105724755/<response id>
+
+The token is kept as `STUDIO_SURVEYMONKEY` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SurveyMonkeyAccount bx:ref="studio" name="studio" secret="STUDIO_SURVEYMONKEY"/>
+	<FsStore path="target/surveymonkey" {(JsonTableStore, PackageTableStore)}>
+		<SurveyMonkey account=$entity:studio verbs=["forms/response"]
+			watch=["form-responses"] forms=["105724755"]/>
+	</FsStore>
+</Router>
+</CliServer>

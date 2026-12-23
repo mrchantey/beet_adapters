@@ -1,0 +1,20 @@
+<!--
+The surveys of one SurveyMonkey account as commands: what each asks, and what was
+answered. Store its token (`crates/surveymonkey/README.md`), then run it through
+this repo's binary, a survey's id being the one `forms/list` gives:
+
+    just cli --entry=crates/surveymonkey/examples/responses.bsx accounts/login studio
+    just cli --entry=crates/surveymonkey/examples/responses.bsx forms/list
+    just cli --entry=crates/surveymonkey/examples/responses.bsx forms/get/105724755
+    just cli --entry=crates/surveymonkey/examples/responses.bsx forms/responses/105724755 --since=2026-12-01
+
+The token is kept as `STUDIO_SURVEYMONKEY` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<SurveyMonkeyAccount bx:ref="studio" name="studio" secret="STUDIO_SURVEYMONKEY"/>
+	<SurveyMonkey account=$entity:studio verbs=["forms"]/>
+</Router>
+</CliServer>
