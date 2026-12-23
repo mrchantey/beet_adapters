@@ -50,7 +50,11 @@ impl ProductTag for Slack {
 			("vendor-threads/history", format!("{HISTORY} users:read")),
 			("vendor-threads/actors", format!("{READ} users:read")),
 			("vendor-threads/file", "files:read".to_string()),
-			("vendor-threads/send", "chat:write files:write".to_string()),
+			// a file sent is asked after, to learn its message
+			(
+				"vendor-threads/send",
+				"chat:write files:write files:read".to_string(),
+			),
 			("vendor-threads/edit", "chat:write".to_string()),
 			("vendor-threads/delete", "chat:write".to_string()),
 			("vendor-threads/open", "im:write users:read".to_string()),

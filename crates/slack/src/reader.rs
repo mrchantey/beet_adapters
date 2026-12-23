@@ -68,7 +68,9 @@ impl SlackReader {
 			"access_denied"
 			| "accesslimited"
 			| "no_permission"
-			| "org_login_required"
+			| "channel_is_limited_access"
+			| "not_visible"
+			| "posting_to_channel_denied"
 			| "team_access_not_granted"
 			| "enterprise_is_restricted"
 			| "ekm_access_denied"
@@ -102,7 +104,9 @@ impl SlackReader {
 			| "internal_error"
 			| "service_unavailable"
 			| "request_timeout"
-			| "team_added_to_org" => ApiFailureKind::Unavailable,
+			// both pass once a migration is done
+			| "team_added_to_org"
+			| "org_login_required" => ApiFailureKind::Unavailable,
 			"invalid_cursor" => ApiFailureKind::CursorExpired,
 			"msg_too_long" | "no_text" | "cant_invite_self" => {
 				ApiFailureKind::Invalid
@@ -171,6 +175,22 @@ mod test {
 			let failure = read(429, body).unwrap();
 			failure.kind.xpect_eq(ApiFailureKind::Throttled);
 			failure.retry_at.is_some().xpect_true();
+		}
+	}
+
+	/// <https://docs.slack.dev/reference/methods/conversations.history#errors>,
+	/// <https://docs.slack.dev/reference/methods/files.info#errors> and
+	/// <https://docs.slack.dev/reference/methods/chat.postMessage#errors>.
+	#[beet::test]
+	fn a_migration_passes_and_a_closed_door_stays() {
+		for (code, kind) in [
+			("org_login_required", ApiFailureKind::Unavailable),
+			("channel_is_limited_access", ApiFailureKind::Forbidden),
+			("not_visible", ApiFailureKind::Forbidden),
+			("posting_to_channel_denied", ApiFailureKind::Forbidden),
+		] {
+			let body = format!(r#"{{"ok": false, "error": "{code}"}}"#);
+			read(200, &body).unwrap().kind.xpect_eq(kind);
 		}
 	}
 

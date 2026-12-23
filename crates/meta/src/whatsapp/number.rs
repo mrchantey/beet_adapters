@@ -98,6 +98,10 @@ impl WhatsAppNumber {
 	/// Who a send to `thread` names. Somebody's id has their country before it,
 	/// ie `US.13491208655302741918`, and a phone number is digits
 	/// ([Business-scoped user IDs](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-scoped-user-ids)).
+	///
+	/// A number is sent with its `+`, without which WhatsApp puts the
+	/// business's own country code before it
+	/// ([Phone number formats](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages#whatsapp-user-phone-number-formats)).
 	pub fn recipient(thread: &VendorThreadId) -> Result<WhatsAppRecipient> {
 		let parts = thread.parts();
 		match parts.as_slice() {
@@ -114,7 +118,7 @@ impl WhatsAppNumber {
 			[phone] if phone.bytes().all(|byte| byte.is_ascii_digit()) => {
 				WhatsAppRecipient {
 					recipient_type: "individual",
-					to: Some(phone.clone()),
+					to: Some(format!("+{phone}").into()),
 					recipient: None,
 				}
 			}
@@ -173,6 +177,10 @@ impl WhatsAppNumber {
 		message: &serde_json::Value,
 	) -> Result<Option<PostArrival>> {
 		let message = WhatsAppMessage::deserialize(message)?;
+		// a notice nobody said, which may name nobody who sent it
+		if message.kind == "system" {
+			return None.xok();
+		}
 		let person = message.person()?;
 		let name = told.name_of(&message);
 		let author = Self::actor(person, name, ActorKind::User)?;

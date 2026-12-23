@@ -71,7 +71,7 @@ A bot's token does not say what it may do, so a scope it lacks is found out when
 | `vendor-threads/history` | `channels:history`, `groups:history`, `im:history`, `mpim:history`, `users:read` |
 | watching `posts` | those of both |
 | `vendor-threads/file` | `files:read` |
-| `vendor-threads/send` | `chat:write`, `files:write` for a file |
+| `vendor-threads/send` | `chat:write`, and `files:write` and `files:read` for a file |
 | `vendor-threads/edit`, `vendor-threads/delete`, of its own posts | `chat:write` |
 | `vendor-threads/open` | `im:write`, `users:read` |
 | `vendor-threads/mark-read` | `channels:manage`, `groups:write`, `im:write`, `mpim:write` |
@@ -119,7 +119,7 @@ A method with no verb is reached through `SlackClient`, a component of the tag.
 - An edit or a deletion while no connection was open is never told of, since a channel is asked only what was said.
 - What was said in a thread while no connection was open is found where the message it hangs from is on its channel's newest page, a hundred messages, or was said since.
 - A message holds 4,000 characters by Slack's advice. A longer text is refused, and an agent's answer is split.
-- The message holding a file is made after Slack has answered for it. It is asked after for ten seconds, and one not there by then is reported as an outcome unknown.
+- The message holding a file is made after Slack has answered for it. It is asked after for ten seconds, and one not there by then, or that could not be asked for, is reported as an outcome unknown.
 - How far a thread is read is not kept by Slack, only a channel, so `vendor-threads/mark-read` refuses one.
 - The history of a thread is read whole, on one page.
 - `@here`, `@channel` and a mention typed by hand ring nobody. Only a mention the text marks does.

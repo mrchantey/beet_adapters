@@ -25,7 +25,7 @@ impl TwilioReader {
 			20429 | 50063 | 50074 => ApiFailureKind::Throttled,
 			20409 | 50349 | 50353 | 50391 | 50404 | 50416 | 50419 | 50433
 			| 50449 | 50514 => ApiFailureKind::Conflict,
-			// closed for good, or not yet begun
+			// closed for good, not yet begun, or not allowed
 			50377 | 50386 | 50413 | 50531 => ApiFailureKind::Forbidden,
 			_ => return None,
 		}

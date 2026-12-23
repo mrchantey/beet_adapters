@@ -20,7 +20,8 @@ pub(super) struct SheetsApi {
 /// ([Metadata](https://developers.google.com/workspace/sheets/api/guides/metadata)).
 ///
 /// Google takes an id of metadata once and refuses the whole of a write that
-/// uses it again. Only this very app of the operator's is told of it.
+/// uses it again. The API tells only the operator's own project of it, though
+/// whoever views the spreadsheet might come across it.
 struct WriteMark {
 	id: i64,
 	value: String,

@@ -61,7 +61,7 @@ The chat bot also reads `OPENAI_API_KEY`.
 
 ## Worth knowing
 
-- Telegram asks for no more than one message a second in a chat, and twenty a minute in a group. It refuses more, saying how long to wait, which is waited.
+- Telegram asks for no more than one message a second in a chat, and twenty a minute in a group. It refuses more, saying how long to wait, which is waited where it is a minute or less.
 - A message holds 4,096 characters, and the words beside a file 1,024. Longer words go before the file, and a longer message is refused.
 - A file is sent up to 50 MB and read up to 20 MB. A picture Telegram will not show as one is sent as a document.
 - Bold, italic, strikethrough, code, quotes, links and mentions are marked as Telegram marks them. A heading, a list or a table arrives as its Markdown is written.
@@ -77,6 +77,7 @@ A method with no verb is reached through `TelegramClient`, a component of the ta
 - **Listing the people of a thread.** Only a chat's administrators can be asked for.
 - **Opening a thread with somebody.** A person writes first. Their own number is then the thread.
 - **Marking as read.** A bot's chats show nothing read.
+- **Answering a channel's direct messages.** A bot that may manage them hears them, and a send there needs a `direct_messages_topic_id` that no thread id holds, so Telegram refuses it.
 - **A send made once.** `sendMessage` documents no key. One whose answer was lost is never repeated: its outcome is reported unknown.
 - **Deletions.** An edit is told of, and a deletion never.
 

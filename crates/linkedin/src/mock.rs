@@ -482,7 +482,13 @@ impl Feed {
 		}
 		let etag = format!("/ambry-video/signedId/{place}-{index}");
 		file.parts[index] = Some((etag.clone(), body.to_vec()));
-		Response::from_status(StatusCode::CREATED)
+		// an image is created, and a part of a video answers `200 OK`
+		// (https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api#upload-the-video)
+		let status = match file.size {
+			Some(_) => StatusCode::OK,
+			None => StatusCode::CREATED,
+		};
+		Response::from_status(status)
 			.with_header("etag", &format!("\"{etag}\""))
 			.xok()
 	}
@@ -509,8 +515,10 @@ impl Feed {
 		Response::ok().xok()
 	}
 
-	/// A file of a person's own is spoken of to nobody, as "you'll need
-	/// `r_member_social`" implies.
+	/// A file of a person's own is spoken of to nobody, a token with only
+	/// `w_member_social` being "unable to perform a GET call for rest/images"
+	/// ([Permissions](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/images-api#permissions)),
+	/// and a video assumed to be the same.
 	fn file(&mut self, urn: &str) -> Result<Response, Refusal> {
 		let file = self
 			.files
@@ -882,7 +890,8 @@ async fn says_why_a_post_is_refused() {
 	.await;
 }
 
-/// A post says what became of it, as its author alone is told.
+/// A post says what became of it, as its author alone is told, one still
+/// `PROCESSING` included.
 #[beet::test]
 async fn tells_a_post_that_failed() {
 	let mock = LinkedInMock::new();
@@ -895,12 +904,17 @@ async fn tells_a_post_that_failed() {
 				json!({"contentStatus": "FAILED"});
 			SocialPostId::parse(feed.posts[11]["id"].as_str().unwrap())?
 		};
-		match social.status(id).await? {
+		match social.status(id.clone()).await? {
 			SocialPostState::Rejected(reason) => {
 				reason.as_str().xpect_contains("could not process");
 			}
 			other => bevybail!("{other:?}"),
 		}
+		state.feed().posts[11]["lifecycleState"] = "PROCESSING".into();
+		social
+			.status(id)
+			.await?
+			.xpect_eq(SocialPostState::Processing);
 		OK
 	})
 	.await;

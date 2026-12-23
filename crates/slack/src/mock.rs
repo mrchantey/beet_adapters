@@ -28,6 +28,10 @@ struct State {
 	opened: usize,
 	/// How far each channel is read.
 	read: BTreeMap<String, String>,
+	/// Whether the app was installed without `files:read`.
+	lacks_files_read: bool,
+	/// Channels of limited access, whose history the app is not shown.
+	limited: BTreeSet<String>,
 }
 
 impl SlackMock {
@@ -71,6 +75,14 @@ impl SlackMock {
 	}
 
 	pub fn opened(&self) -> usize { self.state().opened }
+
+	/// Install the app without `files:read`.
+	pub fn without_files_read(&self) { self.state().lacks_files_read = true; }
+
+	/// Make `channel` one of limited access, its history shut to the app.
+	pub fn limits(&self, channel: &str) {
+		self.state().limited.insert(channel.to_string());
+	}
 
 	/// Billy says `text`, beneath `thread` where there is one.
 	pub fn says(&self, text: &str, thread: Option<&str>) -> String {
@@ -279,6 +291,16 @@ impl SlackMock {
 				Self::page("channels", &state.channels, &params, Self::PAGE)
 					.xok()
 			}
+			// its scope, by
+			// https://docs.slack.dev/reference/methods/files.info
+			(true, "files.info") if state.lacks_files_read => {
+				Response::with_json(&json!({
+					"ok": false,
+					"error": "missing_scope",
+					"needed": "files:read",
+					"provided": "chat:write,files:write",
+				}))
+			}
 			(true, "files.info") => {
 				match params.get("file").and_then(|id| state.files.get(id)) {
 					Some((file, _)) => Response::with_json(
@@ -444,6 +466,10 @@ impl State {
 			// newest first, a reply being in no history unless it was also
 			// sent to the channel, by
 			// https://docs.slack.dev/reference/methods/conversations.history
+			// https://docs.slack.dev/reference/methods/conversations.history#errors
+			"conversations.history" if self.limited.contains(id) => {
+				SlackMock::error("channel_is_limited_access").xok()
+			}
 			"conversations.history" => {
 				let messages = held
 					.filter(|message| {
@@ -694,6 +720,8 @@ impl Default for SlackMock {
 			made: 0,
 			opened: 0,
 			read: default(),
+			lacks_files_read: false,
+			limited: default(),
 		};
 		for index in 1..=230 {
 			let text = format!("said {index}");
@@ -857,6 +885,64 @@ async fn a_thread_beneath_a_message_is_its_own() {
 			.unwrap_err()
 			.to_string()
 			.xpect_contains("never a thread");
+		OK
+	})
+	.await;
+}
+
+/// The files are in their message before it is asked for, so failing to ask is
+/// no refusal of the send. Asking takes `files:read`, by
+/// <https://docs.slack.dev/reference/methods/files.info>.
+#[beet::test(timeout_ms = 30_000)]
+async fn a_file_sent_and_not_found_again_is_unknown() {
+	Slack::scopes()
+		.into_iter()
+		.find(|need| need.used_by == "vendor-threads/send")
+		.unwrap()
+		.any_of[0]
+		.contains("files:read")
+		.xpect_true();
+	let mock = SlackMock::default();
+	let slack = mock.clone();
+	run(mock, async move |scene| {
+		let threads = scene.handle::<VendorThreads>().await?;
+		slack.without_files_read();
+		let file = IntoPost::Bytes {
+			media_type: MediaType::Png,
+			bytes: vec![1, 2, 3],
+			file_stem: None,
+		};
+		let err = threads
+			.send(
+				SlackIds::thread(SlackMock::GENERAL, None)?,
+				vec![file],
+				None,
+				CallToken::mint(),
+			)
+			.await
+			.unwrap_err();
+		slack.sent().len().xpect_eq(1);
+		err.downcast_ref::<ApiError>()
+			.unwrap()
+			.failure
+			.kind
+			.xpect_eq(ApiFailureKind::OutcomeUnknown);
+		OK
+	})
+	.await;
+}
+
+/// A channel of limited access is passed over, and the rest are read.
+#[beet::test(timeout_ms = 30_000)]
+async fn a_closed_channel_stops_no_other() {
+	let mock = SlackMock::default();
+	let slack = mock.clone();
+	run(mock, async move |scene| {
+		let feed = scene.feed("posts").await?;
+		feed.pass().await?.landed.xpect_eq(0);
+		slack.limits(SlackMock::OWN);
+		slack.says("<@UBOT> hello", None);
+		feed.pass().await?.landed.xpect_eq(1);
 		OK
 	})
 	.await;

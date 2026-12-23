@@ -25,7 +25,7 @@ A sign in lasts 60 days. LinkedIn gives a session that renews itself only to app
 | `<LinkedInPage/>` | the page numbered `organization`, the number in the address of its admin view | Community Management API, which LinkedIn vets |
 | `<LinkedInProfile/>` | the person signed in | Share on LinkedIn, and Sign In with LinkedIn using OpenID Connect, both given at once |
 
-An app with the Community Management API can hold no other product, so a page and a profile are two apps and two accounts. Its development tier allows 500 calls a day for the app and 100 for each person signed in.
+The Community Management API is first granted only to an app that holds no other product, so a page and a profile are two apps and two accounts. Its development tier allows 500 calls a day for the app and 100 for each person signed in.
 
 ## Permissions
 

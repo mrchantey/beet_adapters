@@ -18,7 +18,7 @@ It answers for a business, by a number the business registers with Meta. It neve
 
 1. [Make an app](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started) with the WhatsApp use case. It comes with a test number, which writes to the people you add in the dashboard.
 2. In the app's dashboard, *WhatsApp*, *API Setup* has the *Phone number ID* and the *WhatsApp Business Account ID* the tag names.
-3. [Make a system user](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens) in the business's settings, give it the app and the WhatsApp account, and generate a token with the permissions below.
+3. [Make a system user](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens) in the business's settings, give it the app, the WhatsApp account and the Messaging account, and generate a token with the permissions below.
 4. Put the token in the secret a [`<MetaAccount/>`](../../README.md) names, and run `accounts/check garden`.
 
 | Used by | Needs |
@@ -37,7 +37,7 @@ A message comes by webhook, and there is no other way to ask for one. So `watch=
 
 Serve the entry there and run `changes/register whatsapp <address>`, once. Nothing polls behind it. While the entry does not answer, Meta sends each message again for up to seven days, and after that it is gone.
 
-An app has one address for all its numbers, each reading what is its own. Where it has another already, or the number has an [override](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override), `changes/register` says which and changes nothing.
+An app has one address for all its numbers, each reading what is its own. Where it has another already, or the number or its account has an [override](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/override), `changes/register` says which and changes nothing.
 
 ## Threads
 

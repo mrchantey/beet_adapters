@@ -14,6 +14,10 @@ struct WireError {
 }
 
 impl SquarespaceReader {
+	/// How long a site refuses everything after one request past its
+	/// [limit](https://developers.squarespace.com/commerce-apis/rate-limits).
+	const COOL_DOWN: Duration = Duration::from_secs(60);
+
 	/// Whether `failure` is of an address another contact of the site has, and
 	/// no other conflict, ie two writes of one moment.
 	pub(crate) fn is_taken(failure: &ApiFailure) -> bool {
@@ -48,6 +52,12 @@ impl ReplyReader for SquarespaceReader {
 				failure.kind = ApiFailureKind::Forbidden
 			}
 			(403, _) => failure.kind = ApiFailureKind::MissingScope,
+			// no reply is said to name the time, and asking sooner is refused
+			(429, _) => {
+				failure.retry_at = failure
+					.retry_at
+					.or_else(|| Some(Timestamp::now() + Self::COOL_DOWN))
+			}
 			_ => {}
 		}
 		failure.xsome()
@@ -109,6 +119,14 @@ mod test {
 		read(429, "TOO_MANY_REQUESTS", "null")
 			.kind
 			.xpect_eq(ApiFailureKind::Throttled);
+	}
+
+	#[beet::test]
+	fn waits_out_a_throttle() {
+		let failure = read(429, "TOO_MANY_REQUESTS", "null");
+		let wait =
+			failure.retry_at.unwrap().millis() - Timestamp::now().millis();
+		(55_000..=60_000).contains(&wait).xpect_true();
 	}
 
 	#[beet::test]

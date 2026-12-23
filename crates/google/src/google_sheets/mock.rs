@@ -44,6 +44,7 @@ struct MockTable {
 	rows: [usize; 2],
 	columns: [usize; 2],
 	names: Vec<(&'static str, &'static str)>,
+	has_footer: bool,
 }
 
 struct SheetsRefusal(u16, &'static str, String);
@@ -138,6 +139,7 @@ impl GoogleSheetsMock {
 					("Potter", "PEOPLE_CHIP"),
 					("Stars", "RATINGS_CHIP"),
 				],
+				has_footer: true,
 			}),
 			..default()
 		};
@@ -492,34 +494,71 @@ impl Book {
 				Ok(json!({}))
 			}
 			// "after the last row with data in a sheet, inserting new rows into
-			// the sheet if necessary", or in a table's body
+			// the sheet if necessary" (`AppendCellsRequest`), or to a table
+			// "the first free row", rows being inserted before any footer
+			// where there is none
+			// (https://developers.google.com/workspace/sheets/api/guides/tables#append-values)
 			"appendCells" => {
 				assert_eq!(asked["fields"], "userEnteredValue");
 				let is_table = asked["tableId"].is_string();
 				let tab = self.tab(&asked["sheetId"])?;
-				let (rows, columns) = match &tab.table {
-					Some(table) if is_table => {
-						([table.rows[0] + 1, table.rows[1] - 1], table.columns)
+				let added = asked["rows"].as_array().unwrap().iter().map(cells);
+				match tab.table.as_ref().map(|table| table.columns) {
+					Some(columns) if is_table => {
+						for cells in added {
+							let row = tab.free_row();
+							for (beside, cell) in cells.into_iter().enumerate()
+							{
+								tab.set(row, columns[0] + beside, cell);
+							}
+						}
 					}
-					_ => ([0, tab.rows], [0, tab.columns]),
-				};
-				let mut row = (rows[0]..rows[1])
-					.rev()
-					.find(|row| {
-						(columns[0]..columns[1])
-							.any(|column| !tab.get(*row, column).is_null())
-					})
-					.map_or(rows[0], |row| row + 1);
-				for cells in asked["rows"].as_array().unwrap().iter().map(cells)
-				{
-					if row >= rows[1] && !is_table {
-						tab.rows += 1;
+					_ => {
+						let mut row = (0..tab.rows)
+							.rev()
+							.find(|row| {
+								(0..tab.columns).any(|column| {
+									!tab.get(*row, column).is_null()
+								})
+							})
+							.map_or(0, |row| row + 1);
+						for cells in added {
+							if row >= tab.rows {
+								tab.rows += 1;
+							}
+							for (beside, cell) in cells.into_iter().enumerate()
+							{
+								tab.set(row, beside, cell);
+							}
+							row += 1;
+						}
 					}
-					assert!(!is_table || row < rows[1], "the table is full");
-					for (beside, cell) in cells.into_iter().enumerate() {
-						tab.set(row, columns[0] + beside, cell);
+				}
+				Ok(json!({}))
+			}
+			// a table grows by what is inserted within it
+			// (https://developers.google.com/workspace/sheets/api/guides/tables#modify-table-size)
+			"insertRange" => {
+				assert_eq!(asked["shiftDimension"], "ROWS");
+				let range = &asked["range"];
+				let rows = [
+					index(&range["startRowIndex"])?,
+					index(&range["endRowIndex"])?,
+				];
+				let columns = [
+					index(&range["startColumnIndex"])?,
+					index(&range["endColumnIndex"])?,
+				];
+				let tab = self.tab(&range["sheetId"])?;
+				for _ in rows[0]..rows[1] {
+					tab.shift(rows[0], columns, 1);
+					tab.rows += 1;
+					if let Some(table) = &mut tab.table
+						&& rows[0] > table.rows[0]
+						&& rows[0] < table.rows[1]
+					{
+						table.rows[1] += 1;
 					}
-					row += 1;
 				}
 				Ok(json!({}))
 			}
@@ -606,6 +645,30 @@ impl Tab {
 		}
 	}
 
+	/// The first empty row of its table's body, an unticked box and no stars
+	/// being what a new row holds, or one inserted before any footer.
+	fn free_row(&mut self) -> usize {
+		let table = self.table.clone().unwrap();
+		let end = table.rows[1] - usize::from(table.has_footer);
+		let is_empty = |value: &Json| {
+			value.is_null()
+				|| value["boolValue"] == false
+				|| value["numberValue"] == 0.0
+		};
+		let free = (table.rows[0] + 1..end).find(|row| {
+			(table.columns[0]..table.columns[1])
+				.all(|column| is_empty(self.get(*row, column)))
+		});
+		free.unwrap_or_else(|| {
+			self.shift(end, table.columns, 1);
+			self.rows += 1;
+			if let Some(table) = &mut self.table {
+				table.rows[1] += 1;
+			}
+			end
+		})
+	}
+
 	/// `Sheet`, a zero, an empty text and a false being left out as Google
 	/// leaves out a default.
 	fn shape(&self) -> Json {
@@ -650,11 +713,13 @@ impl Tab {
 					"startColumnIndex": table.columns[0],
 					"endColumnIndex": table.columns[1],
 				},
-				"rowsProperties": {
-					"footerColorStyle": {"themeColor": "ACCENT1"},
-				},
+				"rowsProperties": {},
 				"columnProperties": columns,
 			}]);
+			if table.has_footer {
+				shape["tables"][0]["rowsProperties"]["footerColorStyle"] =
+					json!({"themeColor": "ACCENT1"});
+			}
 		}
 		shape
 	}
@@ -753,7 +818,8 @@ impl VendorMock for GoogleSheetsMock {
 
 	/// By <https://developers.google.com/workspace/sheets/api/limits> and
 	/// <https://developers.google.com/workspace/sheets/api/troubleshoot-api-errors>,
-	/// neither naming a time to wait. A refused scope is as
+	/// neither naming a time to wait, so `retry-after` stands in for one. A
+	/// refused scope is as
 	/// <https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto>
 	/// has it.
 	fn refuse(
@@ -803,7 +869,15 @@ impl VendorMock for GoogleSheetsMock {
 				"domain": "googleapis.com",
 			}]);
 		}
-		refused.respond(&body).xsome()
+		let response = refused.respond(&body);
+		match refusal {
+			MockRefusal::Throttled { wait } => response.with_header(
+				"retry-after",
+				&wait.as_secs_f64().ceil().to_string(),
+			),
+			_ => response,
+		}
+		.xsome()
 	}
 
 	/// It has no feed.
@@ -961,6 +1035,50 @@ async fn tells_its_row_from_anothers() {
 				.len()
 				.xpect_eq(1);
 		}
+		OK
+	})
+	.await;
+}
+
+/// A table's empty rows are where Google adds to it, so rows for its end are
+/// inserted there.
+#[beet::test]
+async fn appends_below_a_tables_empty_rows() {
+	let mock = GoogleSheetsMock::new();
+	let seen = mock.clone();
+	with_tables(&mock, |_, tables| async move {
+		let table = tables.table("Bookings").await?.id;
+		let row = Map::new([("Guest", "Wren")]);
+		tables.append(table, vec![row], CallToken::mint()).await?;
+		let book = seen.book();
+		let tab = &book.tabs[1];
+		tab.get(8, 1).is_null().xpect_true();
+		tab.get(2_303, 1)
+			.clone()
+			.xpect_eq(GoogleSheetsMock::text("Wren"));
+		OK
+	})
+	.await;
+}
+
+/// A table with no footer that is full to its last row cannot be inserted past,
+/// so its empty rows are filled, and the rows answered from where they stand.
+#[beet::test]
+async fn answers_rows_that_filled_empty_ones() {
+	let mock = GoogleSheetsMock::new();
+	if let Some(table) = &mut mock.book().tabs[1].table {
+		table.rows[1] = 2_303;
+		table.has_footer = false;
+	}
+	with_tables(&mock, |_, tables| async move {
+		let table = tables.table("Bookings").await?.id;
+		let rows = ["Wren", "Teal"]
+			.map(|name| Map::new([("Guest", name)]))
+			.to_vec();
+		let added = tables.append(table, rows, CallToken::mint()).await?;
+		added.len().xpect_eq(2);
+		added[0].cells.get("Guest")?.clone().xpect_eq("Wren".into());
+		added[1].cells.get("Guest")?.clone().xpect_eq("Teal".into());
 		OK
 	})
 	.await;

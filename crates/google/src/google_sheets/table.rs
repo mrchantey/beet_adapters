@@ -18,6 +18,8 @@ pub(super) struct SheetTable {
 	title: SmolStr,
 	/// Google's own of a table, `None` for a tab.
 	table_id: Option<SmolStr>,
+	/// Whether a row of totals closes it, past `body`.
+	has_footer: bool,
 	/// The rows beneath its header, from zero, blank ones among them.
 	pub body: Range<usize>,
 	columns: Range<usize>,
@@ -59,6 +61,7 @@ impl SheetTable {
 					tab: tab.sheet_id,
 					title: tab.title.clone(),
 					table_id: None,
+					has_footer: false,
 					body: 1..tab.grid_properties.row_count.max(1),
 					columns: 0..tab.grid_properties.column_count,
 					typed: Vec::new(),
@@ -79,6 +82,7 @@ impl SheetTable {
 					tab: tab.sheet_id,
 					title: tab.title.clone(),
 					table_id: Some(table.table_id.clone()),
+					has_footer,
 					body: start..end.max(start),
 					columns: range.start_column_index..range.end_column_index,
 					typed: table.column_properties.clone(),
@@ -128,6 +132,14 @@ impl SheetTable {
 		columns.xok()
 	}
 
+	/// Whether it is a table of Google's rather than a tab.
+	pub fn is_typed(&self) -> bool { self.table_id.is_some() }
+
+	/// Whether a row inserted at `row` comes to be part of it.
+	pub fn has_room_at(&self, row: usize) -> bool {
+		row < self.body.end || self.has_footer
+	}
+
 	/// The row naming the columns, which only a tab has to be asked for.
 	pub fn header(&self) -> Option<Range<usize>> {
 		self.table_id.is_none().then_some(0..1)
@@ -144,18 +156,11 @@ impl SheetTable {
 		format!("'{}'!{range}", self.title.replace('\'', "''"))
 	}
 
-	/// The request adding rows after the last that holds something
-	/// (`AppendCellsRequest`).
+	/// The request adding rows after the last of a tab that holds something,
+	/// and to a table from its first empty one (`AppendCellsRequest`).
 	pub fn append(&self, rows: &[Vec<Option<ExtendedValue>>]) -> Json {
-		let rows = rows
-			.iter()
-			.map(|row| {
-				let cells = row.iter().map(Self::cell).collect::<Vec<_>>();
-				json!({ "values": cells })
-			})
-			.collect::<Vec<_>>();
 		let mut append = json!({
-			"rows": rows,
+			"rows": Self::row_data(rows),
 			"fields": "userEnteredValue",
 			"sheetId": self.tab,
 		});
@@ -163,6 +168,36 @@ impl SheetTable {
 			append["tableId"] = table.as_str().into();
 		}
 		json!({ "appendCells": append })
+	}
+
+	/// The requests putting rows at `row`, moving down what of the table is
+	/// there and beneath (`InsertRangeRequest`, `UpdateCellsRequest`).
+	pub fn insert(
+		&self,
+		row: usize,
+		rows: &[Vec<Option<ExtendedValue>>],
+	) -> [Json; 2] {
+		[
+			json!({ "insertRange": {
+				"range": {
+					"sheetId": self.tab,
+					"startRowIndex": row,
+					"endRowIndex": row + rows.len(),
+					"startColumnIndex": self.columns.start,
+					"endColumnIndex": self.columns.end,
+				},
+				"shiftDimension": "ROWS",
+			}}),
+			json!({ "updateCells": {
+				"rows": Self::row_data(rows),
+				"fields": "userEnteredValue",
+				"start": {
+					"sheetId": self.tab,
+					"rowIndex": row,
+					"columnIndex": self.columns.start,
+				},
+			}}),
+		]
 	}
 
 	/// The request writing one cell and nothing beside it
@@ -205,6 +240,16 @@ impl SheetTable {
 				"shiftDimension": "ROWS",
 			}}),
 		}
+	}
+
+	/// `RowData` for each row.
+	fn row_data(rows: &[Vec<Option<ExtendedValue>>]) -> Vec<Json> {
+		rows.iter()
+			.map(|row| {
+				let cells = row.iter().map(Self::cell).collect::<Vec<_>>();
+				json!({ "values": cells })
+			})
+			.collect()
 	}
 
 	/// One that is cleared says nothing of its value, which is masked.
@@ -270,6 +315,28 @@ impl SheetRow {
 				.and_then(|cell| cell.user_entered_value.as_ref());
 			given.is_none() || held == given.as_ref()
 		})
+	}
+
+	/// The rows of `found` holding each of `given` in turn: together where
+	/// they are, else apart, as where they filled a table's empty rows.
+	pub fn landed(
+		mut found: Vec<Self>,
+		given: &[Vec<Option<ExtendedValue>>],
+	) -> Option<Vec<Self>> {
+		let together = found.windows(given.len()).position(|rows| {
+			rows.iter().zip(given).all(|(row, given)| row.holds(given))
+		});
+		if let Some(place) = together {
+			return found
+				.drain(place..place + given.len())
+				.collect::<Vec<_>>()
+				.xsome();
+		}
+		let mut found = found.into_iter();
+		given
+			.iter()
+			.map(|given| found.find(|row| row.holds(given)))
+			.collect()
 	}
 
 	/// Its number as a person counts, and a digest of what was typed in it,

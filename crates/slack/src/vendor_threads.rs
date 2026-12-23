@@ -193,31 +193,44 @@ impl SlackThreads {
 				Resend::Once { look: Self::LOOK },
 			)
 			.await?;
-		// 3. its id, which the answer may be too early to say
-		let Some(mut file) = answer.files.into_iter().next() else {
+		// 3. its id, which the answer may be too early to say. The message is
+		// made by now, so nothing failing here is a refusal of the send
+		let Some(file) = answer.files.into_iter().next() else {
 			bevybail!("Slack answered none of the files it was given");
 		};
+		let why = match self.message_of(file, channel).await {
+			Ok(Some(ts)) => return SlackIds::post(&ts),
+			Ok(None) => "no message holds them yet".to_string(),
+			Err(err) => format!("their message could not be asked for: {err}"),
+		};
+		Err(ApiError {
+			product: Slack::ID.into(),
+			action: "files.completeUploadExternal".into(),
+			failure: ApiFailure::new(
+				ApiFailureKind::OutcomeUnknown,
+				format!("the files were taken and {why}: {}", Self::LOOK),
+			),
+		}
+		.into())
+	}
+
+	/// The `ts` of the message in `channel` holding `file`, `None` where Slack
+	/// has made none in time.
+	async fn message_of(
+		&self,
+		mut file: SlackFile,
+		channel: &str,
+	) -> Result<Option<SmolStr>> {
 		for asked in 0..Self::SHARED_ASKS {
 			if let Some(ts) = file.shared_in(channel) {
-				return SlackIds::post(ts);
+				return Some(ts.clone()).xok();
 			}
 			if asked > 0 {
 				Self::wait().await;
 			}
 			file = self.file(&file.id).await?;
 		}
-		Err(ApiError {
-			product: Slack::ID.into(),
-			action: "files.completeUploadExternal".into(),
-			failure: ApiFailure::new(
-				ApiFailureKind::OutcomeUnknown,
-				format!(
-					"the files were taken and no message holds them yet: {}",
-					Self::LOOK
-				),
-			),
-		}
-		.into())
+		None.xok()
 	}
 
 	/// Wait to ask again, the future `Send` on every target: a js timer is
