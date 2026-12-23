@@ -68,7 +68,7 @@ Wix sends its webhooks to an app and not to a key, so each feed is polled every 
 - A form's response is there once it is confirmed. One that waits for a person or a payment is not.
 - A choice is answered by its label. An answer to a question the form no longer asks is kept as it came, under the question's own name.
 - How Wix writes an uploaded file in a response is not in its reference. One with an address is read as a file, and any other is left as it came.
-- A price is what is paid now, the sale's while there is one. A variant is `<product>:<variant>`, or the product's id where it has no options.
+- A price is what is paid now, the sale's while there is one. A variant is `<product>:<variant>`, or on the older catalog the product's id where it has no options.
 - A line of an order names its variant where the store's own catalog sold it. A booking's or a ticket's names none.
 - An order is `Completed` once it is fulfilled or archived, and `Unplaced` while its buyer has not finished paying.
 - `orders/list` tells an order by when it last changed, and `payments/list` finds a payment by its order's changes, so both reach back as far as the site does.

@@ -279,7 +279,7 @@ async fn keeps_forms() {
 /// Both catalogs, a site having one of them.
 #[beet::test(timeout_ms = 60_000)]
 async fn keeps_a_catalog() {
-	let run = async |version, count: usize, blue: String| {
+	let run = async |version, count: usize, only: String, blue: String| {
 		let ids = CatalogMockIds {
 			products: (0..count).map(product).collect(),
 			product: product(0),
@@ -292,10 +292,10 @@ async fn keeps_a_catalog() {
 		transport(&mock)
 			.run(&scene(r#"verbs=["catalog"]"#), async move |scene| {
 				let catalog = scene.handle::<Catalog>().await?;
-				// 1. one of no options is its own variant
+				// 1. one of no options has one variant, named as its line is
 				let one = catalog.get(product(0)).await?.unwrap();
 				one.variants[0].name.clone().xpect_eq("Paper 0");
-				one.variants[0].id.as_str().xpect_eq(product(0).as_str());
+				one.variants[0].id.as_str().xpect_eq(only);
 				// 2. named in the order it is shown, at what is paid now
 				let varied = catalog.get(product(1)).await?.unwrap();
 				varied.variants[1].name.clone().xpect_eq("S, Blue");
@@ -310,12 +310,35 @@ async fn keeps_a_catalog() {
 	};
 	let under = |variant: &str| format!("{}:{variant}", id(PRODUCT, 1));
 	let (one, three) = beet::exports::futures_lite::future::zip(
-		run("V1_CATALOG", MANY, under(SMALL_BLUE)),
-		run("V3_CATALOG", 60, under(&id(VARIANT, 11))),
+		run("V1_CATALOG", MANY, id(PRODUCT, 0), under(SMALL_BLUE)),
+		run(
+			"V3_CATALOG",
+			60,
+			format!("{}:{}", id(PRODUCT, 0), id(VARIANT, 0)),
+			under(&id(VARIANT, 11)),
+		),
 	)
 	.await;
 	one.unwrap();
 	three.unwrap();
+}
+
+#[beet::test]
+async fn names_a_variant_alike() {
+	transport(&MockWix::default())
+		.run(&scene(""), async move |scene| {
+			let catalog = scene.handle::<Catalog>().await?;
+			let orders = scene.handle::<Orders>().await?;
+			let sold = catalog.get(product(0)).await?.unwrap();
+			let bought = orders.get(order(0)).await?.unwrap();
+			bought.lines[1]
+				.variant
+				.clone()
+				.xpect_eq(Some(sold.variants[0].id.clone()));
+			OK
+		})
+		.await
+		.unwrap();
 }
 
 #[beet::test]
@@ -361,7 +384,11 @@ async fn keeps_orders() {
 			},
 			OrderLine {
 				name: "Paper 0".into(),
-				variant: variant(&id(PRODUCT, 0)),
+				variant: variant(&format!(
+					"{}:{}",
+					id(PRODUCT, 0),
+					id(VARIANT, 0)
+				)),
 				quantity: quantity("1"),
 			},
 		],
@@ -458,6 +485,10 @@ async fn keeps_payments() {
 			let card = refund(13, 500).await.unwrap_err();
 			card.to_string().xpect_contains("gift card");
 			refund(13, 5_000).await?.amount.xpect_eq(usd_money(5_000));
+			// 3. which Wix calls voided, having been paid and given back
+			let card = payments.get(payment(13, 0)).await?.unwrap();
+			card.status.xpect_eq(PaymentStatus::Paid);
+			card.refunded.xpect_eq(usd_money(5_000));
 			Payments::run(payments, scene.mock.clone(), ids).await
 		})
 		.await
