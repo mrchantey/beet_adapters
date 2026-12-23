@@ -675,6 +675,9 @@ impl MockBoxOffice {
 			("unpublish", "draft" | "canceled") => {
 				return Err(Refused(400, "NOT_PUBLISHED"));
 			}
+			// by [Unpublish an Event](https://www.eventbrite.com/platform/api#/reference/event/unpublish/unpublish-an-event),
+			// a paid one over and paid out may be, orders and all
+			("unpublish", "completed") => ("draft", "unpublished"),
 			("unpublish", _) if is_sold => {
 				return Err(Refused(400, "CANNOT_UNPUBLISH"));
 			}
@@ -815,7 +818,7 @@ impl VendorMock for MockEventbrite {
 				Refused(403, "NOT_AUTHORIZED")
 			}
 			MockRefusal::NotFound => Refused::MISSING,
-			MockRefusal::Unavailable => Refused(503, "INTERNAL_ERROR"),
+			MockRefusal::Unavailable => Refused(500, "INTERNAL_ERROR"),
 			MockRefusal::QuotaSpent => Refused(429, "HIT_RATE_LIMIT"),
 			MockRefusal::CursorExpired
 				if request.get_param("continuation").is_some() =>
@@ -1330,6 +1333,12 @@ mod test {
 					.unwrap_err()
 					.xmap(kind)
 					.xpect_eq(Some(ApiFailureKind::Conflict));
+				// one paid and paid out is taken back with its orders
+				client
+					.unpublish(event(OVER))
+					.await?
+					.state
+					.xpect_eq(TicketedEventState::Draft);
 				// 6. and none of it to the neighbor's
 				client
 					.cancel(event(NEXT_DOOR))

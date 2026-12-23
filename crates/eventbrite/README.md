@@ -26,7 +26,7 @@ Changes are polled every five minutes, or as `every` says. To hear at once, serv
 - `ticketing/` reads events, their ticket types, orders and attendees. Each date of a series is an event of its own, and the series is not listed. An attendee's id is the event's and their own joined by `:`, since Eventbrite finds none without its event.
 - `orders/` lists the orders of every event by when they changed. An order's lines are its tickets, those of one type together, and it reads as refunded by what became of them.
 - `eventbrite/create-event` makes a draft nobody else can see, `eventbrite/create-ticket-type` sells something to it and `eventbrite/update-event` changes its name, times, place or description. A venue the organization has by that name is used again, and one it has not is added.
-- `eventbrite/publish/<event>` puts it before the public, `eventbrite/unpublish/<event>` takes it back and `eventbrite/cancel/<event>` calls it off for good. Eventbrite refuses the last two for an event with orders, which are refunded first.
+- `eventbrite/publish/<event>` puts it before the public, `eventbrite/unpublish/<event>` takes it back and `eventbrite/cancel/<event>` calls it off for good. Eventbrite refuses the last two for an event with orders, which are refunded first, though a paid event that is over and paid out can still be unpublished.
 
 ## What it does not promise
 
