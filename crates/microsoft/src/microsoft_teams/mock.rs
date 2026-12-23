@@ -1477,6 +1477,23 @@ async fn a_file_needs_a_scope_named() {
 	.await;
 }
 
+/// Writing chats does not do for replying in one, as the permissions of
+/// <https://learn.microsoft.com/en-us/graph/api/chatmessage-replywithquote>
+/// have it.
+#[beet::test]
+fn a_reply_takes_the_send_scope() {
+	let send = MicrosoftTeams::scopes()
+		.into_iter()
+		.find(|need| need.used_by == "vendor-threads/send")
+		.unwrap();
+	for (granted, is_met) in [
+		("Chat.ReadWrite ChannelMessage.Send", false),
+		("Chat.ReadWrite ChannelMessage.Send ChatMessage.Send", true),
+	] {
+		send.is_met(&ScopeSet::parse(granted)).xpect_eq(is_met);
+	}
+}
+
 /// An edit leaves a post answering what it did, its picture still on it.
 #[beet::test]
 async fn an_edit_changes_only_the_words() {

@@ -24,7 +24,7 @@ An account of an organization signs in. A personal one has no chats in Microsoft
 | `vendor-threads/edit`, `vendor-threads/delete`, `vendor-threads/mark-read` | `Chat.ReadWrite` |
 | `vendor-threads/open` | `Chat.Create`, `Chat.ReadBasic` |
 
-A person may consent to each alone, where their organization lets them. Reading a channel is another matter: an administrator consents to it, so it is asked for only where the account names it.
+A person may consent to each alone, where their organization lets them. [Microsoft's default consent policy](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies) does not for `Chat.Read`, `Chat.ReadWrite` or `Files.ReadWrite.All`, which an administrator then consents to. Reading a channel is another matter: an administrator consents to it, so it is asked for only where the account names it.
 
 ```html
 <MicrosoftAccount bx:ref="office" name="office"
@@ -94,6 +94,7 @@ A method with no verb is reached through Microsoft Graph itself.
 
 - **Showing typing.** Microsoft Graph has no call for it. Only a bot of the Bot Framework shows that it is typing.
 - **A send made once.** Microsoft Graph documents no key for one. A send whose answer was lost is never repeated: its outcome is reported unknown.
+- **A chat opened with a guest, or with another organization.** `vendor-threads/open` adds both as `owner` and names no tenant, where [Graph asks](https://learn.microsoft.com/en-us/graph/api/chat-post) that a guest of the organization be added as a `guest`, and names the tenant of somebody outside it.
 - **How far a channel is read.** Only a chat has it, so `vendor-threads/mark-read` refuses a channel.
 
 ## What is not promised

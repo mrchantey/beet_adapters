@@ -86,11 +86,13 @@ impl ProductTag for MicrosoftTeams {
 				&[Self::WRITE],
 			]),
 			("vendor-threads/file", reads),
-			// a file is let be read by those in the chat, who are asked for
+			// a file is let be read by those in the chat, who are asked for.
+			// A reply in a chat takes `ChatMessage.Send`, no broader scope
+			// standing in (api/chatmessage-replywithquote)
 			("vendor-threads/send", &[
 				&[Self::SEND, Self::POST, Self::CHATS],
 				&[Self::SEND, Self::POST, Self::READ],
-				&[Self::WRITE, Self::POST],
+				&[Self::SEND, Self::POST, Self::WRITE],
 			]),
 			("vendor-threads/edit", write),
 			("vendor-threads/delete", write),
