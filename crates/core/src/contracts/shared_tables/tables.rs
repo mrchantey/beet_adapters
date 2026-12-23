@@ -189,7 +189,7 @@ impl SharedTables {
 
 	/// Whether a cell holds `value`, a number being the same however it is
 	/// written.
-	pub(crate) fn is_same(cell: &Value, value: &Value) -> bool {
+	pub fn is_same(cell: &Value, value: &Value) -> bool {
 		cell == value
 			|| matches!(
 				(cell, value),

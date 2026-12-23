@@ -179,18 +179,18 @@ impl OneDriveFiles {
 			let item = match (self.write(&write).await, lost.take()) {
 				(Ok(item), _) => item,
 				(Err(err), _)
-					if DriveLink::is(&err, ApiFailureKind::OutcomeUnknown) =>
+					if GraphApi::is(&err, ApiFailureKind::OutcomeUnknown) =>
 				{
 					if tries == Self::TRIES {
 						return Err(err);
 					}
 					lost = Some(err);
-					Self::pause().await;
+					GraphApi::pause().await;
 					continue;
 				}
 				(Err(err), None) => return Err(err),
 				(Err(err), Some(lost)) => {
-					let is_made = DriveLink::is(&err, ApiFailureKind::Conflict);
+					let is_made = GraphApi::is(&err, ApiFailureKind::Conflict);
 					match (is_made, self.made(&write, asked).await) {
 						(true, Ok(Some(item))) => item,
 						_ => return Err(lost),
@@ -212,19 +212,11 @@ impl OneDriveFiles {
 		}
 	}
 
-	async fn pause() {
-		let wait = time_ext::sleep_millis(500);
-		// a js timer is polled only on the thread that made it
-		#[cfg(target_arch = "wasm32")]
-		let wait = beet::exports::SendWrapper::new(wait);
-		wait.await;
-	}
-
 	/// A refusal of a name taken as what it is
 	/// ([Errors](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/errors)).
 	fn or_taken<T>(answer: Result<T>, name: &SmolStr) -> Result<T> {
 		answer.map_err(|err| {
-			let refusal = DriveLink::refusal(&err);
+			let refusal = GraphApi::refusal(&err);
 			match refusal.is_some_and(|err| err.code == "nameAlreadyExists") {
 				true => FileDriveError::NameTaken { name: name.clone() }.into(),
 				false => err,
@@ -236,7 +228,7 @@ impl OneDriveFiles {
 	/// what it is.
 	fn or_moved<T>(answer: Result<T>, id: Option<&FileId>) -> Result<T> {
 		answer.map_err(|err| {
-			let refusal = DriveLink::refusal(&err);
+			let refusal = GraphApi::refusal(&err);
 			match (id, refusal.is_some_and(|err| err.status == 412)) {
 				(Some(id), true) => {
 					FileDriveError::VersionMoved { id: id.clone() }.into()

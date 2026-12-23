@@ -12,6 +12,8 @@ impl Plugin for MicrosoftPlugin {
 	fn build(&self, app: &mut App) {
 		app.install_types::<AdaptersCorePlugin>()
 			.register_type::<MicrosoftAccount>();
+		#[cfg(feature = "excel")]
+		app.register_type::<Excel>();
 		#[cfg(feature = "microsoft_teams")]
 		app.register_type::<MicrosoftTeams>();
 		#[cfg(feature = "onedrive")]
@@ -30,6 +32,7 @@ mod test {
 	/// Load `markup` as an entry does, under this crate's plugin, failing on
 	/// any tag or spread nothing registers.
 	#[cfg(any(
+		feature = "excel",
 		feature = "microsoft_teams",
 		feature = "onedrive",
 		feature = "outlook",
@@ -57,6 +60,12 @@ mod test {
 	#[beet::test]
 	fn onedrive_files_loads() {
 		load(include_str!("../examples/onedrive_files.bsx"));
+	}
+
+	#[cfg(feature = "excel")]
+	#[beet::test]
+	fn excel_tables_loads() {
+		load(include_str!("../examples/excel_tables.bsx"));
 	}
 
 	#[cfg(feature = "microsoft_teams")]

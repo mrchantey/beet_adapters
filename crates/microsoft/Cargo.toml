@@ -9,13 +9,14 @@ description = "Microsoft's products for Beet, sharing one sign in"
 # A product each.
 [features]
 default = []
-excel = []
+excel = ["dep:async-lock"]
 microsoft_teams = []
 onedrive = []
 outlook = []
 outlook_calendar = []
 
 [dependencies]
+async-lock = { version = "3", optional = true }
 base64 = { workspace = true }
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }

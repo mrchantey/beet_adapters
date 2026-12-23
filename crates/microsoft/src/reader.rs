@@ -64,6 +64,14 @@ impl GraphError {
 			"TooManyRequests"
 			| "ApplicationThrottled"
 			| "activityLimitReached" => ApiFailureKind::Throttled,
+			// a workbook's session, by workbook-error-handling, whatever the
+			// status and the codes beneath, which only help a person look
+			code if code.get(..14).is_some_and(|code| {
+				code.eq_ignore_ascii_case("invalidSession")
+			}) =>
+			{
+				ApiFailureKind::Conflict
+			}
 			"ErrorQuotaExceeded" | "quotaLimitReached" => {
 				ApiFailureKind::QuotaSpent
 			}

@@ -1,6 +1,7 @@
 //! [`DriveUploads`], how a file's bytes are put in a drive.
 use super::link::*;
 use super::types::*;
+use crate::graph::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -148,7 +149,7 @@ impl DriveUploads {
 				Ok(answer) if is_last => return answer.json(),
 				Ok(_) => {}
 				Err(err) => {
-					match DriveLink::refusal(&err).map(|err| err.status) {
+					match GraphApi::refusal(&err).map(|err| err.status) {
 						// a part it has already, its first answer lost
 						Some(416) if !is_last => {}
 						Some(404) => bevybail!(

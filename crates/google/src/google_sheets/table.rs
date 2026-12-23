@@ -136,27 +136,12 @@ impl SheetTable {
 	/// Rows of it in A1 notation, to the end of the tab where `rows` has none
 	/// ([Cell](https://developers.google.com/workspace/sheets/api/guides/concepts#cell)).
 	pub fn range(&self, start: usize, end: Option<usize>) -> String {
-		format!(
-			"'{}'!{}{}:{}{}",
-			self.title.replace('\'', "''"),
-			Self::letters(self.columns.start),
-			start + 1,
-			Self::letters(self.columns.end.max(1) - 1),
-			end.map(|end| end.to_string()).unwrap_or_default()
-		)
-	}
-
-	/// A column's name in A1 notation, from zero, ie `AA` for the 26th.
-	fn letters(mut column: usize) -> String {
-		let mut letters = Vec::new();
-		loop {
-			letters.push(char::from(b'A' + (column % 26) as u8));
-			match column / 26 {
-				0 => break,
-				more => column = more - 1,
-			}
-		}
-		letters.into_iter().rev().collect()
+		let range = CellRange {
+			start_row: start,
+			end_row: end,
+			columns: self.columns.clone(),
+		};
+		format!("'{}'!{range}", self.title.replace('\'', "''"))
 	}
 
 	/// The request adding rows after the last that holds something
@@ -318,25 +303,5 @@ impl SheetRow {
 			.split_once('-')
 			.and_then(|(number, _)| number.parse::<usize>().ok())
 			.and_then(|number| number.checked_sub(1))
-	}
-}
-
-#[cfg(test)]
-mod test {
-	use super::*;
-
-	#[beet::test]
-	fn letters_count_as_a_sheet_does() {
-		for (column, letters) in [
-			(0, "A"),
-			(25, "Z"),
-			(26, "AA"),
-			(51, "AZ"),
-			(52, "BA"),
-			(701, "ZZ"),
-			(702, "AAA"),
-		] {
-			SheetTable::letters(column).xpect_eq(letters);
-		}
 	}
 }

@@ -73,6 +73,7 @@ impl MicrosoftAccount {
 	/// The token endpoint writes one as `Mail.Read` or as
 	/// `https://graph.microsoft.com/Mail.Read`, so each is known by both.
 	#[cfg(any(
+		feature = "excel",
 		feature = "microsoft_teams",
 		feature = "onedrive",
 		feature = "outlook",
@@ -241,6 +242,7 @@ mod test {
 	/// A scope is met under either of its names, and asked for by the short
 	/// one.
 	#[cfg(any(
+		feature = "excel",
 		feature = "microsoft_teams",
 		feature = "onedrive",
 		feature = "outlook",

@@ -38,6 +38,12 @@ impl GraphApi {
 	/// How many requests may be waiting together, which is how many Graph lets
 	/// one app make of one mailbox
 	/// ([Throttling limits](https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits)).
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub const AT_ONCE: usize = 4;
 	/// Has an item keep its id when it moves
 	/// ([Immutable identifiers](https://learn.microsoft.com/en-us/graph/outlook-immutable-id)).
@@ -107,6 +113,26 @@ impl GraphApi {
 		.xok()
 	}
 
+	/// For one workbook, whose requests are to come one after another
+	/// ([Best practices](https://learn.microsoft.com/en-us/graph/workbook-best-practice)),
+	/// far short of the 1,500 in ten seconds an organization has
+	/// ([Throttling limits](https://learn.microsoft.com/en-us/graph/throttling-limits#excel-service-limits)).
+	#[cfg(feature = "excel")]
+	pub fn workbook(mount: &ProductMount) -> Result<Self> {
+		let api = mount.api(
+			Url::parse(MicrosoftAccount::GRAPH)?,
+			Audience::Account,
+			MicrosoftReader,
+		)?;
+		Self {
+			api: mount.paced(api, Pace {
+				at_once: 1,
+				per_minute: 300,
+			})?,
+		}
+		.xok()
+	}
+
 	/// The path under the signed in person, each of `segments` encoded as one.
 	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	pub fn me<'a>(segments: impl IntoIterator<Item = &'a str>) -> Url {
@@ -136,6 +162,12 @@ impl GraphApi {
 	}
 
 	/// `text` as a string of an OData expression.
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub fn quoted(text: &str) -> String {
 		format!("'{}'", text.replace('\'', "''"))
 	}
@@ -154,6 +186,12 @@ impl GraphApi {
 	///
 	/// [`read`](Self::read) would have one that was made, and whose answer does
 	/// not read, said to have failed.
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub async fn change<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
@@ -178,6 +216,7 @@ impl GraphApi {
 
 	/// What `request` reads, `None` where it is not found.
 	#[cfg(any(
+		feature = "excel",
 		feature = "onedrive",
 		feature = "outlook",
 		feature = "outlook_calendar"
@@ -206,6 +245,12 @@ impl GraphApi {
 	}
 
 	/// Every item of `request`, over all its pages.
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub async fn all<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
@@ -225,6 +270,12 @@ impl GraphApi {
 
 	/// Do what would happen twice were it sent again, `look` saying where it
 	/// shows. An act Graph answers with nothing reads as `()`.
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub async fn act<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
@@ -237,8 +288,30 @@ impl GraphApi {
 			.json::<T>()
 	}
 
+	/// What a vendor's refusal was, `None` for an error of another kind.
+	#[cfg(any(feature = "excel", feature = "onedrive"))]
+	pub fn refusal(err: &BevyError) -> Option<&ApiFailure> {
+		err.downcast_ref::<ApiError>().map(|err| &err.failure)
+	}
+
+	#[cfg(any(feature = "excel", feature = "onedrive"))]
+	pub fn is(err: &BevyError, kind: ApiFailureKind) -> bool {
+		Self::refusal(err).is_some_and(|failure| failure.kind == kind)
+	}
+
+	/// Before a write whose answer was lost is asked for again.
+	#[cfg(any(feature = "excel", feature = "onedrive"))]
+	pub async fn pause() {
+		let wait = time_ext::sleep_millis(500);
+		// a js timer is polled only on the thread that made it
+		#[cfg(target_arch = "wasm32")]
+		let wait = beet::exports::SendWrapper::new(wait);
+		wait.await;
+	}
+
 	/// A failure found here rather than answered.
 	#[cfg(any(
+		feature = "excel",
 		feature = "onedrive",
 		feature = "outlook",
 		feature = "outlook_calendar"

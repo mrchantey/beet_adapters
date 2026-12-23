@@ -8,12 +8,15 @@ mod account;
 #[cfg(feature = "excel")]
 pub mod excel;
 #[cfg(any(
+	feature = "excel",
 	feature = "microsoft_teams",
 	feature = "onedrive",
 	feature = "outlook",
 	feature = "outlook_calendar"
 ))]
 mod graph;
+#[cfg(any(feature = "excel", feature = "onedrive"))]
+mod graph_drive;
 #[cfg(any(
 	feature = "microsoft_teams",
 	feature = "onedrive",
@@ -24,6 +27,7 @@ mod graph_hook;
 #[cfg(all(
 	test,
 	any(
+		feature = "excel",
 		feature = "microsoft_teams",
 		feature = "onedrive",
 		feature = "outlook",

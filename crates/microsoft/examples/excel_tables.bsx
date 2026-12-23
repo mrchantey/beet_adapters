@@ -1,0 +1,19 @@
+<!--
+A workbook from the command line, by the app you registered under `Mobile and
+desktop applications`, its id in place of the one here. Sign in with an
+account of an organization, and read:
+
+just cli --entry=crates/microsoft/examples/excel_tables.bsx accounts/login office
+just cli --entry=crates/microsoft/examples/excel_tables.bsx table/list
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<MicrosoftAccount bx:ref="office" name="office"
+			client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
+			secret="OFFICE_MICROSOFT"/>
+		<Excel account=$entity:office workbook="Shop/Orders.xlsx"
+			verbs=["table", "table/append", "table/update"]/>
+	</Router>
+</CliServer>

@@ -6,6 +6,7 @@ This crate is not Microsoft's, nor endorsed by it. Microsoft's names say what it
 
 | Feature | Product | Contracts | Status |
 |---|---|---|---|
+| `excel` | [Excel](src/excel/README.md) | `table` | mocked |
 | `microsoft_teams` | [Microsoft Teams](src/microsoft_teams/README.md) | `vendor-threads` | mocked |
 | `onedrive` | [OneDrive](src/onedrive/README.md) | `files` | mocked |
 | `outlook` | [Outlook](src/outlook/README.md) | `mail` | mocked |
