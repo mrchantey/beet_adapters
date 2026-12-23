@@ -1,0 +1,20 @@
+<!--
+The contacts of one HubSpot account as commands, and what has changed among
+them. Save a service key as `STUDIO_HUBSPOT` (`crates/hubspot/README.md`), then
+run it through this repo's binary:
+
+    just cli --entry=crates/hubspot/examples/contacts.bsx contacts/list
+    just cli --entry=crates/hubspot/examples/contacts.bsx contacts/get/<contact id>
+    just cli --entry=crates/hubspot/examples/contacts.bsx changes/poll
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<HubSpotAccount bx:ref="hubspot" name="studio" secret="STUDIO_HUBSPOT"/>
+	<FsStore path="target/hubspot" {(JsonTableStore, PackageTableStore)}>
+		<HubSpot account=$entity:hubspot verbs=["contacts", "contacts/create", "contacts/update"] watch=["contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>

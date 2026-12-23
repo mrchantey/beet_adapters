@@ -1,0 +1,21 @@
+<!--
+The newsletters of one HubSpot account as commands: who is subscribed to what,
+and how the last email did. Save a service key as `STUDIO_HUBSPOT`
+(`crates/hubspot/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/hubspot/examples/newsletter.bsx newsletter/audiences
+    just cli --entry=crates/hubspot/examples/newsletter.bsx newsletter/campaigns
+    just cli --entry=crates/hubspot/examples/newsletter.bsx newsletter/campaign-report/<campaign id>
+
+How each person agreed is kept beneath `target/hubspot`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<HubSpotAccount bx:ref="hubspot" name="studio" secret="STUDIO_HUBSPOT"/>
+	<FsStore path="target/hubspot" {(JsonTableStore, PackageTableStore)}>
+		<HubSpot account=$entity:hubspot verbs=["newsletter", "newsletter/subscribe", "newsletter/unsubscribe"]/>
+	</FsStore>
+</Router>
+</CliServer>
