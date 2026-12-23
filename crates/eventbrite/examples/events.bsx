@@ -1,0 +1,23 @@
+<!--
+The events of one organization on Eventbrite as commands: what is on, what each
+sells, who bought and who is coming. Store your own token
+(`crates/eventbrite/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/eventbrite/examples/events.bsx accounts/login host
+    just cli --entry=crates/eventbrite/examples/events.bsx ticketing/events
+    just cli --entry=crates/eventbrite/examples/events.bsx ticketing/attendees/<event id>
+    just cli --entry=crates/eventbrite/examples/events.bsx changes/poll
+
+The token is kept as `HOST_EVENTBRITE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<EventbriteAccount bx:ref="host" name="host" secret="HOST_EVENTBRITE"/>
+	<FsStore path="target/eventbrite" {(JsonTableStore, PackageTableStore)}>
+		<Eventbrite account=$entity:host verbs=["ticketing", "orders"] watch=["attendees", "orders"]/>
+	</FsStore>
+</Router>
+</CliServer>

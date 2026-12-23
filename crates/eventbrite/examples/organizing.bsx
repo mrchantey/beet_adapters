@@ -1,0 +1,33 @@
+<!--
+An event on Eventbrite from a draft to what it sells, as commands. Store your own
+token (`crates/eventbrite/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/eventbrite/examples/organizing.bsx accounts/login host
+    just cli --entry=crates/eventbrite/examples/organizing.bsx eventbrite/create-event --body='{
+        "event": {
+            "name": "Pottery workshop",
+            "times": {"start": "2041-07-01T18:30:00", "end": "2041-07-01T21:00:00", "zone": "Australia/Sydney"},
+            "currency": "AUD",
+            "place": "Online",
+            "description": "Bring an apron."
+        }
+    }'
+    just cli --entry=crates/eventbrite/examples/organizing.bsx eventbrite/create-ticket-type --body='{
+        "event": "<event id>",
+        "ticket_type": {"name": "Seat", "price": {"Fixed": "45.00 AUD"}, "quantity": 12}
+    }'
+
+The token is kept as `HOST_EVENTBRITE` in the secrets document beside this file.
+`eventbrite/publish/<event id>` puts it before the public, which is left out
+here.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<EventbriteAccount bx:ref="host" name="host" secret="HOST_EVENTBRITE"/>
+	<FsStore path="target/eventbrite" {(JsonTableStore, PackageTableStore)}>
+		<Eventbrite account=$entity:host verbs=["ticketing", "eventbrite/create-event", "eventbrite/update-event", "eventbrite/create-ticket-type"]/>
+	</FsStore>
+</Router>
+</CliServer>
