@@ -98,6 +98,7 @@ impl ProductTag for GoogleDrive {
 			api: mount.paced(api, Pace {
 				at_once: 20,
 				per_minute: 3_000,
+				..Pace::UNLIMITED
 			})?,
 		};
 		mount.contract(FileDrive::new(GoogleDriveFiles {

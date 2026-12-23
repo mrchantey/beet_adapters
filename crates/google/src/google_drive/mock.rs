@@ -30,6 +30,9 @@ struct DriveState {
 	changes: Vec<String>,
 	/// The id, resource, address and token of each that is open.
 	channels: Vec<[String; 4]>,
+	/// Whether a search of every drive leaves some unsearched, by
+	/// <https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list>.
+	is_incomplete: bool,
 }
 
 #[derive(Clone)]
@@ -48,6 +51,10 @@ struct StoredFile {
 	mime_type: String,
 	parent: Option<String>,
 	is_trashed: bool,
+	/// Another account's, which this one may write to and not put in the trash.
+	is_anothers: bool,
+	/// Of a shared drive the person is in, and never opened by them.
+	is_unopened: bool,
 	/// None for a folder and a document.
 	bytes: Option<Vec<u8>>,
 	revision: u64,
@@ -82,6 +89,13 @@ impl DriveRefusal {
 		"fileNotDownloadable",
 		"Only files with binary content can be downloaded. Use Export with \
 		 Docs Editors files.",
+	);
+	/// By <https://developers.google.com/workspace/drive/api/guides/delete>.
+	const NOT_OWNER: Self = Self(
+		403,
+		"global",
+		"insufficientFilePermissions",
+		"The user does not have sufficient permissions for file {fileId}.",
 	);
 	const NO_EXPORT: Self = Self(
 		403,
@@ -362,6 +376,10 @@ impl DriveState {
 		bytes: Option<Vec<u8>>,
 	) -> Result<Json, DriveRefusal> {
 		let mut file = self.file(id)?.clone();
+		// only its owner may
+		if file.is_anothers && about["trashed"] == true {
+			return Err(DriveRefusal::NOT_OWNER);
+		}
 		self.describe(&mut file, about)?;
 		if let Some(parent) = parts.get_param("removeParents") {
 			if file.parent.as_deref() != Some(parent) {
@@ -468,10 +486,14 @@ impl DriveState {
 	}
 
 	fn list(&self, parts: &RequestParts) -> Answered {
+		// the default corpus, `user`, holds only what the person has opened, by
+		// <https://developers.google.com/workspace/drive/api/guides/enable-shareddrives>
+		let is_every = parts.get_param("corpora") == Some("allDrives");
 		let mut files = Vec::new();
 		for file in &self.files {
 			// the root folder itself is in no listing
 			if file.id != GoogleDriveMock::ROOT
+				&& (is_every || !file.is_unopened)
 				&& self.meets(file, parts.get_param("q").unwrap_or_default())?
 			{
 				files.push(self.json(file));
@@ -484,6 +506,9 @@ impl DriveState {
 		});
 		if files.len() > first + size {
 			page["nextPageToken"] = (first + size).to_string().into();
+		}
+		if is_every && self.is_incomplete {
+			page["incompleteSearch"] = true.into();
 		}
 		Self::respond(&page)
 	}
@@ -833,13 +858,7 @@ impl VendorMock for GoogleDriveMock {
 				"insufficientPermissions",
 				"Request had insufficient authentication scopes.",
 			),
-			MockRefusal::Forbidden => DriveRefusal(
-				403,
-				"global",
-				"insufficientFilePermissions",
-				"The user does not have sufficient permissions for file \
-				 {fileId}.",
-			),
+			MockRefusal::Forbidden => DriveRefusal::NOT_OWNER,
 			MockRefusal::Throttled { .. } => DriveRefusal(
 				403,
 				"usageLimits",
@@ -982,10 +1001,8 @@ async fn its_hook_conforms() {
 	.await;
 }
 
-/// What another runtime holds is waited for until it lapses by Drive's clock,
-/// and what it left is put in the trash.
-#[beet::test(timeout_ms = 30_000)]
-async fn waits_for_another_runtime() {
+/// Another runtime holding `Garden`, by a link lapsing in two seconds.
+fn held_by_another() -> GoogleDriveMock {
 	let mock = GoogleDriveMock::new();
 	{
 		let mut state = mock.state();
@@ -1009,6 +1026,14 @@ async fn waits_for_another_runtime() {
 			state.create(&about, "text/plain", Vec::new()).ok().unwrap();
 		}
 	}
+	mock
+}
+
+/// What another runtime holds is waited for until it lapses by Drive's clock,
+/// and what it left is put in the trash.
+#[beet::test(timeout_ms = 30_000)]
+async fn waits_for_another_runtime() {
+	let mock = held_by_another();
 	let held = mock.clone();
 	with_scene(&mock, "", |scene| async move {
 		let drive = scene.handle::<FileDrive>().await?;
@@ -1034,6 +1059,76 @@ async fn waits_for_another_runtime() {
 			.filter(|file| DriveLock::is_name(&file.name) && !file.is_trashed)
 			.count()
 			.xpect_eq(3);
+		OK
+	})
+	.await;
+}
+
+/// A link another account left stays, only its owner being allowed to put it
+/// in the trash, and the folder is given up all the same.
+#[beet::test(timeout_ms = 30_000)]
+async fn gives_up_past_a_link_of_anothers() {
+	let mock = held_by_another();
+	mock.state().file("link1").ok().unwrap().is_anothers = true;
+	let held = mock.clone();
+	with_scene(&mock, "", |scene| async move {
+		let drive = scene.handle::<FileDrive>().await?;
+		let ids = GoogleDriveMock::ids();
+		let lock = drive.lock(FileFolder::Id(ids.folder)).await?;
+		lock.release().await?;
+		let mut state = held.state();
+		state.file("link1").ok().unwrap().is_trashed.xpect_false();
+		state.file("link2").ok().unwrap().is_trashed.xpect_true();
+		OK
+	})
+	.await;
+}
+
+/// A move sent again is refused as a parent added twice, and was made.
+#[beet::test(timeout_ms = 30_000)]
+async fn moves_where_the_reply_is_lost() {
+	with_scene(&GoogleDriveMock::new(), "", |scene| async move {
+		let drive = scene.handle::<FileDrive>().await?;
+		let ids = GoogleDriveMock::ids();
+		let beds = FileFolder::Id(FileId::parse("beds")?);
+		// the move follows asking after the file and the marker
+		scene.mock.fail_after(2, MockFault::LoseReply);
+		let moved = drive
+			.relocate(ids.file, beds.clone(), "Notes.txt".into())
+			.await?;
+		moved.parent.xpect_eq(Some(beds));
+		OK
+	})
+	.await;
+}
+
+/// A file of a shared drive is found before the person ever opens it, and a
+/// search that left a drive out is refused.
+#[beet::test]
+async fn searches_every_shared_drive() {
+	let mock = GoogleDriveMock::new();
+	{
+		let mut state = mock.state();
+		let time = state.tick();
+		state.files.push(StoredFile {
+			id: "minutes".into(),
+			name: "Minutes.txt".into(),
+			mime_type: "text/plain".into(),
+			parent: Some("club".into()),
+			bytes: Some(b"quorum".to_vec()),
+			created: time.clone(),
+			modified: time,
+			is_unopened: true,
+			..default()
+		});
+	}
+	let seen = mock.clone();
+	with_scene(&mock, "", |scene| async move {
+		let drive = scene.handle::<FileDrive>().await?;
+		let found = drive.search("quorum".into(), None).await?;
+		found.items.len().xpect_eq(1);
+		seen.state().is_incomplete = true;
+		drive.search("quorum".into(), None).await.xpect_err();
 		OK
 	})
 	.await;

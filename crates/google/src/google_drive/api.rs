@@ -98,17 +98,33 @@ impl DriveApi {
 			.chain(["trashed = false"])
 			.collect::<Vec<_>>()
 			.join(" and ");
-		let fields = format!("nextPageToken,files({})", DriveFile::FIELDS);
+		let fields = format!(
+			"nextPageToken,incompleteSearch,files({})",
+			DriveFile::FIELDS
+		);
 		let mut request = Request::get(Self::path(["files"]))
 			.with_param("q", &query)
 			.with_param("fields", &fields)
 			.with_param("pageSize", "100")
+			// else only what this account has opened of a shared drive
+			.with_param("corpora", "allDrives")
 			.with_param("supportsAllDrives", "true")
 			.with_param("includeItemsFromAllDrives", "true");
 		if let Some(page) = page {
 			request = request.with_param("pageToken", page);
 		}
-		self.send("list files", request, Resend::Safe).await
+		let found = self
+			.send::<DriveFilePage>("list files", request, Resend::Safe)
+			.await?;
+		match found.incomplete_search {
+			// a file left out would read as one that is not there
+			true => Err(self.error(
+				"list files",
+				ApiFailureKind::Unavailable,
+				"Drive could not search every shared drive",
+			)),
+			false => found.xok(),
+		}
 	}
 
 	/// The files of a folder by one name, the oldest first and then the lowest

@@ -7,7 +7,7 @@ The files of a person's Google Drive on the `files` contract. Status: mocked.
 	verbs=["files", "files/create", "files/replace"] watch=["files"]/>
 ```
 
-Enable the *Google Drive API* in the project of your OAuth client. The account is a [`<GoogleAccount/>`](../../README.md). Shared drives are searched and watched beside the person's own.
+Enable the *Google Drive API* in the project of your OAuth client. The account is a [`<GoogleAccount/>`](../../README.md). `files/list`, `files/find` and `files/search` cover every shared drive the person is a member of beside their own drive, and fail where Drive says it could not search them all.
 
 ## Scopes
 
@@ -19,7 +19,7 @@ The narrowest that shows a whole drive is asked for, and any wider one granted w
 | `files/search`, `files/read`, `files/export` | `drive.readonly` |
 | `files/create`, `files/create-folder`, `files/replace`, `files/trash`, `files/move` | `drive` |
 
-`drive.file` does for each of them and reaches only the files this client made or the person opened with it. It needs no review by Google.
+`drive.file` does for each of them and reaches only the files this client made or the person opened with it. It is not one of Google's restricted scopes, so needs no security assessment.
 
 ## Two files of one name
 
@@ -39,8 +39,8 @@ Drive has no way to write only while a file is at the version you read. So a wri
 - `files/search` goes by whole words, in a name, a description or the text Drive found in the file, and lags behind a write.
 - `files/export` gives ten megabytes at the most, Drive's own limit.
 - A form, a map or a shortcut is listed, and neither read nor exported.
-- `files/trash` puts a file in the trash, where Drive removes it after thirty days. Only its owner may.
+- `files/trash` puts a file in the trash, where Drive removes it after thirty days. In a person's own drive only its owner may, and in a shared drive only a content manager or a manager.
 
 ## Watching
 
-`watch=["files"]` tells what is added, changed, put in the trash or no longer shared of all the account reaches, a folder being a file too. It is asked every five minutes. Where the runtime has a public address, registering the hook has Google say at once that something changed, which is then asked for. A registration lasts a week and is renewed before that.
+`watch=["files"]` tells what is added, changed, put in the trash or no longer shared of all the account reaches, a folder being a file too. Inside a shared drive Drive tells only some changes here, keeping a log for each shared drive which is not read. It is asked every five minutes. Where the runtime has a public address, registering the hook has Google say at once that something changed, which is then asked for. A registration lasts a week and is renewed before that.

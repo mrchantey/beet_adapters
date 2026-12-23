@@ -311,7 +311,13 @@ impl DriveLock {
 			.await?;
 		for id in link.lapsed.iter().chain([&link.id]) {
 			let trashed = json!({ "trashed": true });
-			self.api.patch("give up lock", id, &trashed, None).await?;
+			match self.api.patch("give up lock", id, &trashed, None).await {
+				// only its owner may, and the folder is given up all the same
+				Err(err) if DriveApi::is(&err, ApiFailureKind::Forbidden) => {}
+				patched => {
+					patched?;
+				}
+			}
 		}
 		OK
 	}
