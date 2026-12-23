@@ -100,8 +100,15 @@ fn time(time: Timestamp) -> String {
 		.replace('Z', ".000+0000")
 }
 
-/// 18 characters, `003` being a contact's.
-fn contact_id(index: usize) -> String { format!("003RO00000{index:08}") }
+/// 18 characters, `003` being a contact's and the last three a suffix to the
+/// 15 that are the id.
+fn contact_id(index: usize) -> String { format!("003RO0000{index:06}AAA") }
+
+/// Whether `given` names `id`, by either of its
+/// [lengths](https://developer.salesforce.com/docs/atlas.en-us.api.meta/api/field_types.htm).
+fn names(id: &str, given: &str) -> bool {
+	id == given || (given.len() == 15 && id.starts_with(given))
+}
 
 /// One comparison of a query.
 struct MockCondition {
@@ -236,7 +243,7 @@ impl MockContact {
 		let held = self.read(field, org);
 		let held = held.as_str().unwrap_or_default();
 		match (field.as_str(), operator.as_str()) {
-			("Id", "=") => held == value,
+			("Id", "=") => names(held, value),
 			("Id", ">") => held > value.as_str(),
 			("SystemModstamp", ">=") => {
 				self.modified.secs()
@@ -475,17 +482,19 @@ impl MockOrg {
 				"LastName",
 			);
 		}
-		// 2. a rule against a second
-		let email = written.get("Email").and_then(Json::as_str);
-		let is_held = email.is_some_and(|email| {
+		// 2. a rule against a second, of an address or a number
+		let is_held = ["Email", "Phone"].into_iter().any(|field| {
+			let Some(text) = written.get(field).and_then(Json::as_str) else {
+				return false;
+			};
 			self.contacts.iter().enumerate().any(|(index, contact)| {
 				Some(index) != own
 					&& contact.deleted.is_none()
 					&& contact
 						.fields
-						.get("Email")
+						.get(field)
 						.and_then(Json::as_str)
-						.is_some_and(|held| held.eq_ignore_ascii_case(email))
+						.is_some_and(|held| held.eq_ignore_ascii_case(text))
 			})
 		});
 		if self.refuses_duplicates && is_held {
@@ -554,7 +563,8 @@ impl MockOrg {
 				self.write(None, &body)
 			}
 			(HttpMethod::Patch, ["sobjects", "Contact", id]) => {
-				match self.contacts.iter().position(|held| held.id == *id) {
+				match self.contacts.iter().position(|held| names(&held.id, id))
+				{
 					Some(index) if self.contacts[index].deleted.is_none() => {
 						self.write(Some(index), &body)
 					}
@@ -876,6 +886,40 @@ mod test {
 						.downcast_ref::<ContactError>()
 						.xpect_eq(Some(&taken));
 				}
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// A rule over a number is not said to be of the address the contact holds
+	/// itself, however long its id is written.
+	#[beet::test]
+	async fn knows_itself_by_a_short_id() {
+		let mock = MockSalesforce::default();
+		let org = mock.clone();
+		MockTransport::new(mock)
+			.run(&scene(r#"verbs=["contacts"]"#), async move |scene| {
+				let contacts = scene.handle::<ContactBook>().await?;
+				let number = || FieldUpdate::Set("(212) 555-0142".into());
+				contacts
+					.update(contact(2), ContactUpdate {
+						phone: number(),
+						..default()
+					})
+					.await?;
+				org.org().refuses_duplicates = true;
+				let short = ContactId::parse(&contact_id(1)[..15]).unwrap();
+				contacts
+					.update(short, ContactUpdate {
+						email: FieldUpdate::Set("Person1@example.com".into()),
+						phone: number(),
+						..default()
+					})
+					.await
+					.unwrap_err()
+					.downcast_ref::<ContactError>()
+					.xpect_eq(None);
 				OK
 			})
 			.await

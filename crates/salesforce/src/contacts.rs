@@ -197,7 +197,11 @@ impl SalesforceClient {
 			}
 			None => Vec::new(),
 		};
-		match holders.iter().any(|holder| own != Some(&holder.id)) {
+		// an id given as 15 characters is answered as 18
+		let is_own = |holder: &Contact| {
+			own.is_some_and(|own| holder.id.as_str().starts_with(own.as_str()))
+		};
+		match holders.iter().any(|holder| !is_own(holder)) {
 			true => Err(ContactError::Taken {
 				field: "email".into(),
 			}
