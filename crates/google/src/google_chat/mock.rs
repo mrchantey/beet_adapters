@@ -251,9 +251,8 @@ impl GoogleChatMock {
 		format!("<chat-user data-user=\"users/{}\"> {text}", Self::ANN)
 	}
 
-	/// What the feed tells of `space` once `happens`, asked for from before
-	/// it.
-	async fn told(&self, happens: impl FnOnce(&mut State)) -> Vec<PostArrival> {
+	/// The watch of the account, over this mock.
+	fn feed(&self) -> ChatPosts {
 		let transport = MockTransport::new(self.clone()).transport();
 		let client = |base: &str| {
 			ApiClient::new(
@@ -264,11 +263,17 @@ impl GoogleChatMock {
 			)
 			.with_transport(transport.clone())
 		};
-		let feed = ChatPosts::new(ChatApi::new(
+		ChatPosts::new(ChatApi::new(
 			client("https://chat.googleapis.com/"),
 			client("https://www.googleapis.com/"),
 			"office",
-		));
+		))
+	}
+
+	/// What the feed tells of `space` once `happens`, asked for from before
+	/// it.
+	async fn told(&self, happens: impl FnOnce(&mut State)) -> Vec<PostArrival> {
+		let feed = self.feed();
 		let start = feed.start().await.unwrap();
 		happens(&mut self.state());
 		let ChangePoll::Changes { changes, .. } =
@@ -767,6 +772,13 @@ impl State {
 			.and_then(|since| since.strip_suffix('"'))
 			.and_then(Timestamp::parse_iso8601)
 			.ok_or(ChatRefusal::INVALID)?;
+		// "You can list events that occurred up to 28 days ago", the refusal of
+		// a time before that `assumed`
+		// (<https://developers.google.com/workspace/chat/api/reference/rest/v1/spaces.spaceEvents/list>)
+		let oldest = Timestamp::now().millis() - 28 * 24 * 60 * 60 * 1000;
+		if since.millis() < oldest {
+			return Err(ChatRefusal::INVALID);
+		}
 		let kinds = kinds
 			.trim_matches(['(', ')'])
 			.split(" OR ")
@@ -979,6 +991,22 @@ async fn tells_who_is_spoken_to() {
 			parent: studio,
 			beneath: quoting.reply_to.clone(),
 		});
+}
+
+/// A quiet account's cursor is never asked from once it is older than what
+/// Google lists, and moves on.
+#[beet::test]
+async fn a_long_quiet_account_is_still_asked() {
+	let feed = GoogleChatMock::new().feed();
+	let long_ago = Timestamp::from_millis(
+		Timestamp::now().millis() - 40 * 24 * 60 * 60 * 1000,
+	);
+	let cursor = ChangeCursor::new(long_ago.format_iso8601());
+	let ChangePoll::Changes { cursor, .. } = feed.poll(cursor).await.unwrap()
+	else {
+		panic!("nothing lapsed");
+	};
+	(ChatIds::time(cursor.as_str()).unwrap() > long_ago).xpect_true();
 }
 
 /// An edit and a deletion are told of the thread the message was in, which the

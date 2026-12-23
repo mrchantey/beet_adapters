@@ -24,6 +24,9 @@ impl ChatPosts {
 	/// How long an event may take to show, so a poll begins no nearer to now
 	/// than this. One read twice is dropped by its id.
 	const OVERLAP: Duration = Duration::from_secs(10);
+	/// How far short of [`KEPT`](Self::KEPT) a poll begins at its oldest, so
+	/// that none of its requests asks past it.
+	const MARGIN: Duration = Duration::from_secs(60 * 60);
 
 	pub fn new(api: ChatApi) -> Self { Self { api } }
 
@@ -39,6 +42,14 @@ impl ChatPosts {
 		let next = newest
 			.map_or(cursor.millis(), |newest| shown.min(newest.millis() + 1));
 		Timestamp::from_millis(next.max(cursor.millis()))
+	}
+
+	/// Where a poll from `cursor` asks from, Google listing nothing older than
+	/// [`KEPT`](Self::KEPT) and a quiet account's cursor not moving of itself.
+	fn within_kept(cursor: Timestamp, now: Timestamp) -> Timestamp {
+		let kept = Self::KEPT.as_millis() as i64;
+		let oldest = now.millis() - kept + Self::MARGIN.as_millis() as i64;
+		Timestamp::from_millis(cursor.millis().max(oldest))
 	}
 
 	/// Whether nothing was said in `space` for as long as Google tells of.
@@ -127,6 +138,7 @@ impl ChangeFeedProvider for ChatPosts {
 			// settled before anything is read, so nothing said meanwhile is
 			// passed over
 			let now = Timestamp::now();
+			let cursor = Self::within_kept(cursor, now);
 			let mut newest = None;
 			let mut changes = Vec::new();
 			let mut page = None;

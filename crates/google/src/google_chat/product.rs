@@ -76,9 +76,11 @@ impl ProductTag for GoogleChat {
 				&[Self::MEMBERSHIPS_READONLY],
 				&[Self::MEMBERSHIPS],
 			]),
-			("vendor-threads/send", &[&[Self::MESSAGES_CREATE], &[
-				Self::MESSAGES,
-			]]),
+			// one that quotes reads what it quotes
+			("vendor-threads/send", &[
+				&[Self::MESSAGES_CREATE, Self::MESSAGES_READONLY] as &[&str],
+				&[Self::MESSAGES],
+			]),
 			("vendor-threads/edit", revise),
 			("vendor-threads/delete", revise),
 			("vendor-threads/open", &[&[Self::SPACES_CREATE], &[
@@ -117,9 +119,30 @@ impl ProductTag for GoogleChat {
 		let api = mount.paced(api, Pace {
 			at_once: 10,
 			per_minute: 600,
+			..Pace::UNLIMITED
 		})?;
 		let api = ChatApi::new(api, person, mount.account()?.name());
 		mount.feed(ChatPosts::new(api.clone()));
 		mount.contract(VendorThreads::new(ChatThreads { api }))
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// A quote names the version of the message it quotes, which
+	/// `chat.messages.create` alone does not read
+	/// (<https://developers.google.com/workspace/chat/api/reference/rest/v1/spaces.messages/get>).
+	#[beet::test]
+	fn a_send_may_read_what_it_quotes() {
+		let send = GoogleChat::scopes()
+			.into_iter()
+			.find(|need| need.used_by == "vendor-threads/send")
+			.unwrap();
+		ScopeNeed::union([&send]).xpect_eq(ScopeSet::from_iter([
+			GoogleChat::MESSAGES_CREATE,
+			GoogleChat::MESSAGES_READONLY,
+		]));
 	}
 }
