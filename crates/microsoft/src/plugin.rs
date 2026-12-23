@@ -14,6 +14,8 @@ impl Plugin for MicrosoftPlugin {
 			.register_type::<MicrosoftAccount>();
 		#[cfg(feature = "microsoft_teams")]
 		app.register_type::<MicrosoftTeams>();
+		#[cfg(feature = "onedrive")]
+		app.register_type::<OneDrive>();
 		#[cfg(feature = "outlook")]
 		app.register_type::<Outlook>();
 		#[cfg(feature = "outlook_calendar")]
@@ -29,6 +31,7 @@ mod test {
 	/// any tag or spread nothing registers.
 	#[cfg(any(
 		feature = "microsoft_teams",
+		feature = "onedrive",
 		feature = "outlook",
 		feature = "outlook_calendar"
 	))]
@@ -48,6 +51,12 @@ mod test {
 	#[beet::test]
 	fn outlook_calendar_loads() {
 		load(include_str!("../examples/outlook_calendar.bsx"));
+	}
+
+	#[cfg(feature = "onedrive")]
+	#[beet::test]
+	fn onedrive_files_loads() {
+		load(include_str!("../examples/onedrive_files.bsx"));
 	}
 
 	#[cfg(feature = "microsoft_teams")]

@@ -74,6 +74,7 @@ impl MicrosoftAccount {
 	/// `https://graph.microsoft.com/Mail.Read`, so each is known by both.
 	#[cfg(any(
 		feature = "microsoft_teams",
+		feature = "onedrive",
 		feature = "outlook",
 		feature = "outlook_calendar"
 	))]
@@ -241,6 +242,7 @@ mod test {
 	/// one.
 	#[cfg(any(
 		feature = "microsoft_teams",
+		feature = "onedrive",
 		feature = "outlook",
 		feature = "outlook_calendar"
 	))]

@@ -105,13 +105,15 @@ impl ProductTag for Outlook {
 			api: api.clone(),
 			product: Self::ID,
 			resource: OutlookFeed::RESOURCE,
-			watched: folders
-				.iter()
-				.map(|folder| {
-					let folder = GraphApi::quoted(folder.name());
-					format!("me/mailFolders({folder})/messages")
-				})
-				.collect(),
+			watched: GraphWatched::known(
+				folders
+					.iter()
+					.map(|folder| {
+						let folder = GraphApi::quoted(folder.name());
+						format!("me/mailFolders({folder})/messages")
+					})
+					.collect(),
+			),
 			change_type: "created,deleted",
 			longest: Self::WATCHED_FOR,
 		});

@@ -130,18 +130,27 @@ impl ProductTag for MicrosoftTeams {
 				}
 			})
 			.collect::<Result<Vec<_>>>()?;
+		let watched = (link.clone(), channels.clone());
 		mount.hook(GraphHook {
 			api,
 			product: Self::ID,
 			resource: TeamsPosts::RESOURCE,
-			watched: [format!("/users/{}/chats/getAllMessages", GraphHook::ME)]
-				.into_iter()
-				.chain(
-					channels
-						.iter()
-						.map(|channel| format!("/{}", channel.messages())),
-				)
-				.collect(),
+			watched: GraphWatched::new(move || {
+				let (link, channels) = watched.clone();
+				Box::pin(async move {
+					// not to be had under `me`
+					let me = link.me().await?.id;
+					[format!("/users/{me}/chats/getAllMessages")]
+						.into_iter()
+						.chain(
+							channels.iter().map(|channel| {
+								format!("/{}", channel.messages())
+							}),
+						)
+						.collect::<Vec<_>>()
+						.xok()
+				})
+			}),
 			change_type: "created,updated,deleted",
 			longest: Self::WATCHED_FOR,
 		});

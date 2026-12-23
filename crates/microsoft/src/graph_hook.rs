@@ -13,13 +13,35 @@ pub(crate) struct GraphHook {
 	pub product: &'static str,
 	/// The feed's word for all of it, ie `mail`.
 	pub resource: &'static str,
-	/// What is subscribed to, ie `me/mailFolders('inbox')/messages`,
-	/// [`ME`](Self::ME) standing for the person's id.
-	pub watched: Vec<String>,
+	pub watched: GraphWatched,
 	/// `created`, `updated` and `deleted`, joined by commas.
 	pub change_type: &'static str,
 	/// How long Graph lets a subscription to it stand.
 	pub longest: Duration,
+}
+
+/// What is subscribed to, ie `me/mailFolders('inbox')/messages`, asked for as it
+/// is registered since some are named by an id only Graph knows.
+#[derive(Clone)]
+pub(crate) struct GraphWatched(
+	Arc<dyn Fn() -> Reply<Vec<String>> + Send + Sync>,
+);
+
+impl GraphWatched {
+	pub fn new(
+		watched: impl 'static + Send + Sync + Fn() -> Reply<Vec<String>>,
+	) -> Self {
+		Self(Arc::new(watched))
+	}
+
+	/// Those known already.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
+	pub fn known(watched: Vec<String>) -> Self {
+		Self::new(move || {
+			let watched = watched.clone();
+			Box::pin(async move { watched.xok() })
+		})
+	}
 }
 
 /// A subscription as
@@ -34,26 +56,6 @@ struct GraphSubscription {
 }
 
 impl GraphHook {
-	/// The id of whoever is signed in, for a resource not to be had under `me`.
-	pub const ME: &'static str = "{me}";
-
-	/// What is subscribed to, the person named where one asks for it.
-	async fn resources_of(
-		api: &GraphApi,
-		watched: Vec<String>,
-	) -> Result<Vec<String>> {
-		if !watched.iter().any(|resource| resource.contains(Self::ME)) {
-			return watched.xok();
-		}
-		let request = Request::get("me").with_param("$select", "id");
-		let me = api.read::<GraphId>("get user", request).await?.id;
-		watched
-			.into_iter()
-			.map(|resource| resource.replace(Self::ME, &me))
-			.collect::<Vec<_>>()
-			.xok()
-	}
-
 	/// Go on with a subscription Graph is about to stop, it no longer being
 	/// sure the person may read what it tells of
 	/// ([Lifecycle notifications](https://learn.microsoft.com/en-us/graph/change-notifications-lifecycle-events)).
@@ -143,14 +145,14 @@ impl ChangeHook for GraphHook {
 		minted: StoredSecret,
 	) -> Reply<Option<Timestamp>> {
 		let api = self.api.clone();
-		let watched = self.watched.clone();
+		let watched = (self.watched.0)();
 		let until = Timestamp::now() + self.longest;
 		let change_type = self.change_type;
 		Box::pin(async move {
 			let secret = GraphProof { minted }.secret().await?;
 			Self::end(&api, &url).await?;
 			let mut lapses = until;
-			for resource in Self::resources_of(&api, watched).await? {
+			for resource in watched.await? {
 				let request = Request::post("subscriptions").with_json_body(
 					&serde_json::json!({
 						"changeType": change_type,

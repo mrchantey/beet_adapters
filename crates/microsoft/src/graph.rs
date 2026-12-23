@@ -19,7 +19,11 @@ pub(crate) struct GraphPage<T> {
 	#[serde(rename = "@odata.nextLink")]
 	pub next: Option<SmolStr>,
 	/// On the last page of a delta query, the whole url to ask from next time.
-	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
+	#[cfg(any(
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	#[serde(rename = "@odata.deltaLink")]
 	pub delta: Option<SmolStr>,
 }
@@ -79,6 +83,25 @@ impl GraphApi {
 			api: mount.paced(api, Pace {
 				at_once: Self::AT_ONCE as u32,
 				per_minute: 300,
+			})?,
+		}
+		.xok()
+	}
+
+	/// For the files of a drive, short of the 3,000 requests one person may make
+	/// in five minutes
+	/// ([Avoid getting throttled](https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-avoid-getting-throttled-or-blocked-in-sharepoint-online)).
+	#[cfg(feature = "onedrive")]
+	pub fn drive(mount: &ProductMount) -> Result<Self> {
+		let api = mount.api(
+			Url::parse(MicrosoftAccount::GRAPH)?,
+			Audience::Account,
+			MicrosoftReader,
+		)?;
+		Self {
+			api: mount.paced(api, Pace {
+				at_once: Self::AT_ONCE as u32,
+				per_minute: 500,
 			})?,
 		}
 		.xok()
@@ -154,7 +177,11 @@ impl GraphApi {
 	}
 
 	/// What `request` reads, `None` where it is not found.
-	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
+	#[cfg(any(
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub async fn find<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
@@ -211,7 +238,11 @@ impl GraphApi {
 	}
 
 	/// A failure found here rather than answered.
-	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
+	#[cfg(any(
+		feature = "onedrive",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub fn failure(
 		&self,
 		action: &'static str,

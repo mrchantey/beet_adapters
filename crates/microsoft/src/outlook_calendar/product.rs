@@ -101,7 +101,7 @@ impl ProductTag for OutlookCalendar {
 			api: api.clone(),
 			product: Self::ID,
 			resource: OutlookCalendarFeed::RESOURCE,
-			watched: vec!["me/events".into()],
+			watched: GraphWatched::known(vec!["me/events".into()]),
 			change_type: "created,updated,deleted",
 			longest: Self::WATCHED_FOR,
 		});

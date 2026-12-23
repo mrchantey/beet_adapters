@@ -9,12 +9,14 @@ mod account;
 pub mod excel;
 #[cfg(any(
 	feature = "microsoft_teams",
+	feature = "onedrive",
 	feature = "outlook",
 	feature = "outlook_calendar"
 ))]
 mod graph;
 #[cfg(any(
 	feature = "microsoft_teams",
+	feature = "onedrive",
 	feature = "outlook",
 	feature = "outlook_calendar"
 ))]
@@ -23,6 +25,7 @@ mod graph_hook;
 	test,
 	any(
 		feature = "microsoft_teams",
+		feature = "onedrive",
 		feature = "outlook",
 		feature = "outlook_calendar"
 	)
