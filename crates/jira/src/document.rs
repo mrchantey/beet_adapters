@@ -58,9 +58,15 @@ impl AtlassianDocument {
 			"inlineCard" | "blockCard" | "embedCard" => attribute("url").into(),
 			"date" => Self::day(attribute("timestamp")),
 			// what holds words holds them side by side, spaces and all
-			"paragraph" | "heading" | "codeBlock" => {
-				Self::within(node).collect()
-			}
+			"paragraph" | "heading" | "codeBlock" | "taskItem"
+			| "decisionItem" | "caption" => Self::within(node).collect(),
+			// the title over what folds away is words too
+			"expand" | "nestedExpand" => [attribute("title").to_string()]
+				.into_iter()
+				.chain(Self::within(node))
+				.filter(|text| !text.is_empty())
+				.collect::<Vec<_>>()
+				.join("\n"),
 			kind => {
 				let between = match kind {
 					"doc" => "\n\n",
@@ -159,5 +165,30 @@ mod test {
 			&json!({ "type": "date", "attrs": { "timestamp": "1582152559000" } }),
 		)
 		.xpect_eq("2020-02-19");
+	}
+
+	/// Which nodes hold words side by side, and which have a title, by the
+	/// [JSON schema](https://www.npmjs.com/package/@atlaskit/adf-schema) of
+	/// the format.
+	#[beet::test]
+	fn reads_items_and_titles() {
+		let text = |text: &str| json!({ "type": "text", "text": text });
+		let words = json!([
+			text("Ask "),
+			{ "type": "mention", "attrs": { "id": "1", "text": "@Wren" } },
+		]);
+		let holds = |kind: &str, content: &Json| json!({ "type": kind, "content": content });
+		let spade = holds("paragraph", &json!([text("A spade")]));
+		AtlassianDocument::read(&json!({ "type": "doc", "version": 1, "content": [
+			holds("taskList", &json!([holds("taskItem", &words)])),
+			holds("decisionList", &json!([holds("decisionItem", &words)])),
+			holds("mediaSingle", &json!([holds("caption", &words)])),
+			{ "type": "expand", "attrs": { "title": "Tools" }, "content": [
+				{ "type": "nestedExpand", "attrs": { "title": "Shed" }, "content": [spade] },
+			]},
+		]}))
+		.xpect_eq(
+			"Ask @Wren\n\nAsk @Wren\n\nAsk @Wren\n\nTools\nShed\nA spade",
+		);
 	}
 }

@@ -25,7 +25,7 @@ State: `mocked`. Every verb is tested against a mock written from [Jira's docume
 - `tasks/set-done` moves a task to the one status of its type that means it, by the category of each. Where several do it names them, so opening a task again mostly asks which. `tasks/set-status` is the way then.
 - A new task is a `Task` where the project has that type, else the project's first that stands by itself, or the type `issue_type` names. Where the project needs more of one than a title, the fields are named and nothing is made.
 - A task made with a status is made where its workflow starts, then moved. Where it cannot be, the error says that it was made.
-- A task has one assignee and is due on a day. `tasks/assignees` finds those among the first thousand users of the site, which is all Jira tells.
+- A task has one assignee and is due on a day. `tasks/assignees` finds those among the first thousand users of the site, which is as far as its search for assignable users looks.
 - A description is read and written without its formatting.
 
 A list comes from Jira's search, which a change made a moment ago may not have reached. `tasks/get` always has.
