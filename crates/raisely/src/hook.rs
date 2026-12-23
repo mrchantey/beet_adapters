@@ -37,7 +37,9 @@ struct DeliveredEvent {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DeliveredRecord {
-	uuid: SmolStr,
+	/// Absent of an event of no one record, ie `user.accessTokenExchanged`.
+	#[serde(default)]
+	uuid: Option<SmolStr>,
 	#[serde(default)]
 	campaign_uuid: Option<SmolStr>,
 }
@@ -49,14 +51,15 @@ struct WireWebhook {
 }
 
 impl RaiselyHook {
-	/// The [events](https://developers.raisely.com/docs/available-events) that
+	/// The [events](https://developers.raisely.com/reference/postwebhooks) that
 	/// change a donation.
-	pub const EVENTS: [&'static str; 5] = [
+	pub const EVENTS: [&'static str; 6] = [
 		"donation.created",
 		"donation.succeeded",
 		"donation.updated",
 		"donation.refunded",
 		"donation.deleted",
+		"donation.achDisputed",
 	];
 
 	fn secret(&self, minted: StoredSecret) -> StoredSecret {
@@ -159,12 +162,14 @@ impl ChangeHook for RaiselyHook {
 				.data
 				.campaign_uuid
 				.is_some_and(|campaign| campaign != client.campaign);
-			if is_other || !Self::EVENTS.contains(&event.r#type.as_str()) {
+			let is_told =
+				!is_other && Self::EVENTS.contains(&event.r#type.as_str());
+			let Some(uuid) = event.data.uuid.filter(|_| is_told) else {
 				return HookDelivery::Changes(Vec::new()).xok();
-			}
-			let change = match client.donation(&event.data.uuid).await? {
+			};
+			let change = match client.donation(&uuid).await? {
 				Some(donation) => donation.change(),
-				None => Change::changed(PAYMENTS, event.data.uuid, "removed"),
+				None => Change::changed(PAYMENTS, uuid, "removed"),
 			};
 			HookDelivery::Changes(vec![change]).xok()
 		})

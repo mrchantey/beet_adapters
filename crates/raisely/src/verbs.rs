@@ -26,8 +26,11 @@ pub struct RaiselyGift {
 	pub subscription: Option<SmolStr>,
 	/// The page it was given on, ie a runner's.
 	pub profile: Option<RaiselyName>,
-	/// What it is to be spent on.
+	/// What it is to be spent on, the largest part of one that is split.
 	pub designation: Option<RaiselyName>,
+	/// Each part of one split between designations, empty where Raisely
+	/// splits none.
+	pub allocations: Vec<RaiselyAllocation>,
 	pub items: Vec<RaiselyItem>,
 	/// The campaign's own fields, as they are.
 	pub public: Json,
@@ -39,6 +42,15 @@ pub struct RaiselyGift {
 pub struct RaiselyName {
 	pub id: SmolStr,
 	pub name: Option<SmolStr>,
+}
+
+/// The part of a donation one designation has.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RaiselyAllocation {
+	pub designation: Option<RaiselyName>,
+	pub amount: Money,
+	/// How much of this part has been given back.
+	pub refunded: Money,
 }
 
 /// What some of a donation was for, ie a `TICKET` or a `REGISTRATION`.
@@ -77,6 +89,23 @@ impl WireDonation {
 						name: item.description.clone(),
 						amount: self.money(item.amount)?,
 						quantity: item.quantity.unwrap_or(1),
+					}
+					.xok()
+				})
+				.collect::<Result<_>>()?,
+			allocations: self
+				.allocations
+				.iter()
+				.flatten()
+				.map(|part| {
+					RaiselyAllocation {
+						designation: part
+							.designation
+							.clone()
+							.map(WireNamed::read),
+						amount: self.money(part.amount)?,
+						refunded: self
+							.money(part.amount_refunded.unwrap_or_default())?,
 					}
 					.xok()
 				})

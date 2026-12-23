@@ -71,6 +71,9 @@ pub(crate) struct WireDonation {
 	pub subscription_uuid: Option<SmolStr>,
 	pub profile: Option<WireNamed>,
 	pub designation: Option<WireNamed>,
+	/// Of an organisation that splits a donation between designations.
+	#[serde(default)]
+	pub allocations: Option<Vec<WireAllocation>>,
 	#[serde(default)]
 	pub items: Option<Vec<WireItem>>,
 	#[serde(default)]
@@ -86,6 +89,15 @@ pub(crate) struct WireNamed {
 	pub uuid: SmolStr,
 	pub name: Option<SmolStr>,
 	pub public_name: Option<SmolStr>,
+}
+
+/// The part of a donation one designation has.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WireAllocation {
+	pub designation: Option<WireNamed>,
+	pub amount: i64,
+	pub amount_refunded: Option<i64>,
 }
 
 #[derive(Clone, Deserialize)]

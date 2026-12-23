@@ -98,7 +98,34 @@ impl MockCampaign {
 				TIPPED => json!({
 					"total": 5250, "fee": 250, "feeModel": "OPTIONAL_TIP",
 				}),
-				PART_REFUNDED => json!({ "amountRefunded": 2000 }),
+				// split between two, `designation` being the larger
+				PART_REFUNDED => json!({
+					"amountRefunded": 2000,
+					"allocations": [
+						{
+							"designationUuid":
+								"dddddddd-dddd-dddd-dddd-dddddddddddd",
+							"designation": {
+								"uuid": "dddddddd-dddd-dddd-dddd-dddddddddddd",
+								"name": "general",
+								"publicName": "General Fund",
+							},
+							"amount": 3000,
+							"amountRefunded": 2000,
+						},
+						{
+							"designationUuid":
+								"ffffffff-ffff-ffff-ffff-ffffffffffff",
+							"designation": {
+								"uuid": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+								"name": "research",
+								"publicName": "Research Fund",
+							},
+							"amount": 2000,
+							"amountRefunded": 0,
+						},
+					],
+				}),
 				REFUNDED => json!({
 					"status": "REFUNDED", "amountRefunded": 5000,
 				}),
@@ -796,6 +823,16 @@ mod test {
 				)
 				.await?;
 				deliver("subscription.created", &read(&uuid)).await?;
+				// one of the organisation's, which is of no one record
+				deliver(
+					"user.accessTokenExchanged",
+					&json!({
+						"userUuid": "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+						"exchangeKind": "public_api",
+					}),
+				)
+				.await?
+				.xpect_some();
 				feed.pass().await?.landed.xpect_eq(1);
 
 				let struck = read(&MockCampaign::uuid(OFFLINE));
@@ -833,6 +870,12 @@ mod test {
 				webhooks.len().xpect_eq(2);
 				webhooks[1]["campaignUuid"].xpect_eq(json!(CAMPAIGN));
 				webhooks[1]["secret"].xpect_eq(json!(minted(&hook).await?));
+				// a disputed bank debit is told too
+				webhooks[1]["events"]
+					.as_array()
+					.unwrap()
+					.contains(&json!("donation.achDisputed"))
+					.xpect_true();
 				hook.hook.unregister(url).await?;
 				let left = campaign.campaign().webhooks.clone();
 				left.len().xpect_eq(1);
@@ -922,6 +965,17 @@ mod test {
 				(gift.items[0].kind.as_str(), gift.items[0].quantity)
 					.xpect_eq(("TICKET", 2));
 				gift.items[1].amount.xpect_eq(aud(1_000));
+
+				let text = ask(MockCampaign::uuid(PART_REFUNDED)).await?;
+				serde_json::from_str::<RaiselyGift>(&text)?
+					.allocations
+					.iter()
+					.map(|part| (part.amount, part.refunded))
+					.collect::<Vec<_>>()
+					.xpect_eq(vec![
+						(aud(3_000), aud(2_000)),
+						(aud(2_000), aud(0)),
+					]);
 
 				let text = ask(MockCampaign::uuid(OFFLINE)).await?;
 				let gift = serde_json::from_str::<RaiselyGift>(&text)?;
