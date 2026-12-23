@@ -78,12 +78,17 @@ impl XeroReader {
 		}
 	}
 
-	/// Which limit a `429` met: a minute's passes, and a day's does not.
+	/// Which limit a `429` met: a minute's passes, and a day's does not. The
+	/// day's [invoice emails](https://developer.xero.com/documentation/api/accounting/invoices#emailing-an-invoice)
+	/// are named `invoice-email`.
 	fn throttled(headers: &HeaderMap) -> ApiFailureKind {
 		let is_day = headers
 			.first_raw("x-rate-limit-problem")
-			.is_some_and(|limit| limit.to_lowercase().contains("day"))
-			|| headers.first_raw("x-daylimit-remaining") == Some("0");
+			.map(str::to_lowercase)
+			.is_some_and(|limit| {
+				limit.contains("day") || limit == "invoice-email"
+			}) || headers.first_raw("x-daylimit-remaining")
+			== Some("0");
 		match is_day {
 			true => ApiFailureKind::QuotaSpent,
 			false => ApiFailureKind::Throttled,
@@ -105,9 +110,15 @@ impl ReplyReader for XeroReader {
 			429 => Self::throttled(headers),
 			_ => failure.kind,
 		};
-		let refusal =
-			serde_json::from_slice::<Refusal>(body).unwrap_or_default();
-		failure.message = refusal.message();
+		let refusal = serde_json::from_slice::<Refusal>(body);
+		// a `503` says which in plain text, by the
+		// [response codes](https://developer.xero.com/documentation/api/accounting/responsecodes)
+		let is_text = refusal.is_err() && status.as_u16() == 503;
+		let refusal = refusal.unwrap_or_default();
+		failure.message = match is_text {
+			true => String::from_utf8_lossy(body).trim().to_string(),
+			false => refusal.message(),
+		};
 		failure.code = match refusal.error_number {
 			Some(number) => number.to_string().into(),
 			None => headers
@@ -166,6 +177,16 @@ mod test {
 		read(429, Some(("x-daylimit-remaining", "0")), "")
 			.kind
 			.xpect_eq(ApiFailureKind::QuotaSpent);
+		read(429, Some(("x-rate-limit-problem", "invoice-email")), "")
+			.kind
+			.xpect_eq(ApiFailureKind::QuotaSpent);
+	}
+
+	#[beet::test]
+	fn quotes_a_plain_503() {
+		read(503, None, "The Organisation is offline")
+			.message
+			.xpect_eq("The Organisation is offline");
 	}
 
 	#[beet::test]

@@ -50,6 +50,8 @@ struct MockBooks {
 	contacts: Vec<Json>,
 	/// The invoice of each email sent.
 	emails: Vec<String>,
+	/// Whether the day's invoice emails are all sent.
+	emails_spent: bool,
 	/// Each idempotency key, the request it came with and its answer.
 	keys: HashMap<String, (String, MockAnswer)>,
 	/// How many ids have been made.
@@ -176,6 +178,7 @@ impl Default for MockBooks {
 			payments: default(),
 			contacts: default(),
 			emails: default(),
+			emails_spent: false,
 			keys: default(),
 			made: 0,
 		};
@@ -783,6 +786,8 @@ impl MockBooks {
 		Ok((StatusCode::OK, Some(body)))
 	}
 
+	/// The status alone, sent flat, by
+	/// <https://developer.xero.com/documentation/api/accounting/payments#post-payments>.
 	fn delete_payment(&mut self, id: &str, sent: &Json) -> Answer {
 		if text(sent, "Status").as_deref() != Some("DELETED") {
 			return Err(Refused::invalid("A payment is only deleted"));
@@ -1023,9 +1028,7 @@ impl MockBooks {
 				let held = self.payments.iter().find(|held| held.id == *id);
 				found("Payments", held.map(|held| self.payment(held)))
 			}
-			("POST", ["Payments", id]) => {
-				self.delete_payment(id, &Self::sent(sent, "Payments")?)
-			}
+			("POST", ["Payments", id]) => self.delete_payment(id, sent),
 			("GET", ["Contacts"]) => self.list_contacts(parts),
 			("PUT", ["Contacts"]) => {
 				self.create_contact(&Self::sent(sent, "Contacts")?)
@@ -1069,6 +1072,13 @@ impl MockXero {
 				(false, _) => Response::from_status(StatusCode::NOT_FOUND),
 			}
 			.xok();
+		}
+		// a limit is met before a key is looked at, and this one says no wait, by
+		// <https://developer.xero.com/documentation/api/accounting/invoices#emailing-an-invoice>
+		if path.ends_with("/Email") && self.books().emails_spent {
+			return Response::from_status(StatusCode::TOO_MANY_REQUESTS)
+				.with_header("x-rate-limit-problem", "invoice-email")
+				.xok();
 		}
 		let sent = serde_json::from_slice::<Json>(&body).unwrap_or_default();
 		// a key seen answers as it did, a refusal too, and with another request
@@ -1185,9 +1195,13 @@ impl VendorMock for MockXero {
 			}
 			// a page is a number, which never lapses
 			MockRefusal::CursorExpired => return None,
-			MockRefusal::Unavailable => {
-				Response::from_status(StatusCode::SERVICE_UNAVAILABLE)
-			}
+			// in plain text, by
+			// https://developer.xero.com/documentation/api/accounting/responsecodes
+			MockRefusal::Unavailable => Response::from_status_body(
+				StatusCode::SERVICE_UNAVAILABLE,
+				"The Organisation is offline",
+				MediaType::Text,
+			),
 		}
 		.xsome()
 	}
@@ -1523,6 +1537,29 @@ mod test {
 					.kind
 					.xpect_eq(ApiFailureKind::Invalid);
 				err.to_string().xpect_contains("exceeds the amount");
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	#[beet::test]
+	async fn says_the_days_emails_are_spent() {
+		let mock = MockXero::default();
+		let invoice = accounting_ids(&mock).receivable.invoices[1].clone();
+		mock.books().emails_spent = true;
+		transport(&mock)
+			.run(&scene(r#"verbs=["accounting"]"#), async move |scene| {
+				let books = scene.handle::<AccountingClient>().await?;
+				let err = books
+					.email_invoice(invoice, CallToken::mint())
+					.await
+					.unwrap_err();
+				err.downcast_ref::<ApiError>()
+					.unwrap()
+					.failure
+					.kind
+					.xpect_eq(ApiFailureKind::QuotaSpent);
 				OK
 			})
 			.await

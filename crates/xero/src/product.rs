@@ -44,6 +44,7 @@ impl Xero {
 	const PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 60,
+		..Pace::UNLIMITED
 	};
 }
 
