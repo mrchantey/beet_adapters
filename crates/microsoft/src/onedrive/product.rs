@@ -13,6 +13,10 @@ use beet_adapters_core::prelude::*;
 /// The files of a [`MicrosoftAccount`], or of a SharePoint site it may reach,
 /// on [`FileDrive`].
 ///
+/// A webhook on the drive of a work or school account, a site's among them,
+/// takes `Files.Read.All`, which is asked for in the account's own `scopes`
+/// ([Create subscription](https://learn.microsoft.com/en-us/graph/api/subscription-post-subscriptions#permissions)).
+///
 /// ```bsx
 /// <OneDrive account=$entity:office verbs=["files", "files/create"]
 /// 	watch=["files"]/>
