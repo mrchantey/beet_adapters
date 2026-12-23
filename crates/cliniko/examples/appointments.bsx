@@ -1,0 +1,21 @@
+<!--
+What a practice on Cliniko can be booked for as commands, and booking it. Store
+its key (`crates/cliniko/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/cliniko/examples/appointments.bsx accounts/login clinic
+    just cli --entry=crates/cliniko/examples/appointments.bsx appointments/services
+    just cli --entry=crates/cliniko/examples/appointments.bsx appointments/slots/<service id> --days=2026-12-24/2026-12-31
+
+The key is kept as `CLINIC_CLINIKO` in the secrets document beside this file.
+`shard` is the end of it, and `contact` an address of your own.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ClinikoAccount bx:ref="clinic" name="clinic" secret="CLINIC_CLINIKO" shard="au1" contact="desk@example.com"/>
+	<FsStore path="target/cliniko" {(JsonTableStore, PackageTableStore)}>
+		<Cliniko account=$entity:clinic verbs=["appointments"]/>
+	</FsStore>
+</Router>
+</CliServer>
