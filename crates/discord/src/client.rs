@@ -44,6 +44,7 @@ impl DiscordHttpClient {
 			api: api.with_header("user-agent", Self::USER_AGENT).with_pace(
 				Pace {
 					at_once: 50,
+					per_second: 50,
 					per_minute: 3_000,
 				},
 			),
@@ -154,5 +155,31 @@ impl DiscordHttpClient {
 		.into_iter()
 		.next()
 		.xok()
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+	use std::sync::Arc;
+
+	/// No more than 50 requests start in one second.
+	#[beet::test]
+	async fn keeps_the_global_rate_limit() {
+		let api = ApiClient::new(
+			"discord",
+			DiscordHttpClient::base().unwrap(),
+			Arc::new(NoAuth),
+			DiscordReader,
+		)
+		.with_transport(Arc::new(|_| Box::pin(async { Response::ok().xok() })));
+		let http = DiscordHttpClient::new(api);
+		let start = Instant::now();
+		for _ in 0..51 {
+			http.send(CreateTypingTrigger::new(Id::new(1)))
+				.await
+				.unwrap();
+		}
+		(start.elapsed() >= Duration::from_millis(900)).xpect_true();
 	}
 }

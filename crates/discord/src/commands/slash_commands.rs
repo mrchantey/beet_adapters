@@ -19,12 +19,17 @@ impl SlashCommands {
 	/// The longest name and description Discord accepts.
 	const MAX_NAME: usize = 32;
 	const MAX_DESCRIPTION: usize = 100;
+	/// The most global commands, and options of one, past which Discord
+	/// refuses them all.
+	const MAX_COMMANDS: usize = 100;
+	const MAX_OPTIONS: usize = 25;
 
 	/// The commands `tree`'s routes describe.
 	pub fn of_tree(tree: &RouteTree) -> Self {
 		tree.flatten_action_nodes()
 			.into_iter()
 			.filter_map(Self::command)
+			.take(Self::MAX_COMMANDS)
 			.collect::<Vec<_>>()
 			.xmap(Self)
 	}
@@ -47,7 +52,11 @@ impl SlashCommands {
 			return None;
 		}
 		let description = Self::description(node.description(), name);
-		let command = node.params.own().fold(
+		// Discord refuses every command where a required option follows an
+		// optional one
+		let mut params = node.params.own().collect::<Vec<_>>();
+		params.sort_by_key(|param| !param.is_required());
+		let command = params.into_iter().take(Self::MAX_OPTIONS).fold(
 			Command::chat_input(name, description),
 			|command, param| {
 				command.with_simple_option(
@@ -205,6 +214,34 @@ mod test {
 		for command in demo_commands().iter() {
 			command.description.is_empty().xpect_false();
 		}
+	}
+
+	/// Holds an item, its optional param's name sorting first.
+	#[action(route = "reserve")]
+	#[derive(Default, Clone, Component, Reflect)]
+	#[reflect(Component)]
+	async fn Reserve(
+		#[param] alias: Option<String>,
+		#[param] item: String,
+	) -> Result<String> {
+		let _ = alias;
+		item.xok()
+	}
+
+	#[beet::test]
+	fn required_options_come_first() {
+		let mut app = App::new();
+		app.add_plugins(BeetPlugins).register_type::<Reserve>();
+		let world = app.world_mut();
+		BsxParser::spawn_checked(world, "<Router><Reserve/></Router>").unwrap();
+		world.flush();
+		let tree = world.query::<&RouteTree>().single(world).unwrap().clone();
+		SlashCommands::of_tree(&tree)[0]
+			.options
+			.iter()
+			.map(|option| option.name.as_str())
+			.collect::<Vec<_>>()
+			.xpect_eq(vec!["item", "alias"]);
 	}
 
 	#[beet::test]

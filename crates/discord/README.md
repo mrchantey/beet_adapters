@@ -20,7 +20,7 @@ This crate is not Discord's, nor endorsed by it. Discord's name says what it wor
 
 1. Create an application in the [developer portal](https://discord.com/developers/applications).
 2. Under *Bot*, reset its token. It is shown once: keep it as the secret the account's `secret` names, in the environment or the entry's secrets document.
-3. There too, turn on the *Message Content* intent, without which the gateway is closed as it opens. `vendor-threads/actors` of a guild's channel also needs *Server Members*.
+3. There too, turn on the *Message Content* intent, without which the gateway is closed as it opens. `vendor-threads/actors` of a guild's channel or thread also needs *Server Members*.
 4. Under *OAuth2*, invite it with the scopes `bot` and `applications.commands`, and the permissions below.
 
 ## Permissions
@@ -29,9 +29,9 @@ A bot is given permissions in each guild rather than scopes, and one that lacks 
 
 | Verb | Needs |
 |---|---|
-| `vendor-threads/list`, `vendor-threads/history`, watching `posts` | View Channels, Read Message History |
+| `vendor-threads/list`, `vendor-threads/history`, watching `posts` | View Channels, Read Message History, and Connect for a voice channel |
 | `vendor-threads/actors` | View Channels, and the *Server Members* intent |
-| `vendor-threads/send` | Send Messages, Send Messages in Threads, Attach Files for a file |
+| `vendor-threads/send` | Send Messages, Send Messages in Threads, Attach Files for a file, Read Message History for a reply |
 | `vendor-threads/edit`, `vendor-threads/delete` of its own posts, `vendor-threads/open` | none |
 
 ## Watching

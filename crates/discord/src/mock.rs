@@ -334,7 +334,7 @@ impl DiscordMock {
 			}
 			// https://docs.discord.com/developers/interactions/application-commands#bulk-overwrite-global-application-commands
 			(HttpMethod::Put, ["applications", _, "commands"]) => {
-				Response::with_json(&json!([]))
+				Self::overwrite(serde_json::from_slice(body)?)
 			}
 			// https://docs.discord.com/developers/interactions/receiving-and-responding
 			(HttpMethod::Post, ["interactions", _, _, "callback"]) => {
@@ -358,6 +358,36 @@ impl DiscordMock {
 				))
 			}
 			_ => Self::error(StatusCode::NOT_FOUND, 0, "404: Not Found").xok(),
+		}
+	}
+
+	/// Refused past the limits of
+	/// <https://docs.discord.com/developers/interactions/application-commands#registering-a-command>,
+	/// 100 commands of 25 options each, and where "required `options`" are not
+	/// "listed before optional options".
+	fn overwrite(commands: Json) -> Result<Response> {
+		let commands =
+			commands.as_array().map(Vec::as_slice).unwrap_or_default();
+		let is_refused = commands.len() > 100
+			|| commands.iter().any(|command| {
+				let options = command["options"]
+					.as_array()
+					.map(Vec::as_slice)
+					.unwrap_or_default();
+				options.len() > 25
+					|| options.windows(2).any(|pair| {
+						pair[0]["required"] != true
+							&& pair[1]["required"] == true
+					})
+			});
+		match is_refused {
+			true => Self::error(
+				StatusCode::BAD_REQUEST,
+				50_035,
+				"Invalid Form Body",
+			)
+			.xok(),
+			false => Response::with_json(&commands),
 		}
 	}
 
