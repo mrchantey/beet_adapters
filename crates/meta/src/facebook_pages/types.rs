@@ -153,9 +153,10 @@ impl VideoNode {
 		} = self.status;
 		let mut publishing = publishing_phase;
 		// an error may be told while the whole is still `processing`
-		let error = processing_phase.and_then(|phase| phase.error).or_else(|| {
-			publishing.as_mut().and_then(|phase| phase.error.take())
-		});
+		let error =
+			processing_phase.and_then(|phase| phase.error).or_else(|| {
+				publishing.as_mut().and_then(|phase| phase.error.take())
+			});
 		if let Some(error) = error {
 			return SocialPostState::Rejected(error.message);
 		}

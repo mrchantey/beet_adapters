@@ -366,7 +366,8 @@ impl DiscordMock {
 	/// 100 commands of 25 options each, and where "required `options`" are not
 	/// "listed before optional options".
 	fn overwrite(commands: Json) -> Result<Response> {
-		let commands = commands.as_array().map(Vec::as_slice).unwrap_or_default();
+		let commands =
+			commands.as_array().map(Vec::as_slice).unwrap_or_default();
 		let is_refused = commands.len() > 100
 			|| commands.iter().any(|command| {
 				let options = command["options"]
@@ -375,7 +376,8 @@ impl DiscordMock {
 					.unwrap_or_default();
 				options.len() > 25
 					|| options.windows(2).any(|pair| {
-						pair[0]["required"] != true && pair[1]["required"] == true
+						pair[0]["required"] != true
+							&& pair[1]["required"] == true
 					})
 			});
 		match is_refused {

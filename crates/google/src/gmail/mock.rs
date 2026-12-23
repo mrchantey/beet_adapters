@@ -74,11 +74,8 @@ impl GmailRefusal {
 		Self::new(404, "notFound", "Requested entity was not found.");
 	const INVALID: Self =
 		Self::new(400, "invalidArgument", "Invalid argument.");
-	const THROTTLED: Self = Self::new(
-		403,
-		"userRateLimitExceeded",
-		"User Rate Limit Exceeded",
-	);
+	const THROTTLED: Self =
+		Self::new(403, "userRateLimitExceeded", "User Rate Limit Exceeded");
 
 	fn body(&self) -> Json {
 		json!({"error": {

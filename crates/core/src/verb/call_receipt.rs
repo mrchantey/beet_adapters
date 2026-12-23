@@ -614,7 +614,9 @@ mod test {
 	fn only_a_refusal_proves_nothing_happened() {
 		let unread = serde_json::from_str::<u32>("{}").unwrap_err();
 		CallOutcome::of_error(&unread.into()).is_some().xpect_true();
-		CallOutcome::of_error(&bevyhow!("no")).is_some().xpect_true();
+		CallOutcome::of_error(&bevyhow!("no"))
+			.is_some()
+			.xpect_true();
 		CallOutcome::of_error(&AccountingError::HasPayments.into())
 			.is_none()
 			.xpect_true();

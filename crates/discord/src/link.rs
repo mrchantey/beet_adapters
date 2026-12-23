@@ -241,7 +241,8 @@ impl DiscordLink {
 			})
 		});
 		if is_in_forum
-			&& let VendorThreadKind::Subthread { beneath, .. } = &mut thread.kind
+			&& let VendorThreadKind::Subthread { beneath, .. } =
+				&mut thread.kind
 		{
 			*beneath = None;
 		}

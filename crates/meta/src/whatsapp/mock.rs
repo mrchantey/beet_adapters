@@ -412,7 +412,8 @@ async fn is_told_at_one_address() {
 		// the account's, which subscribing removes, beside the number's own
 		number.state().told_at =
 			Some("https://us.example.com/changes/hook/whatsapp".into());
-		number.state().account_told_at = Some("https://them.example.com/".into());
+		number.state().account_told_at =
+			Some("https://them.example.com/".into());
 		hook.register(base()?)
 			.await
 			.unwrap_err()
@@ -637,7 +638,10 @@ async fn reads_each_kind() {
 				"previous_user_id": "US.10230984751029384756",
 			},
 		});
-		read(&hook, delivery(vec![renamed])).await?.len().xpect_eq(0);
+		read(&hook, delivery(vec![renamed]))
+			.await?
+			.len()
+			.xpect_eq(0);
 		OK
 	})
 	.await;

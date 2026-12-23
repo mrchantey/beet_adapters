@@ -177,9 +177,7 @@ mod test {
 			text("Ask "),
 			{ "type": "mention", "attrs": { "id": "1", "text": "@Wren" } },
 		]);
-		let holds = |kind: &str, content: &Json| {
-			json!({ "type": kind, "content": content })
-		};
+		let holds = |kind: &str, content: &Json| json!({ "type": kind, "content": content });
 		let spade = holds("paragraph", &json!([text("A spade")]));
 		AtlassianDocument::read(&json!({ "type": "doc", "version": 1, "content": [
 			holds("taskList", &json!([holds("taskItem", &words)])),

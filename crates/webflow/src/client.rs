@@ -206,7 +206,8 @@ impl WebflowClient {
 	) -> Result<WireSubmissions> {
 		let path = match form {
 			Some(form) => {
-				self.site_path(&["forms", form.as_str(), "submissions"]).await?
+				self.site_path(&["forms", form.as_str(), "submissions"])
+					.await?
 			}
 			None => self.site_path(&["form_submissions"]).await?,
 		};

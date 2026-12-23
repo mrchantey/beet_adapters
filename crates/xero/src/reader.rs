@@ -87,7 +87,8 @@ impl XeroReader {
 			.map(str::to_lowercase)
 			.is_some_and(|limit| {
 				limit.contains("day") || limit == "invoice-email"
-			}) || headers.first_raw("x-daylimit-remaining") == Some("0");
+			}) || headers.first_raw("x-daylimit-remaining")
+			== Some("0");
 		match is_day {
 			true => ApiFailureKind::QuotaSpent,
 			false => ApiFailureKind::Throttled,

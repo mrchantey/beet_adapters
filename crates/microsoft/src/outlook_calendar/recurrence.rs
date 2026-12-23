@@ -213,31 +213,30 @@ impl OutlookRecurrence {
 		recurrence["range"]["startDate"] =
 			first.first_day()?.to_string().into();
 		recurrence["range"]["recurrenceTimeZone"] = zone.into();
-		let pattern: Option<&[&str]> =
-			match recurrence["pattern"]["type"].as_str() {
-				Some("daily") => Some(&[]),
-				Some("weekly") => Some(&["daysOfWeek", "firstDayOfWeek"]),
-				Some("absoluteMonthly") => Some(&["dayOfMonth"]),
-				Some("relativeMonthly") => Some(&["daysOfWeek", "index"]),
-				Some("absoluteYearly") => Some(&["dayOfMonth", "month"]),
-				Some("relativeYearly") => {
-					Some(&["daysOfWeek", "index", "month"])
-				}
-				_ => None,
-			};
+		let pattern: Option<&[&str]> = match recurrence["pattern"]["type"]
+			.as_str()
+		{
+			Some("daily") => Some(&[]),
+			Some("weekly") => Some(&["daysOfWeek", "firstDayOfWeek"]),
+			Some("absoluteMonthly") => Some(&["dayOfMonth"]),
+			Some("relativeMonthly") => Some(&["daysOfWeek", "index"]),
+			Some("absoluteYearly") => Some(&["dayOfMonth", "month"]),
+			Some("relativeYearly") => Some(&["daysOfWeek", "index", "month"]),
+			_ => None,
+		};
 		if let Some(needed) = pattern {
 			Self::keep(&mut recurrence["pattern"], &[
 				&["type", "interval"],
 				needed,
 			]);
 		}
-		let range: Option<&[&str]> =
-			match recurrence["range"]["type"].as_str() {
-				Some("noEnd") => Some(&[]),
-				Some("endDate") => Some(&["endDate"]),
-				Some("numbered") => Some(&["numberOfOccurrences"]),
-				_ => None,
-			};
+		let range: Option<&[&str]> = match recurrence["range"]["type"].as_str()
+		{
+			Some("noEnd") => Some(&[]),
+			Some("endDate") => Some(&["endDate"]),
+			Some("numbered") => Some(&["numberOfOccurrences"]),
+			_ => None,
+		};
 		if let Some(needed) = range {
 			Self::keep(&mut recurrence["range"], &[
 				&["type", "startDate", "recurrenceTimeZone"],

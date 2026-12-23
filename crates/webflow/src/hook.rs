@@ -180,8 +180,7 @@ impl ChangeHook for WebflowHook {
 								.millis();
 							Some(match trigger.as_str() {
 								Self::DELETED => Change {
-									id: format!("{item}@{sent}-removed")
-										.into(),
+									id: format!("{item}@{sent}-removed").into(),
 									resource: ARTICLES.into(),
 									event: ChangeEvent::Removed {
 										item: item.clone(),
@@ -196,9 +195,8 @@ impl ChangeHook for WebflowHook {
 								_ => Change::changed(
 									ARTICLES,
 									item.clone(),
-									told.changed().map_or(sent, |time| {
-										time.millis()
-									}),
+									told.changed()
+										.map_or(sent, |time| time.millis()),
 								),
 							})
 						}

@@ -1079,9 +1079,7 @@ async fn keeps_hidden_names_folded() {
 		let mail = scene.handle::<MailClient>().await?;
 		let mut many = letter("robin@example.com");
 		many.bcc = (0..60)
-			.map(|index| {
-				MailAddress::new(format!("finch{index}@example.com"))
-			})
+			.map(|index| MailAddress::new(format!("finch{index}@example.com")))
 			.collect();
 		let draft = mail.create_draft(many, CallToken::mint()).await?;
 		mail.send_draft(draft, CallToken::mint()).await?;

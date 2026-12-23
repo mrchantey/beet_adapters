@@ -64,24 +64,24 @@ impl StaffProvider for DeputyBusiness {
 			this.all::<WireArea>("list areas", move || {
 				areas().with_param("excludeSoft", "1")
 			})
-				.await?
-				.into_iter()
-				// one of a location put away is no place to work
-				.filter_map(|area| {
-					let location = locations.iter().find(|location| {
-						area.location_id.as_ref() == Some(&location.id)
-					})?;
-					Some((area, location.name.clone()))
-				})
-				.map(|(area, workplace)| {
-					RosterArea {
-						id: AreaId::parse(area.id.as_str())?,
-						name: area.name,
-						workplace,
-					}
-					.xok()
-				})
-				.collect()
+			.await?
+			.into_iter()
+			// one of a location put away is no place to work
+			.filter_map(|area| {
+				let location = locations.iter().find(|location| {
+					area.location_id.as_ref() == Some(&location.id)
+				})?;
+				Some((area, location.name.clone()))
+			})
+			.map(|(area, workplace)| {
+				RosterArea {
+					id: AreaId::parse(area.id.as_str())?,
+					name: area.name,
+					workplace,
+				}
+				.xok()
+			})
+			.collect()
 		})
 	}
 

@@ -277,13 +277,16 @@ impl MockAccount {
 			.unwrap_or("commentCard,updateCard:idList");
 		let actions = self.actions.iter().filter(|action| {
 			let kind = text(action, "type");
-			filter.split(',').any(|wanted| match wanted.split_once(':') {
-				None => wanted == "all" || wanted == kind,
-				// ie `updateList:closed`
-				Some((wanted, field)) => {
-					wanted == kind && !action["data"]["old"][field].is_null()
-				}
-			})
+			filter
+				.split(',')
+				.any(|wanted| match wanted.split_once(':') {
+					None => wanted == "all" || wanted == kind,
+					// ie `updateList:closed`
+					Some((wanted, field)) => {
+						wanted == kind
+							&& !action["data"]["old"][field].is_null()
+					}
+				})
 		});
 		(StatusCode::OK, Self::page(actions, params, 50).into())
 	}

@@ -6,6 +6,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;
+use std::sync::Arc;
 
 /// The books and contacts of the company an account signed in to, ie
 /// `<QuickBooks account=$entity:books verbs=["accounting"]/>`.

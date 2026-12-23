@@ -116,9 +116,7 @@ impl Workbook {
 			.collect::<Vec<_>>();
 		let is_open = path.last().is_some_and(|name| {
 			let name = name.to_lowercase();
-			[".xlsx", ".xlsm"]
-				.iter()
-				.any(|kind| name.ends_with(kind))
+			[".xlsx", ".xlsm"].iter().any(|kind| name.ends_with(kind))
 		});
 		if !is_open {
 			bevybail!(

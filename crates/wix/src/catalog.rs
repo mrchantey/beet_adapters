@@ -283,11 +283,7 @@ impl WireProductThree {
 						.unwrap_or(usize::MAX)
 				});
 				ProductVariant {
-					id: WixVariant::id(
-						&self.id,
-						variant.id.as_deref(),
-						false,
-					)?,
+					id: WixVariant::id(&self.id, variant.id.as_deref(), false)?,
 					name: WixVariant::name(
 						choices
 							.into_iter()

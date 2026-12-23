@@ -1028,9 +1028,7 @@ impl MockBooks {
 				let held = self.payments.iter().find(|held| held.id == *id);
 				found("Payments", held.map(|held| self.payment(held)))
 			}
-			("POST", ["Payments", id]) => {
-				self.delete_payment(id, sent)
-			}
+			("POST", ["Payments", id]) => self.delete_payment(id, sent),
 			("GET", ["Contacts"]) => self.list_contacts(parts),
 			("PUT", ["Contacts"]) => {
 				self.create_contact(&Self::sent(sent, "Contacts")?)

@@ -803,10 +803,9 @@ impl VendorMock for MockHubSpot {
 				let is_search =
 					request.path().last().is_some_and(|part| part == "search");
 				let (name, value) = match is_search {
-					true => (
-						"retry-after",
-						wait.as_secs_f64().ceil().to_string(),
-					),
+					true => {
+						("retry-after", wait.as_secs_f64().ceil().to_string())
+					}
 					false => (
 						"X-HubSpot-RateLimit-Interval-Milliseconds",
 						wait.as_millis().to_string(),

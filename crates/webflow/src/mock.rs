@@ -1163,7 +1163,10 @@ async fn hears_every_submission_of_the_site() {
 				let mut site = account.site();
 				site.cached_total = Some(100);
 				// listed last, on the third page
-				site.submit("6321ca84df3949bfc675fff0".into(), Timestamp::now());
+				site.submit(
+					"6321ca84df3949bfc675fff0".into(),
+					Timestamp::now(),
+				);
 				let newest = site.submissions.remove(0);
 				site.submissions.push(newest.clone());
 				let mut formless = newest;

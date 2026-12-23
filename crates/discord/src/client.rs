@@ -172,13 +172,13 @@ mod test {
 			Arc::new(NoAuth),
 			DiscordReader,
 		)
-		.with_transport(Arc::new(|_| {
-			Box::pin(async { Response::ok().xok() })
-		}));
+		.with_transport(Arc::new(|_| Box::pin(async { Response::ok().xok() })));
 		let http = DiscordHttpClient::new(api);
 		let start = Instant::now();
 		for _ in 0..51 {
-			http.send(CreateTypingTrigger::new(Id::new(1))).await.unwrap();
+			http.send(CreateTypingTrigger::new(Id::new(1)))
+				.await
+				.unwrap();
 		}
 		(start.elapsed() >= Duration::from_millis(900)).xpect_true();
 	}

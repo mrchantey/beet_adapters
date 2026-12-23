@@ -848,8 +848,7 @@ impl MockProperty {
 		let horizon =
 			Date::from_civil(UNPRICED.0, UNPRICED.1, UNPRICED.2).unwrap();
 		let is_priced = |rate: &str, date: Date| {
-			date < horizon
-				|| self.rates.contains_key(&(rate.to_string(), date))
+			date < horizon || self.rates.contains_key(&(rate.to_string(), date))
 		};
 		if !held_rates.iter().any(|(id, ..)| {
 			(0..start.days_until(end))
@@ -1330,9 +1329,8 @@ mod test {
 					.all(|night| night.rooms_left == 0 && night.price.is_none())
 					.xpect_true();
 				// 2. one holding the last priced night and the next
-				let edge = stays
-					.nights(unit(DOUBLE), nights(2028, 12, 31, 2))
-					.await?;
+				let edge =
+					stays.nights(unit(DOUBLE), nights(2028, 12, 31, 2)).await?;
 				edge[0].price.xpect_eq(Some(usd(120_90)));
 				edge[1].price.xpect_none();
 				// 3. priced

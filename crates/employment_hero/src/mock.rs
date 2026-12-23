@@ -976,7 +976,9 @@ impl VendorMock for MockEmploymentHero {
 					.xsome();
 			}
 			// there is no quota nor cursor
-			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => return None,
+			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => {
+				return None;
+			}
 		}
 		.response()
 		.xsome()

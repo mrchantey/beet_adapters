@@ -1151,9 +1151,10 @@ mod test {
 					)
 					.await?;
 				let patient = mock.practice().patients.last().cloned().unwrap();
-				patient["first_name"].as_str().unwrap().xpect_eq(
-					"Anna Maria Louisa Theresa Josephine Wilhelmina",
-				);
+				patient["first_name"]
+					.as_str()
+					.unwrap()
+					.xpect_eq("Anna Maria Louisa Theresa Josephine Wilhelmina");
 				patient["last_name"]
 					.as_str()
 					.unwrap()

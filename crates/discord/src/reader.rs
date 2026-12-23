@@ -148,9 +148,7 @@ mod test {
 			r#"{"code": 40003, "message": "You are opening direct messages too fast"}"#,
 			r#"{"code": 30046, "message": "Maximum number of edits to messages older than 1 hour reached. Try again later"}"#,
 		] {
-			read(403, body)
-				.kind
-				.xpect_eq(ApiFailureKind::Throttled);
+			read(403, body).kind.xpect_eq(ApiFailureKind::Throttled);
 		}
 	}
 

@@ -170,10 +170,7 @@ impl YouTubeApi {
 				})
 				.await?;
 			if answer.parts.status.as_u16() != Self::INCOMPLETE {
-				bevybail!(
-					"YouTube took part of `{}` for the whole",
-					file.name
-				);
+				bevybail!("YouTube took part of `{}` for the whole", file.name);
 			}
 			let held = Uploaded::held(&answer);
 			if held <= next {

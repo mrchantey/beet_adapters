@@ -387,7 +387,8 @@ impl RichWords {
 						// a media block's caption is words and a credit, where
 						// every mark of a text names its type
 						Some(caption)
-							if name == "caption" && Self::is_caption(caption) =>
+							if name == "caption"
+								&& Self::is_caption(caption) =>
 						{
 							Self::blocks(caption, lines)
 						}

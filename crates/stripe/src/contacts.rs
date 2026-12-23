@@ -182,11 +182,10 @@ impl ContactProvider for StripeClient {
 						let Some(contact) = customer.read()? else {
 							continue;
 						};
-						let is_theirs = contact
-							.details
-							.email
-							.as_ref()
-							.is_some_and(|held| held.to_lowercase() == sought);
+						let is_theirs =
+							contact.details.email.as_ref().is_some_and(
+								|held| held.to_lowercase() == sought,
+							);
 						let is_new =
 							found.iter().all(|other| other.id != contact.id);
 						if is_theirs && is_new {

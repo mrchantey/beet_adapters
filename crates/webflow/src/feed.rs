@@ -115,9 +115,8 @@ impl WebflowClient {
 				continue;
 			}
 			// the site lists those of no form too
-			let Some(form) = form
-				.map(FormId::as_str)
-				.or(submission.form_id.as_deref())
+			let Some(form) =
+				form.map(FormId::as_str).or(submission.form_id.as_deref())
 			else {
 				warn!(
 					"Webflow did not say which form response `{}` is to, so it \

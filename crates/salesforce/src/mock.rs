@@ -563,7 +563,8 @@ impl MockOrg {
 				self.write(None, &body)
 			}
 			(HttpMethod::Patch, ["sobjects", "Contact", id]) => {
-				match self.contacts.iter().position(|held| names(&held.id, id)) {
+				match self.contacts.iter().position(|held| names(&held.id, id))
+				{
 					Some(index) if self.contacts[index].deleted.is_none() => {
 						self.write(Some(index), &body)
 					}

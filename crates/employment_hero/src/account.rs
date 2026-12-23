@@ -78,7 +78,11 @@ impl VendorAccountProvider for EmploymentHeroAccount {
 				placement: KeyPlacement::Bearer,
 				facts: default(),
 				dialect: OAuthDialect {
-					token_params: &["grant_type", "redirect_uri", "refresh_token"],
+					token_params: &[
+						"grant_type",
+						"redirect_uri",
+						"refresh_token",
+					],
 					..default()
 				},
 			},

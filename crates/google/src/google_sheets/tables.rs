@@ -73,8 +73,7 @@ impl GoogleSheetsTables {
 		while start < end {
 			let next = end.min(start + Self::PAGE);
 			if start > table.body.start {
-				let (_, [page]) =
-					self.api.rows(table, [start..next]).await?;
+				let (_, [page]) = self.api.rows(table, [start..next]).await?;
 				rows = page;
 			}
 			let full = rows

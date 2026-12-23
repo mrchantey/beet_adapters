@@ -630,7 +630,8 @@ impl MockAccount {
 							})
 							.cloned()
 							.collect();
-						let items_page = self.page(within, page.get("limit"))?;
+						let items_page =
+							self.page(within, page.get("limit"))?;
 						groups.push(json!({ "items_page": items_page }));
 					}
 					data["boards"][0]["groups"] = groups.into();
