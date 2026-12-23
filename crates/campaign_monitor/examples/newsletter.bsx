@@ -1,0 +1,25 @@
+<!--
+The lists of one Campaign Monitor client as commands: who is subscribed, how
+the last campaign did, and a draft sent once a person allows it. Save a key as
+`STUDIO_CAMPAIGN_MONITOR` (`crates/campaign_monitor/README.md`), then run it
+through this repo's binary:
+
+    just cli --entry=crates/campaign_monitor/examples/newsletter.bsx accounts/tenants studio
+    just cli --entry=crates/campaign_monitor/examples/newsletter.bsx newsletter/audiences
+    just cli --entry=crates/campaign_monitor/examples/newsletter.bsx newsletter/campaigns
+    just cli --entry=crates/campaign_monitor/examples/newsletter.bsx newsletter/campaign-report/<campaign id>
+    just cli --entry=crates/campaign_monitor/examples/newsletter.bsx campaign_monitor/send-campaign/<campaign id> --confirm=<your address>
+
+How each person agreed is kept beneath `target/campaign_monitor`. An account of
+several clients names one, ie `client="Client One"` on the last tag.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<CampaignMonitorAccount bx:ref="campaign_monitor" name="studio" secret="STUDIO_CAMPAIGN_MONITOR"/>
+	<FsStore path="target/campaign_monitor" {(JsonTableStore, PackageTableStore)}>
+		<CampaignMonitor account=$entity:campaign_monitor verbs=["newsletter", "newsletter/subscribe", "newsletter/unsubscribe", "campaign_monitor/send-campaign"]/>
+	</FsStore>
+</Router>
+</CliServer>

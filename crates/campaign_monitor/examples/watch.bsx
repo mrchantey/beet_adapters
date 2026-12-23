@@ -1,0 +1,18 @@
+<!--
+Whoever joins or leaves the lists of one Campaign Monitor client, each kept as a
+change. Save a key as `STUDIO_CAMPAIGN_MONITOR`
+(`crates/campaign_monitor/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/campaign_monitor/examples/watch.bsx changes/poll
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<CampaignMonitorAccount bx:ref="campaign_monitor" name="studio" secret="STUDIO_CAMPAIGN_MONITOR"/>
+	<FsStore path="target/campaign_monitor" {(JsonTableStore, PackageTableStore)}>
+		<CampaignMonitor account=$entity:campaign_monitor verbs=["newsletter"] watch=["subscriptions"]/>
+	</FsStore>
+</Router>
+</CliServer>
