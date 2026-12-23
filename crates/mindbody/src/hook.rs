@@ -31,6 +31,9 @@ struct DeliveredSite {
 #[serde(rename_all = "camelCase")]
 struct WireSubscription {
 	subscription_id: SmolStr,
+	/// Every ended one begins `Deactivated`.
+	#[serde(default)]
+	status: SmolStr,
 	#[serde(default)]
 	webhook_url: String,
 	/// Answered as it is made, and never again.
@@ -58,7 +61,8 @@ impl MindbodyHook {
 		"class.updated",
 	];
 
-	/// The ids of those that post to `url`.
+	/// The ids of those that post to `url` and have not ended. An ended one
+	/// is still listed, and Mindbody refuses to end it again.
 	async fn at(desk: &MindbodyDesk, url: &Url) -> Result<Vec<SmolStr>> {
 		let url = url.to_string();
 		desk.webhooks
@@ -68,6 +72,7 @@ impl MindbodyHook {
 			.items
 			.into_iter()
 			.filter(|held| held.webhook_url == url)
+			.filter(|held| !held.status.starts_with("Deactivated"))
 			.map(|held| held.subscription_id)
 			.collect::<Vec<_>>()
 			.xok()

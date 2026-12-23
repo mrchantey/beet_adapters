@@ -824,9 +824,18 @@ impl MockStudio {
 				self.subscriptions[index]["status"] = body()?["status"].clone();
 				self.subscriptions[index].clone().xok()
 			}
+			// deactivated, so still listed, and not to be ended twice
 			(HttpMethod::Delete, ["subscriptions", id]) => {
 				let index = index(&self.subscriptions, id)?;
-				self.subscriptions.remove(index);
+				let held = &mut self.subscriptions[index];
+				if held["status"] == json!("DeactivatedByUser") {
+					return Err(Refused(
+						400,
+						"genericDomainError",
+						"The subscription has already been deactivated.".into(),
+					));
+				}
+				held["status"] = json!("DeactivatedByUser");
 				json!({ "message": "Subscription deactivated successfully." })
 					.xok()
 			}
@@ -1358,10 +1367,22 @@ mod test {
 			.run(&scene(r#"watch=["bookings"]"#), async move |scene| {
 				let hook = scene.hook().await?;
 				let base = Url::parse("https://example.com")?;
-				// 1. subscribed, and again in place of the last
+				let live = || {
+					mock.studio()
+						.subscriptions
+						.iter()
+						.filter(|held| {
+							held["status"] != json!("DeactivatedByUser")
+						})
+						.cloned()
+						.collect::<Vec<_>>()
+				};
+				// 1. subscribed, and again in place of the last, past those
+				// ended before
 				hook.register(base.clone()).await?;
 				hook.register(base.clone()).await?;
-				let held = mock.studio().subscriptions.clone();
+				hook.register(base.clone()).await?;
+				let held = live();
 				held.len().xpect_eq(1);
 				held[0]["status"].clone().xpect_eq(json!("Active"));
 				held[0]["eventIds"]
@@ -1393,7 +1414,7 @@ mod test {
 				other["webhookUrl"] = json!("https://other.example.com/hook");
 				mock.studio().subscriptions.push(other);
 				hook.hook.unregister(hook.url(base)).await?;
-				let left = mock.studio().subscriptions.clone();
+				let left = live();
 				left.len().xpect_eq(1);
 				left[0]["subscriptionId"]
 					.clone()
