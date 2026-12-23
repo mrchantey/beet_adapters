@@ -1,7 +1,9 @@
 //! [`MockScene`], a scene running over its mock.
 use super::*;
 use crate::prelude::*;
+use beet::exports::futures_lite::FutureExt;
 use beet::prelude::*;
+use std::panic::AssertUnwindSafe;
 
 /// A scene running over its mock, for as long as
 /// [`MockTransport::run`] does.
@@ -92,10 +94,19 @@ impl MockScene {
 		for account in &accounts {
 			Self::sign_in(&mock, account).await?;
 		}
-		// 5. the test, a task of this world's, which is updated until it is done
-		world
-			.run_async_local_then(move |world| test(Self { world, root, mock }))
-			.await
+		// 5. the test, a task of this world's, which is updated until it is
+		// done. An assertion of it that fails is raised here, since nobody
+		// would hear of it from a task and the world would be updated for ever
+		let answer = world
+			.run_async_local_then(move |world| {
+				AssertUnwindSafe(test(Self { world, root, mock }))
+					.catch_unwind()
+			})
+			.await;
+		match answer {
+			Ok(answer) => answer,
+			Err(panic) => std::panic::resume_unwind(panic),
+		}
 	}
 
 	/// Write the session a person would have been granted, a key's being

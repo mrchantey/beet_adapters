@@ -1,0 +1,22 @@
+<!--
+The boards of one Trello account as commands: what is on them, and a task made,
+moved or marked done. Give your own API key below and save a token as
+`WORKSHOP_TRELLO` (`crates/trello/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/trello/examples/tasks.bsx tasks/boards
+    just cli --entry=crates/trello/examples/tasks.bsx tasks/list/<board id> --open-only
+    just cli --entry=crates/trello/examples/tasks.bsx tasks/set-done/<board id>:<card id>
+
+What each command has done is kept beneath `target/trello`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TrelloAccount bx:ref="trello" name="workshop" api_key="YOURAPIKEY" secret="WORKSHOP_TRELLO"/>
+	<FsStore path="target/trello" {(JsonTableStore, PackageTableStore)}>
+		<Trello account=$entity:trello time_zone="Australia/Sydney" verbs=["tasks", "tasks/create", "tasks/set-title", "tasks/set-status", "tasks/set-done", "tasks/set-due", "tasks/set-assignees", "tasks/remove"]/>
+	</FsStore>
+</Router>
+</CliServer>

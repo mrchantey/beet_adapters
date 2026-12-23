@@ -8,7 +8,10 @@ use beet::prelude::*;
 /// waiting for the scene's own route.
 ///
 /// Mounted by [`ChangeRoutes`], and the one route of the adapters a stranger
-/// may ask: a delivery whose proof fails is answered `401` and wakes nothing.
+/// may ask: a delivery whose proof fails is answered `401` and wakes nothing. A
+/// `HEAD`, by which a vendor asks whether the address is served before it posts
+/// there, is answered `200` where the product has a hook, saying no more than
+/// the `401` does.
 #[action(route)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
@@ -28,6 +31,9 @@ pub async fn ChangesHook(
 		.collect::<Vec<_>>();
 	if hooks.is_empty() {
 		return Response::from_status(StatusCode::NOT_FOUND).xok();
+	}
+	if *cx.input.method() == HttpMethod::Head {
+		return Response::ok().xok();
 	}
 	let (parts, body) = cx.input.into_parts();
 	let body = body.into_bytes_within(ProductHook::LARGEST).await?;
@@ -213,6 +219,29 @@ mod test {
 			.await
 			.status()
 			.xpect_eq(StatusCode::NOT_FOUND);
+		feed.state().await.unwrap().landed.xpect_eq(0);
+	}
+
+	/// A vendor asking whether anything is there is told so, and proves nothing
+	/// by it.
+	#[beet::test]
+	async fn is_there_to_be_asked() {
+		let (mut world, router, feed, _) =
+			hooked(ScriptedHook::default()).await;
+		for (product, status) in
+			[("shop", StatusCode::OK), ("another", StatusCode::NOT_FOUND)]
+		{
+			let request = Request::new(
+				HttpMethod::Head,
+				format!("/changes/hook/{product}"),
+			);
+			world
+				.entity_mut(router)
+				.exchange(Arrival::now().stamp(request))
+				.await
+				.status()
+				.xpect_eq(status);
+		}
 		feed.state().await.unwrap().landed.xpect_eq(0);
 	}
 

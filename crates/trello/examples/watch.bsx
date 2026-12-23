@@ -1,0 +1,19 @@
+<!--
+What has changed on one Trello board. Give your own API key and board below and
+save a token as `WORKSHOP_TRELLO` (`crates/trello/README.md`), then run it
+through this repo's binary, once to begin and again after a card has changed:
+
+    just cli --entry=crates/trello/examples/watch.bsx changes/poll
+    just cli --entry=crates/trello/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<TrelloAccount bx:ref="trello" name="workshop" api_key="YOURAPIKEY" secret="WORKSHOP_TRELLO"/>
+	<FsStore path="target/trello" {(JsonTableStore, PackageTableStore)}>
+		<Trello account=$entity:trello boards=["54a17d76d4a5072e3931736b"] verbs=["tasks"] watch=["tasks"]/>
+	</FsStore>
+</Router>
+</CliServer>

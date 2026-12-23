@@ -317,6 +317,7 @@ impl MockToken {
 #[cfg(test)]
 mod test {
 	use super::*;
+	use beet::exports::futures_lite::FutureExt;
 
 	/// Answers how many requests it has had.
 	#[derive(Default)]
@@ -349,6 +350,23 @@ mod test {
 
 	fn get(path: &str) -> Request {
 		Request::get(format!("https://api.example.com/{path}"))
+	}
+
+	/// An assertion that fails in a scene ends its test there and then.
+	#[beet::test]
+	async fn raises_a_failed_assertion() {
+		let fails = MockTransport::new(Counter::default()).run(
+			"<Entity/>",
+			|_| async {
+				1.xpect_eq(2);
+				OK
+			},
+		);
+		std::panic::AssertUnwindSafe(fails)
+			.catch_unwind()
+			.await
+			.is_err()
+			.xpect_true();
 	}
 
 	#[beet::test]
