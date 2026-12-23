@@ -1,0 +1,19 @@
+<!--
+Outlook from the command line, by the app you registered under `Mobile and
+desktop applications`, its id in place of the one here. Sign in, and read:
+
+just cli --entry=crates/microsoft/examples/outlook_mail.bsx accounts/login office
+just cli --entry=crates/microsoft/examples/outlook_mail.bsx mail/folders
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<MicrosoftAccount bx:ref="office" name="office"
+			client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
+			secret="OFFICE_MICROSOFT"/>
+		<Outlook account=$entity:office
+			verbs=["mail", "mail/mark", "mail/move", "mail/draft"]
+			watch=["mail"]/>
+	</Router>
+</CliServer>

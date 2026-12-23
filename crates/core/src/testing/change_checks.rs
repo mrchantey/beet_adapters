@@ -104,9 +104,18 @@ impl ChangeChecks {
 			// proves nothing, so nothing is refused
 			return OK;
 		}
-		// 2. the same with no proof
+		// 2. the same with no proof, a body that says the secret back not
+		// saying it
 		let bare = RequestParts::new(*parts.method(), parts.url().clone());
-		let mut forged = vec![("no proof", bare, body.clone())];
+		let unsaid = match hook.minted.get().await? {
+			Some(secret) if !secret.expose().is_empty() => {
+				String::from_utf8_lossy(&body)
+					.replace(secret.expose(), "")
+					.into()
+			}
+			_ => body.clone(),
+		};
+		let mut forged = vec![("no proof", bare, unsaid)];
 		// 3. with a byte changed, a token covering none of them
 		if !matches!(proof, HookProof::Token { .. }) {
 			let mut changed = body.to_vec();

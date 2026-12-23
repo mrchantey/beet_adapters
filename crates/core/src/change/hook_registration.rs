@@ -35,14 +35,18 @@ impl ProductHook {
 			warn!("no secret could be kept for {self:?}: {err}");
 		}
 		// 2. the new address, then no longer the old
-		let registration = self.ask(url.clone(), before.clone()).await?;
-		if let Some(before) = before
-			&& before.stands
-			&& before.url != url
-		{
-			self.hook.unregister(before.url).await?;
+		let registration = self.ask(url.clone(), before.clone()).await;
+		let Some(before) =
+			before.filter(|before| before.stands && before.url != url)
+		else {
+			return registration;
+		};
+		self.hook.unregister(before.url.clone()).await?;
+		// 3. a vendor that takes one address at a time now has room
+		match registration {
+			Ok(registration) => registration.xok(),
+			Err(_) => self.ask(url, Some(before)).await,
 		}
-		registration.xok()
 	}
 
 	/// Have the vendor post here no more, false where it did not.
@@ -247,6 +251,9 @@ pub(super) mod test {
 		pub lapses: Option<Timestamp>,
 		pub refuses: bool,
 		pub unproven: bool,
+		/// The address held by a vendor that takes one at a time, `None` for
+		/// one that takes any number.
+		pub held: Option<Arc<Mutex<Option<Url>>>>,
 	}
 
 	impl ProductProvider for ScriptedHook {
@@ -287,7 +294,12 @@ pub(super) mod test {
 			_: StoredSecret,
 		) -> Reply<Option<Timestamp>> {
 			self.asked.lock().unwrap().push(format!("register {url}"));
-			let (lapses, refuses) = (self.lapses, self.refuses);
+			let mut refuses = self.refuses;
+			if let Some(held) = &self.held {
+				let held = &mut *held.lock().unwrap();
+				refuses |= held.get_or_insert(url.clone()) != &url;
+			}
+			let lapses = self.lapses;
 			Box::pin(async move {
 				match refuses {
 					true => bevybail!("no more than one"),
@@ -297,6 +309,9 @@ pub(super) mod test {
 		}
 		fn unregister(&self, url: Url) -> Reply {
 			self.asked.lock().unwrap().push(format!("unregister {url}"));
+			if let Some(held) = &self.held {
+				held.lock().unwrap().take_if(|held| *held == url);
+			}
 			Box::pin(async { OK })
 		}
 	}
@@ -346,6 +361,29 @@ pub(super) mod test {
 			"unregister https://one.example.com/changes/hook/shop",
 			"unregister https://two.example.com/changes/hook/shop",
 		]);
+	}
+
+	/// Where a vendor takes one address at a time, the first makes room.
+	#[beet::test]
+	async fn moves_where_one_is_held() {
+		let (_world, tag) = tag();
+		let vendor = ScriptedHook {
+			held: Some(default()),
+			..default()
+		};
+		let hook =
+			product_hook(vendor.clone(), feed(&tag, &default(), &tables()));
+		hook.register(base("one")).await.unwrap();
+		let moved = hook.register(base("two")).await.unwrap();
+		moved.stands.xpect_true();
+		moved.error.xpect_none();
+		vendor
+			.held
+			.unwrap()
+			.lock()
+			.unwrap()
+			.clone()
+			.xpect_eq(Some(moved.url));
 	}
 
 	#[beet::test]

@@ -16,6 +16,7 @@ outlook = []
 outlook_calendar = []
 
 [dependencies]
+base64 = { workspace = true }
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }
 serde = { workspace = true }
