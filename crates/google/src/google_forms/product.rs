@@ -106,16 +106,10 @@ impl ProductTag for GoogleForms {
 		// dearest there is
 		// (<https://developers.google.com/workspace/forms/api/limits>)
 		mount.vendor::<GoogleAccount>()?;
-		let api = mount.api(
-			Url::parse("https://forms.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
-		let drive = mount.api(
-			Url::parse("https://www.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
+		let api =
+			GoogleAccount::client(mount, "https://forms.googleapis.com/")?;
+		let drive =
+			GoogleAccount::client(mount, "https://www.googleapis.com/")?;
 		let api = GoogleFormsApi {
 			api: mount.paced(api, Pace {
 				at_once: 4,

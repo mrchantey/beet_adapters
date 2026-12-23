@@ -32,6 +32,29 @@ impl GoogleAccount {
 		"https://www.googleapis.com/auth/userinfo.email";
 	/// A session unused for six months ends, counted short.
 	const IDLE: Duration = Duration::from_secs(180 * 24 * 60 * 60);
+
+	/// A client of the Google api at `base`, authorized as the account.
+	///
+	/// Google counts its quotas by the minute and names no time to ask again,
+	/// so a refusal is outlasted by
+	/// [the backoff it asks for](https://developers.google.com/workspace/gmail/api/guides/handle-errors),
+	/// about a minute in all.
+	///
+	/// # Errors
+	/// Errors for a product with no account.
+	pub(crate) fn client(
+		mount: &ProductMount,
+		base: &str,
+	) -> Result<ApiClient> {
+		mount
+			.api(Url::parse(base)?, Audience::Account, GoogleReader)?
+			.with_backoff(Backoff::new(
+				7,
+				Duration::from_secs(1),
+				Duration::from_secs(32),
+			))
+			.xok()
+	}
 }
 
 impl VendorAccountProvider for GoogleAccount {

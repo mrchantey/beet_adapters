@@ -86,11 +86,8 @@ impl ProductTag for GoogleSheets {
 				self.spreadsheet
 			);
 		}
-		let api = mount.api(
-			Url::parse("https://sheets.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
+		let api =
+			GoogleAccount::client(mount, "https://sheets.googleapis.com/")?;
 		// the 60 reads and 60 writes a minute that one person has
 		let api = mount.paced(api, Pace {
 			at_once: 4,

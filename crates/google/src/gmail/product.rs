@@ -92,10 +92,9 @@ impl ProductTag for Gmail {
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
 		mount.vendor::<GoogleAccount>()?;
-		let api = GmailApi::new(mount.api(
-			Url::parse("https://gmail.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
+		let api = GmailApi::new(GoogleAccount::client(
+			mount,
+			"https://gmail.googleapis.com/",
 		)?);
 		mount.contract(MailClient::new(GmailMail { api: api.clone() }))?;
 		let folders = match self.folders.is_empty() {

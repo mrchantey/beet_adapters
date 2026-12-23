@@ -92,11 +92,7 @@ impl ProductTag for GoogleDrive {
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
 		mount.vendor::<GoogleAccount>()?;
-		let api = mount.api(
-			Url::parse("https://www.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
+		let api = GoogleAccount::client(mount, "https://www.googleapis.com/")?;
 		// the 325,000 units a minute that one person has, a listing being 100
 		let api = DriveApi {
 			api: mount.paced(api, Pace {

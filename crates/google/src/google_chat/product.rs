@@ -109,16 +109,9 @@ impl ProductTag for GoogleChat {
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
 		mount.vendor::<GoogleAccount>()?;
-		let api = mount.api(
-			Url::parse("https://chat.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
-		let person = mount.api(
-			Url::parse("https://www.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
+		let api = GoogleAccount::client(mount, "https://chat.googleapis.com/")?;
+		let person =
+			GoogleAccount::client(mount, "https://www.googleapis.com/")?;
 		// under the 15 a second one space is read
 		// (<https://developers.google.com/workspace/chat/limits>)
 		let api = mount.paced(api, Pace {

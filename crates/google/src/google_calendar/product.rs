@@ -105,11 +105,7 @@ impl ProductTag for GoogleCalendar {
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
 		mount.vendor::<GoogleAccount>()?;
-		let api = mount.api(
-			Url::parse("https://www.googleapis.com/")?,
-			Audience::Account,
-			GoogleReader,
-		)?;
+		let api = GoogleAccount::client(mount, "https://www.googleapis.com/")?;
 		// the 600 a minute that one person has
 		let api = GoogleCalendarApi {
 			api: mount.paced(api, Pace {
