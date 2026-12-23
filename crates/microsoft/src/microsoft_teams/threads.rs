@@ -459,7 +459,7 @@ impl VendorThreadProvider for TeamsThreads {
 			let chat = this
 				.link
 				.api
-				.read::<TeamsChat>("create chat", request)
+				.change::<TeamsChat>("create chat", request)
 				.await?;
 			this.chat(&me, chat).await
 		})

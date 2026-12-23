@@ -171,7 +171,7 @@ impl MailProvider for OutlookMail {
 			};
 			let path = GraphApi::me(["messages", id.as_str()]);
 			let request = Request::patch(path).with_json_body(&change)?;
-			this.api.read::<GraphId>("mark mail", request).await?;
+			this.api.change::<GraphId>("mark mail", request).await?;
 			OK
 		})
 	}
@@ -214,7 +214,8 @@ impl MailProvider for OutlookMail {
 					"destinationId": destination,
 				}))?;
 			// its id stays, so once there it is moved to where it is
-			let moved = this.api.read::<GraphId>("move mail", request).await?;
+			let moved =
+				this.api.change::<GraphId>("move mail", request).await?;
 			MailId::parse(&moved.id)
 		})
 	}

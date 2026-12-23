@@ -2,6 +2,7 @@
 //! over it.
 use super::files::*;
 use super::mail::*;
+use crate::graph_mock::*;
 use crate::prelude::*;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -70,7 +71,7 @@ struct OutlookState {
 	mails: Vec<StoredMail>,
 	events: Vec<FolderEvent>,
 	uploads: Vec<UploadSession>,
-	subscriptions: Vec<Json>,
+	subscriptions: GraphSubscriptions,
 	/// Whether there is room for no other large file.
 	is_full: bool,
 	/// How many ids were made.
@@ -79,65 +80,21 @@ struct OutlookState {
 	now: i64,
 }
 
-/// A refusal in the body of <https://learn.microsoft.com/en-us/graph/errors>.
-struct GraphRefusal {
-	status: u16,
-	code: &'static str,
-	message: &'static str,
-}
-
-impl GraphRefusal {
-	const fn new(
-		status: u16,
-		code: &'static str,
-		message: &'static str,
-	) -> Self {
-		Self {
-			status,
-			code,
-			message,
-		}
-	}
-
-	const NOT_FOUND: Self = Self::new(
-		404,
-		"ErrorItemNotFound",
-		"The specified object was not found in the store.",
-	);
-	const FULL: Self = Self::new(
-		507,
-		"ErrorQuotaExceeded",
-		"The mailbox has exceeded its quota.",
-	);
-	const INVALID: Self =
-		Self::new(400, "BadRequest", "The request is malformed.");
-	/// <https://learn.microsoft.com/en-us/graph/api/user-list-messages#using-filter-and-orderby-in-the-same-query>
-	const INEFFICIENT: Self = Self::new(
-		400,
-		"InefficientFilter",
-		"The restriction or sort order is too complex for this operation.",
-	);
-
-	fn respond(&self) -> Response {
-		Response::with_json(&json!({"error": {
-			"code": self.code,
-			"message": self.message,
-			"innerError": {
-				"request-id": "b1b2c3d4-0000-1111-2222-333344445555",
-				"date": "2027-01-15T08:00:00",
-			},
-		}}))
-		.unwrap()
-		.with_status(StatusCode::new(self.status))
-	}
-}
-
 /// What a request that is good is answered.
 enum Answered {
 	Json(u16, Json),
 	Mime(String),
 	/// Nothing but a status.
 	Empty(u16),
+}
+
+impl From<(u16, Json)> for Answered {
+	fn from((status, body): (u16, Json)) -> Self {
+		match body.is_null() {
+			true => Self::Empty(status),
+			false => Self::Json(status, body),
+		}
+	}
 }
 
 impl Answered {
@@ -416,6 +373,12 @@ impl OutlookState {
 impl OutlookMock {
 	const ADDRESS: &'static str = "ann@example.com";
 	const GRAPH: &'static str = "https://graph.microsoft.com/v1.0";
+	/// <https://learn.microsoft.com/en-us/graph/api/user-list-messages#using-filter-and-orderby-in-the-same-query>
+	const INEFFICIENT: GraphRefusal = GraphRefusal::new(
+		400,
+		"InefficientFilter",
+		"The restriction or sort order is too complex for this operation.",
+	);
 	/// When the sixth mail of the inbox arrived, in epoch seconds.
 	const NOON: i64 = 1_800_000_000;
 
@@ -451,7 +414,7 @@ impl OutlookMock {
 			mails: Vec::new(),
 			events: Vec::new(),
 			uploads: Vec::new(),
-			subscriptions: Vec::new(),
+			subscriptions: default(),
 			is_full: false,
 			made: 0,
 			now: 0,
@@ -579,6 +542,11 @@ impl OutlookMock {
 		let ["v1.0", path @ ..] = path.as_slice() else {
 			return Err(GraphRefusal::NOT_FOUND);
 		};
+		if let Some(answered) =
+			state.subscriptions.reply(*parts.method(), path, body)
+		{
+			return answered.map(Answered::from);
+		}
 		Ok(match (*parts.method(), path) {
 			// api/user-list-mailfolders
 			(HttpMethod::Get, ["me", "mailFolders"]) => {
@@ -755,51 +723,6 @@ impl OutlookMock {
 					}),
 				)
 			}
-			// api/subscription-list
-			(HttpMethod::Get, ["subscriptions"]) => {
-				let all = state.subscriptions.clone();
-				// what each was made with is never said back
-				let page = Self::page(parts, all, |known| {
-					let mut known = known.clone();
-					known["clientState"] = Json::Null;
-					known
-				});
-				Answered::Json(200, page)
-			}
-			// api/subscription-post-subscriptions
-			(HttpMethod::Post, ["subscriptions"]) => {
-				let mut asked = json()?;
-				let is_known = state.subscriptions.iter().any(|known| {
-					known["resource"] == asked["resource"]
-						&& known["changeType"] == asked["changeType"]
-				});
-				if is_known {
-					return Err(GraphRefusal::new(
-						409,
-						"Conflict",
-						"Subscription Id <> already exists for the requested \
-						 combination.",
-					));
-				}
-				let state_size =
-					asked["clientState"].as_str().unwrap_or_default().len();
-				if !(1..=128).contains(&state_size) {
-					return Err(GraphRefusal::INVALID);
-				}
-				asked["id"] = state.next_id().into();
-				state.subscriptions.push(asked.clone());
-				Answered::Json(201, asked)
-			}
-			// api/subscription-delete
-			(HttpMethod::Delete, ["subscriptions", id]) => {
-				let place = state
-					.subscriptions
-					.iter()
-					.position(|known| known["id"] == **id)
-					.ok_or(GraphRefusal::NOT_FOUND)?;
-				state.subscriptions.remove(place);
-				Answered::Empty(204)
-			}
 			_ => return Err(GraphRefusal::NOT_FOUND),
 		})
 	}
@@ -820,7 +743,7 @@ impl OutlookMock {
 		if let (Some(filter), Some(order)) = (filter, order)
 			&& !filter.starts_with(order.split(' ').next().unwrap())
 		{
-			return Err(GraphRefusal::INEFFICIENT);
+			return Err(OutlookMock::INEFFICIENT);
 		}
 		let conditions = filter
 			.map(|filter| filter.split(" and ").collect::<Vec<_>>())
@@ -1030,63 +953,19 @@ impl VendorMock for OutlookMock {
 		})
 	}
 
-	/// By <https://learn.microsoft.com/en-us/graph/errors> and, for a throttle,
-	/// <https://learn.microsoft.com/en-us/graph/throttling>. No page tells a
-	/// scope that is missing from any other refusal.
 	fn refuse(
 		&self,
 		request: &Request,
 		refusal: MockRefusal,
 	) -> Option<Response> {
-		let is_delta = request
-			.url()
-			.path()
-			.last()
-			.is_some_and(|last| last == "delta");
 		let is_thread = request
 			.get_param("$filter")
 			.is_some_and(|filter| filter.starts_with("conversationId"));
-		let refused = match refusal {
-			MockRefusal::LapsedToken => GraphRefusal::new(
-				401,
-				"InvalidAuthenticationToken",
-				"Lifetime validation failed, the token is expired.",
-			),
-			MockRefusal::RefusedScope | MockRefusal::Forbidden => {
-				GraphRefusal::new(
-					403,
-					"ErrorAccessDenied",
-					"Access is denied. Check credentials and try again.",
-				)
-			}
-			MockRefusal::Throttled { wait } => {
-				return GraphRefusal::new(
-					429,
-					"TooManyRequests",
-					"Please retry again later.",
-				)
-				.respond()
-				.with_header("Retry-After", &wait.as_secs().to_string())
-				.xsome();
-			}
-			MockRefusal::QuotaSpent => GraphRefusal::FULL,
+		match refusal {
 			// a list of a conversation there is none of is empty
-			MockRefusal::NotFound if is_thread => return None,
-			MockRefusal::NotFound => GraphRefusal::NOT_FOUND,
-			// delta-query-overview, "Synchronization reset"
-			MockRefusal::CursorExpired if is_delta => GraphRefusal::new(
-				410,
-				"syncStateNotFound",
-				"The sync state generation is not found.",
-			),
-			MockRefusal::CursorExpired => return None,
-			MockRefusal::Unavailable => GraphRefusal::new(
-				503,
-				"serviceNotAvailable",
-				"The service is temporarily unavailable.",
-			),
-		};
-		refused.respond().xsome()
+			MockRefusal::NotFound if is_thread => None,
+			refusal => GraphRefusal::answer(request, refusal),
+		}
 	}
 
 	fn happen(&self, event: MockEvent) {
@@ -1386,7 +1265,8 @@ async fn its_hook_conforms() {
 					.await?;
 				registered.lapses.is_some().xpect_true();
 			}
-			let subscriptions = state.lock().unwrap().subscriptions.clone();
+			let subscriptions =
+				state.lock().unwrap().subscriptions.open.clone();
 			subscriptions.len().xpect_eq(2);
 			subscriptions[0]["resource"]
 				.as_str()
@@ -1420,7 +1300,7 @@ async fn its_hook_conforms() {
 			deliver("<script>").await?.is_none().xpect_true();
 			// 4. ended
 			hook.unregister().await?.xpect_true();
-			state.lock().unwrap().subscriptions.len().xpect_eq(0);
+			state.lock().unwrap().subscriptions.open.len().xpect_eq(0);
 			OK
 		},
 	)

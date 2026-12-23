@@ -72,7 +72,11 @@ impl MicrosoftAccount {
 	///
 	/// The token endpoint writes one as `Mail.Read` or as
 	/// `https://graph.microsoft.com/Mail.Read`, so each is known by both.
-	#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	pub(crate) fn need(used_by: &'static str, any_of: &[&[&str]]) -> ScopeNeed {
 		let whole = |scope: &&str| -> SmolStr {
 			format!("https://graph.microsoft.com/{scope}").into()
@@ -235,7 +239,11 @@ mod test {
 
 	/// A scope is met under either of its names, and asked for by the short
 	/// one.
-	#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	#[beet::test]
 	fn a_scope_has_two_names() {
 		let need = MicrosoftAccount::need("mail/list", &[&["Mail.Read"], &[

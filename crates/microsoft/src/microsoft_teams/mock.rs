@@ -7,6 +7,7 @@ use super::ids::*;
 use super::link::*;
 use super::posts::*;
 use crate::graph::*;
+use crate::graph_mock::*;
 use crate::prelude::*;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -30,9 +31,7 @@ struct TeamsState {
 	/// What is kept with a message, by its url.
 	hosted: BTreeMap<String, Vec<u8>>,
 	files: Vec<StoredFile>,
-	subscriptions: Vec<Json>,
-	/// The subscriptions given their authority again.
-	reauthorized: Vec<String>,
+	subscriptions: GraphSubscriptions,
 	/// Each `mark` asked for, and its body.
 	marks: Vec<(String, Json)>,
 }
@@ -54,40 +53,19 @@ struct StoredFile {
 	readers: Vec<String>,
 }
 
-/// A refusal as [Error responses](https://learn.microsoft.com/en-us/graph/errors)
-/// has it.
-#[derive(Debug, Clone, Copy)]
-struct Refused(u16, &'static str, &'static str);
-
-impl Refused {
-	const INVALID: Self = Self(400, "BadRequest", "The request is malformed.");
-	const NOT_FOUND: Self = Self(404, "NotFound", "NotFound");
-	const FORBIDDEN: Self = Self(
-		403,
-		"Forbidden",
-		"Missing scope permissions on the request.",
-	);
-
-	fn respond(self) -> Response {
-		let Self(status, code, message) = self;
-		let mut response = Response::with_json(&json!({"error": {
-			"code": code,
-			"message": message,
-			"innerError": {
-				"date": "2027-01-15T08:00:00",
-				"request-id": "a1b2c3d4-0000-4000-8000-000000000000",
-			},
-		}}))
-		.unwrap();
-		response.parts.status = StatusCode::new(status);
-		response
-	}
-}
-
 enum Answered {
 	Json(u16, Json),
 	Bytes(Vec<u8>),
 	Empty,
+}
+
+impl From<(u16, Json)> for Answered {
+	fn from((status, body): (u16, Json)) -> Self {
+		match body.is_null() {
+			true => Self::Empty,
+			false => Self::Json(status, body),
+		}
+	}
 }
 
 impl Answered {
@@ -190,11 +168,11 @@ impl TeamsState {
 		&mut self.messages.last_mut().unwrap().1
 	}
 
-	fn chat(&self, id: &str) -> Result<usize, Refused> {
+	fn chat(&self, id: &str) -> Result<usize, GraphRefusal> {
 		self.chats
 			.iter()
 			.position(|chat| chat.id == id)
-			.ok_or(Refused::NOT_FOUND)
+			.ok_or(GraphRefusal::NOT_FOUND)
 	}
 
 	/// The place of the message `id` of `place`, a reply being found only
@@ -204,7 +182,7 @@ impl TeamsState {
 		place: &str,
 		id: &str,
 		parent: Option<&str>,
-	) -> Result<usize, Refused> {
+	) -> Result<usize, GraphRefusal> {
 		self.messages
 			.iter()
 			.position(|(said, message)| {
@@ -212,7 +190,7 @@ impl TeamsState {
 					&& message["id"] == id
 					&& message["replyToId"].as_str() == parent
 			})
-			.ok_or(Refused::NOT_FOUND)
+			.ok_or(GraphRefusal::NOT_FOUND)
 	}
 
 	fn members(users: &[&str]) -> Vec<Json> {
@@ -288,12 +266,13 @@ impl TeamsState {
 		place: &str,
 		parent: Option<&str>,
 		sent: &Json,
-	) -> Result<Json, Refused> {
-		let content =
-			sent["body"]["content"].as_str().ok_or(Refused::INVALID)?;
+	) -> Result<Json, GraphRefusal> {
+		let content = sent["body"]["content"]
+			.as_str()
+			.ok_or(GraphRefusal::INVALID)?;
 		// "The size of a chat message is limited", about 100 KB
 		if content.len() > 102_400 {
-			return Err(Refused(
+			return Err(GraphRefusal::new(
 				413,
 				"RequestEntityTooLarge",
 				"Request Entity Too Large",
@@ -306,18 +285,18 @@ impl TeamsState {
 		for hosted in sent["hostedContents"].as_array().into_iter().flatten() {
 			let named = hosted["@microsoft.graph.temporaryId"]
 				.as_str()
-				.ok_or(Refused::INVALID)?;
+				.ok_or(GraphRefusal::INVALID)?;
 			let bytes = hosted["contentBytes"]
 				.as_str()
 				.and_then(|bytes| BASE64_STANDARD.decode(bytes).ok())
-				.ok_or(Refused::INVALID)?;
+				.ok_or(GraphRefusal::INVALID)?;
 			hosted["contentType"]
 				.as_str()
 				.filter(|kind| kind.starts_with("image/"))
-				.ok_or(Refused::INVALID)?;
+				.ok_or(GraphRefusal::INVALID)?;
 			let marker = format!("../hostedContents/{named}/$value");
 			if !content.contains(&marker) {
-				return Err(Refused::INVALID);
+				return Err(GraphRefusal::INVALID);
 			}
 			let path = match parent {
 				Some(parent) => {
@@ -334,14 +313,14 @@ impl TeamsState {
 		}
 		// 2. each file and mention, which the body must name
 		for file in sent["attachments"].as_array().into_iter().flatten() {
-			let named = file["id"].as_str().ok_or(Refused::INVALID)?;
+			let named = file["id"].as_str().ok_or(GraphRefusal::INVALID)?;
 			if !content.contains(&format!("<attachment id=\"{named}\">")) {
-				return Err(Refused::INVALID);
+				return Err(GraphRefusal::INVALID);
 			}
 		}
 		for mention in sent["mentions"].as_array().into_iter().flatten() {
 			if !content.contains(&format!("<at id=\"{}\">", mention["id"])) {
-				return Err(Refused::INVALID);
+				return Err(GraphRefusal::INVALID);
 			}
 		}
 		// 3. the message
@@ -368,11 +347,11 @@ impl TeamsState {
 		})
 	}
 
-	fn file(&self, id: &str) -> Result<usize, Refused> {
+	fn file(&self, id: &str) -> Result<usize, GraphRefusal> {
 		id.strip_prefix("01FILE")
 			.and_then(|index| index.parse::<usize>().ok())
 			.filter(|index| *index < self.files.len())
-			.ok_or(Refused::NOT_FOUND)
+			.ok_or(GraphRefusal::NOT_FOUND)
 	}
 }
 
@@ -452,8 +431,7 @@ impl TeamsMock {
 			messages: Vec::new(),
 			hosted: default(),
 			files: Vec::new(),
-			subscriptions: Vec::new(),
-			reauthorized: Vec::new(),
+			subscriptions: default(),
 			marks: Vec::new(),
 		};
 		let group = Self::group();
@@ -641,11 +619,11 @@ impl TeamsMock {
 
 	/// Refuse what a list does not take (`api/chat-list-messages`, "Optional
 	/// query parameters").
-	fn check_top(parts: &RequestParts) -> Result<(), Refused> {
+	fn check_top(parts: &RequestParts) -> Result<(), GraphRefusal> {
 		match parts.get_param("$top").map(str::parse::<usize>) {
 			None => Ok(()),
 			Some(Ok(1..=50)) => Ok(()),
-			Some(_) => Err(Refused::INVALID),
+			Some(_) => Err(GraphRefusal::INVALID),
 		}
 	}
 
@@ -655,14 +633,14 @@ impl TeamsMock {
 		state: &TeamsState,
 		parts: &RequestParts,
 		place: &str,
-	) -> Result<Vec<Json>, Refused> {
+	) -> Result<Vec<Json>, GraphRefusal> {
 		let order = parts
 			.get_param("$orderby")
 			.unwrap_or("lastModifiedDateTime desc");
 		let by = match order {
 			"lastModifiedDateTime desc" => "lastModifiedDateTime",
 			"createdDateTime desc" => "createdDateTime",
-			_ => return Err(Refused::INVALID),
+			_ => return Err(GraphRefusal::INVALID),
 		};
 		let since = parts
 			.get_param("$filter")
@@ -671,7 +649,7 @@ impl TeamsMock {
 					.strip_prefix("lastModifiedDateTime gt ")
 					.filter(|_| by == "lastModifiedDateTime")
 					.and_then(Timestamp::parse_rfc3339)
-					.ok_or(Refused::INVALID)
+					.ok_or(GraphRefusal::INVALID)
 			})
 			.transpose()?;
 		let time = |message: &Json| {
@@ -736,16 +714,17 @@ impl TeamsMock {
 		&self,
 		parts: &RequestParts,
 		body: &[u8],
-	) -> Result<Answered, Refused> {
+	) -> Result<Answered, GraphRefusal> {
 		let mut state = self.0.lock().unwrap();
 		let state = &mut *state;
 		let json = || {
-			serde_json::from_slice::<Json>(body).map_err(|_| Refused::INVALID)
+			serde_json::from_slice::<Json>(body)
+				.map_err(|_| GraphRefusal::INVALID)
 		};
 		let path = parts.url().path();
 		let path = path.iter().map(SmolStr::as_str).collect::<Vec<_>>();
 		let ["v1.0", path @ ..] = path.as_slice() else {
-			return Err(Refused::NOT_FOUND);
+			return Err(GraphRefusal::NOT_FOUND);
 		};
 		let method = *parts.method();
 		Self::check_top(parts)?;
@@ -803,7 +782,7 @@ impl TeamsMock {
 						if parts.get_param("$filter").is_some()
 							|| parts.get_param("$orderby").is_some() =>
 					{
-						return Err(Refused::INVALID);
+						return Err(GraphRefusal::INVALID);
 					}
 					false => Self::channel_messages(state, parts, &place),
 				};
@@ -844,7 +823,7 @@ impl TeamsMock {
 				.get(&path.join("/"))
 				.cloned()
 				.map(Answered::Bytes)
-				.ok_or(Refused::NOT_FOUND)?,
+				.ok_or(GraphRefusal::NOT_FOUND)?,
 			// api/chatmessage-post
 			(HttpMethod::Post, ["messages"]) => {
 				Answered::Json(201, state.post(&place, None, &json()?)?)
@@ -862,7 +841,7 @@ impl TeamsMock {
 				let Some([quoted]) =
 					asked["messageIds"].as_array().map(Vec::as_slice)
 				else {
-					return Err(Refused::INVALID);
+					return Err(GraphRefusal::INVALID);
 				};
 				let quoted = quoted.as_str().unwrap().to_string();
 				let index = state.message(&place, &quoted, None)?;
@@ -904,12 +883,12 @@ impl TeamsMock {
 					[parent, "replies", id] if !is_chat => {
 						state.message(&place, id, Some(*parent))?
 					}
-					_ => return Err(Refused::NOT_FOUND),
+					_ => return Err(GraphRefusal::NOT_FOUND),
 				};
 				let now = state.now().format_iso8601();
 				let message = &mut state.messages[index].1;
 				if message["from"]["user"]["id"] != Self::ME {
-					return Err(Refused::FORBIDDEN);
+					return Err(GraphRefusal::FORBIDDEN);
 				}
 				message["lastModifiedDateTime"] = now.clone().into();
 				match method {
@@ -924,7 +903,7 @@ impl TeamsMock {
 					}
 					// a chat's only under the person who said it
 					_ if is_chat && path[0] != "users" => {
-						return Err(Refused::NOT_FOUND);
+						return Err(GraphRefusal::NOT_FOUND);
 					}
 					_ => {
 						message["deletedDateTime"] = now.into();
@@ -943,7 +922,7 @@ impl TeamsMock {
 				if asked["user"]
 					!= json!({"id": Self::ME, "tenantId": Self::TENANT})
 				{
-					return Err(Refused::INVALID);
+					return Err(GraphRefusal::INVALID);
 				}
 				let read = match asked["lastMessageReadDateTime"].as_str() {
 					Some(read) => read.to_string(),
@@ -968,7 +947,7 @@ impl TeamsMock {
 					"folder": { "childCount": 0 },
 				}),
 			),
-			_ => return Err(Refused::NOT_FOUND),
+			_ => return Err(GraphRefusal::NOT_FOUND),
 		})
 	}
 
@@ -979,10 +958,16 @@ impl TeamsMock {
 		parts: &RequestParts,
 		path: &[&str],
 		body: &[u8],
-	) -> Result<Answered, Refused> {
+	) -> Result<Answered, GraphRefusal> {
 		let json = || {
-			serde_json::from_slice::<Json>(body).map_err(|_| Refused::INVALID)
+			serde_json::from_slice::<Json>(body)
+				.map_err(|_| GraphRefusal::INVALID)
 		};
+		if let Some(answered) =
+			state.subscriptions.reply(*parts.method(), path, body)
+		{
+			return answered.map(Answered::from);
+		}
 		Ok(match (*parts.method(), path) {
 			// api/user-get
 			(HttpMethod::Get, ["me"]) => Answered::Json(
@@ -1011,7 +996,7 @@ impl TeamsMock {
 							)
 						});
 					}
-					Some(_) => return Err(Refused::INVALID),
+					Some(_) => return Err(GraphRefusal::INVALID),
 				}
 				Answered::Json(200, Self::page(parts, chats))
 			}
@@ -1034,7 +1019,7 @@ impl TeamsMock {
 					})
 					.collect::<Vec<_>>();
 				if members.len() != 2 || asked["chatType"] != "oneOnOne" {
-					return Err(Refused::INVALID);
+					return Err(GraphRefusal::INVALID);
 				}
 				let known = state.chats.iter().position(|chat| {
 					chat.kind == "oneOnOne"
@@ -1090,7 +1075,8 @@ impl TeamsMock {
 				]
 				| ["drives", Self::DRIVE, "items", "01FOLDER:", name, "content"],
 			) => {
-				let name = name.strip_suffix(':').ok_or(Refused::INVALID)?;
+				let name =
+					name.strip_suffix(':').ok_or(GraphRefusal::INVALID)?;
 				Answered::Json(201, state.upload(name, body))
 			}
 			// api/driveitem-get, `webDavUrl` only where it is selected
@@ -1123,7 +1109,7 @@ impl TeamsMock {
 				if asked["roles"] != json!(["read"])
 					|| asked["requireSignIn"] != true
 				{
-					return Err(Refused::INVALID);
+					return Err(GraphRefusal::INVALID);
 				}
 				state.files[index].readers = asked["recipients"]
 					.as_array()
@@ -1140,42 +1126,15 @@ impl TeamsMock {
 					.strip_prefix("u!")
 					.and_then(|url| BASE64_URL_SAFE_NO_PAD.decode(url).ok())
 					.and_then(|url| String::from_utf8(url).ok())
-					.ok_or(Refused::INVALID)?;
+					.ok_or(GraphRefusal::INVALID)?;
 				state
 					.files
 					.iter()
 					.find(|file| file.url() == url)
 					.map(|file| Answered::Bytes(file.bytes.clone()))
-					.ok_or(Refused::NOT_FOUND)?
+					.ok_or(GraphRefusal::NOT_FOUND)?
 			}
-			// api/subscription-list
-			(HttpMethod::Get, ["subscriptions"]) => {
-				Answered::Json(200, json!({ "value": state.subscriptions }))
-			}
-			// api/subscription-post-subscriptions
-			(HttpMethod::Post, ["subscriptions"]) => {
-				let mut asked = json()?;
-				// teams-changenotifications-chatmessage, "lifecycleNotificationUrl
-				// is a required property"
-				if asked["lifecycleNotificationUrl"].is_null() {
-					return Err(Refused::INVALID);
-				}
-				asked["id"] =
-					format!("sub-{}", state.subscriptions.len()).into();
-				state.subscriptions.push(asked.clone());
-				Answered::Json(201, asked)
-			}
-			// api/subscription-reauthorize
-			(HttpMethod::Post, ["subscriptions", id, "reauthorize"]) => {
-				state.reauthorized.push((*id).into());
-				Answered::Empty
-			}
-			// api/subscription-delete
-			(HttpMethod::Delete, ["subscriptions", id]) => {
-				state.subscriptions.retain(|known| known["id"] != **id);
-				Answered::Empty
-			}
-			_ => return Err(Refused::NOT_FOUND),
+			_ => return Err(GraphRefusal::NOT_FOUND),
 		})
 	}
 }
@@ -1208,40 +1167,16 @@ impl VendorMock for TeamsMock {
 		})
 	}
 
-	/// By `errors` and, for a throttle, `throttling`.
-	fn refuse(&self, _: &Request, refusal: MockRefusal) -> Option<Response> {
+	fn refuse(
+		&self,
+		request: &Request,
+		refusal: MockRefusal,
+	) -> Option<Response> {
 		match refusal {
-			MockRefusal::LapsedToken => Refused(
-				401,
-				"InvalidAuthenticationToken",
-				"Lifetime validation failed, the token is expired.",
-			),
-			MockRefusal::RefusedScope | MockRefusal::Forbidden => {
-				Refused::FORBIDDEN
-			}
-			MockRefusal::Throttled { wait } => {
-				return Refused(
-					429,
-					"TooManyRequests",
-					"Please retry again later.",
-				)
-				.respond()
-				.with_header("Retry-After", &wait.as_secs().to_string())
-				.xsome();
-			}
-			MockRefusal::NotFound => Refused::NOT_FOUND,
-			MockRefusal::Unavailable => Refused(
-				503,
-				"serviceNotAvailable",
-				"The service is temporarily unavailable.",
-			),
 			// a message counts against no quota, and a time never lapses
-			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => {
-				return None;
-			}
+			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => None,
+			refusal => GraphRefusal::answer(request, refusal),
 		}
-		.respond()
-		.xsome()
 	}
 
 	fn happen(&self, event: MockEvent) {
@@ -1647,7 +1582,7 @@ async fn its_hook_conforms() {
 			.lapses
 			.is_some()
 			.xpect_true();
-		let subscriptions = state.lock().unwrap().subscriptions.clone();
+		let subscriptions = state.lock().unwrap().subscriptions.open.clone();
 		subscriptions
 			.iter()
 			.filter_map(|held| held["resource"].as_str())
@@ -1686,12 +1621,13 @@ async fn its_hook_conforms() {
 		state
 			.lock()
 			.unwrap()
+			.subscriptions
 			.reauthorized
 			.clone()
-			.xpect_eq(vec!["sub-1"]);
+			.xpect_eq(vec!["sub-2"]);
 		// 3. ended
 		hook.unregister().await?.xpect_true();
-		state.lock().unwrap().subscriptions.len().xpect_eq(0);
+		state.lock().unwrap().subscriptions.open.len().xpect_eq(0);
 		OK
 	})
 	.await;

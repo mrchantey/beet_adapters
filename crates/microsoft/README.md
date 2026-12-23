@@ -8,6 +8,7 @@ This crate is not Microsoft's, nor endorsed by it. Microsoft's names say what it
 |---|---|---|---|
 | `microsoft_teams` | [Microsoft Teams](src/microsoft_teams/README.md) | `vendor-threads` | mocked |
 | `outlook` | [Outlook](src/outlook/README.md) | `mail` | mocked |
+| `outlook_calendar` | [Outlook Calendar](src/outlook_calendar/README.md) | `calendars` | mocked |
 
 `mocked` means tested against a stand-in written from the vendor's documentation, and never yet against Microsoft.
 

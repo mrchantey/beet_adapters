@@ -19,7 +19,7 @@ pub(crate) struct GraphPage<T> {
 	#[serde(rename = "@odata.nextLink")]
 	pub next: Option<SmolStr>,
 	/// On the last page of a delta query, the whole url to ask from next time.
-	#[cfg(feature = "outlook")]
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	#[serde(rename = "@odata.deltaLink")]
 	pub delta: Option<SmolStr>,
 }
@@ -35,14 +35,14 @@ impl GraphApi {
 	/// one app make of one mailbox
 	/// ([Throttling limits](https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits)).
 	pub const AT_ONCE: usize = 4;
-	#[cfg(feature = "outlook")]
 	/// Has an item keep its id when it moves
 	/// ([Immutable identifiers](https://learn.microsoft.com/en-us/graph/outlook-immutable-id)).
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	const IMMUTABLE: &'static str = r#"IdType="ImmutableId""#;
 
-	#[cfg(feature = "outlook")]
 	/// For a product kept in a mailbox, ie mail or a calendar: ids that do not
 	/// change, at a mailbox's pace of 10,000 requests in ten minutes.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	pub fn mailbox(mount: &ProductMount) -> Result<Self> {
 		let api = mount
 			.api(
@@ -84,8 +84,8 @@ impl GraphApi {
 		.xok()
 	}
 
-	#[cfg(feature = "outlook")]
 	/// The path under the signed in person, each of `segments` encoded as one.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	pub fn me<'a>(segments: impl IntoIterator<Item = &'a str>) -> Url {
 		segments.into_iter().fold(Url::coerce("me"), Url::push)
 	}
@@ -96,13 +96,19 @@ impl GraphApi {
 		Request::get(Url::parse_absolute(link)?).xok()
 	}
 
-	#[cfg(feature = "outlook")]
 	/// Ask for `size` items on each page of a delta query, `$top` being for
 	/// other lists.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	pub fn with_page_size(request: Request, size: usize) -> Request {
+		Self::preferring(request, &format!("odata.maxpagesize={size}"))
+	}
+
+	/// Have a [`mailbox`](Self::mailbox) answer by `preference` too.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
+	pub fn preferring(request: Request, preference: &str) -> Request {
 		request.with_header_raw(
 			"Prefer",
-			&format!("{}, odata.maxpagesize={size}", Self::IMMUTABLE),
+			&format!("{}, {preference}", Self::IMMUTABLE),
 		)
 	}
 
@@ -111,8 +117,7 @@ impl GraphApi {
 		format!("'{}'", text.replace('\'', "''"))
 	}
 
-	/// What `request` reads, or changes to the same end however often it is
-	/// sent.
+	/// What `request` reads.
 	pub async fn read<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
@@ -121,7 +126,25 @@ impl GraphApi {
 		self.ask(action, request).await?.json::<T>()
 	}
 
-	/// As [`read`](Self::read), its answer no json.
+	/// What `request` changes to the same end however often it is sent, ie
+	/// another title for one event.
+	///
+	/// [`read`](Self::read) would have one that was made, and whose answer does
+	/// not read, said to have failed.
+	pub async fn change<T: DeserializeOwned>(
+		&self,
+		action: &'static str,
+		request: Request,
+	) -> Result<T> {
+		/// Longer than any request is sent again for.
+		const REPEATABLE: Duration = Duration::from_secs(60 * 60);
+		let resend = Resend::Keyed {
+			until: Timestamp::now() + REPEATABLE,
+		};
+		self.api.send(action, request, resend).await?.json::<T>()
+	}
+
+	/// What `request` reads or changes to the same end, its answer no json.
 	pub async fn ask(
 		&self,
 		action: &'static str,
@@ -130,8 +153,8 @@ impl GraphApi {
 		self.api.send(action, request, Resend::Safe).await
 	}
 
-	#[cfg(feature = "outlook")]
 	/// What `request` reads, `None` where it is not found.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	pub async fn find<T: DeserializeOwned>(
 		&self,
 		action: &'static str,
@@ -187,8 +210,8 @@ impl GraphApi {
 			.json::<T>()
 	}
 
-	#[cfg(feature = "outlook")]
 	/// A failure found here rather than answered.
+	#[cfg(any(feature = "outlook", feature = "outlook_calendar"))]
 	pub fn failure(
 		&self,
 		action: &'static str,

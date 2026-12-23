@@ -16,6 +16,8 @@ impl Plugin for MicrosoftPlugin {
 		app.register_type::<MicrosoftTeams>();
 		#[cfg(feature = "outlook")]
 		app.register_type::<Outlook>();
+		#[cfg(feature = "outlook_calendar")]
+		app.register_type::<OutlookCalendar>();
 	}
 }
 
@@ -25,7 +27,11 @@ mod test {
 
 	/// Load `markup` as an entry does, under this crate's plugin, failing on
 	/// any tag or spread nothing registers.
-	#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
+	#[cfg(any(
+		feature = "microsoft_teams",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	))]
 	fn load(markup: &str) {
 		let mut app = App::new();
 		app.add_plugins((BeetPlugins, MicrosoftPlugin));
@@ -36,6 +42,12 @@ mod test {
 	#[beet::test]
 	fn outlook_mail_loads() {
 		load(include_str!("../examples/outlook_mail.bsx"));
+	}
+
+	#[cfg(feature = "outlook_calendar")]
+	#[beet::test]
+	fn outlook_calendar_loads() {
+		load(include_str!("../examples/outlook_calendar.bsx"));
 	}
 
 	#[cfg(feature = "microsoft_teams")]

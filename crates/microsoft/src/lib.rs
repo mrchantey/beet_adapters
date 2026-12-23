@@ -7,10 +7,27 @@ beet::test_main!();
 mod account;
 #[cfg(feature = "excel")]
 pub mod excel;
-#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
+#[cfg(any(
+	feature = "microsoft_teams",
+	feature = "outlook",
+	feature = "outlook_calendar"
+))]
 mod graph;
-#[cfg(any(feature = "outlook", feature = "microsoft_teams"))]
+#[cfg(any(
+	feature = "microsoft_teams",
+	feature = "outlook",
+	feature = "outlook_calendar"
+))]
 mod graph_hook;
+#[cfg(all(
+	test,
+	any(
+		feature = "microsoft_teams",
+		feature = "outlook",
+		feature = "outlook_calendar"
+	)
+))]
+mod graph_mock;
 #[cfg(feature = "microsoft_teams")]
 pub mod microsoft_teams;
 #[cfg(feature = "onedrive")]

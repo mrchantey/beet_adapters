@@ -1,0 +1,20 @@
+<!--
+Outlook's calendars from the command line, by the app you registered under
+`Mobile and desktop applications`, its id in place of the one here. Sign in, and
+read:
+
+just cli --entry=crates/microsoft/examples/outlook_calendar.bsx accounts/login office
+just cli --entry=crates/microsoft/examples/outlook_calendar.bsx calendars/list
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<MicrosoftAccount bx:ref="office" name="office"
+			client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
+			secret="OFFICE_MICROSOFT"/>
+		<OutlookCalendar account=$entity:office
+			verbs=["calendars", "calendars/create", "calendars/respond"]
+			watch=["calendar-events"]/>
+	</Router>
+</CliServer>
