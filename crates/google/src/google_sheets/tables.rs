@@ -55,6 +55,42 @@ impl GoogleSheetsTables {
 		(columns, rows).xok()
 	}
 
+	/// The first empty row of a table, where Google begins to add to one
+	/// ([Tables](https://developers.google.com/workspace/sheets/api/guides/tables#append-values)),
+	/// else `end`, as for any tab. `first` is its first page of rows.
+	async fn free(
+		&self,
+		table: &SheetTable,
+		columns: &[SheetColumn],
+		first: Vec<SheetRow>,
+		end: usize,
+	) -> Result<usize> {
+		if !table.is_typed() {
+			return end.xok();
+		}
+		let mut start = table.body.start;
+		let mut rows = first;
+		while start < end {
+			let next = end.min(start + Self::PAGE);
+			if start > table.body.start {
+				let (_, [page]) = self.api.rows(table, [start..next]).await?;
+				rows = page;
+			}
+			let full = rows
+				.iter()
+				.filter(|row| !row.is_blank(columns))
+				.map(|row| row.index)
+				.collect::<HashSet<_>>();
+			if let Some(free) =
+				(start..next).find(|index| !full.contains(index))
+			{
+				return free.xok();
+			}
+			start = next;
+		}
+		end.xok()
+	}
+
 	fn not_writable(column: &SheetColumn) -> BevyError {
 		SharedTablesError::NotWritable {
 			column: column.name.clone(),
@@ -235,28 +271,27 @@ impl SharedTablesProvider for GoogleSheetsTables {
 				}
 				given.push(cells);
 			}
-			// 2. where they came to stand, another's perhaps before them
-			let request = table.append(&given);
+			// 2. Google would fill a table's empty rows, so where one stands
+			// above the end they are inserted there instead
+			let free = this.free(&table, &columns, known, end).await?;
+			let (requests, from) = match free < end && table.has_room_at(end) {
+				true => (table.insert(end, &given).to_vec(), end),
+				false => (vec![table.append(&given)], free),
+			};
+			// 3. where they came to stand, another's perhaps before them
 			let found = this
 				.api
-				.write("append rows", &table, [request], end, None, &token)
+				.write("append rows", &table, requests, from, None, &token)
 				.await?;
-			let place = found
-				.windows(given.len())
-				.position(|rows| {
-					rows.iter().zip(&given).all(|(row, given)| row.holds(given))
-				})
+			SheetRow::landed(found, &given)
 				.ok_or_else(|| {
 					bevyhow!(
 						"the rows were appended to `{}`, and have been moved \
 						 or changed since",
 						table.name
 					)
-				})?;
-			found
+				})?
 				.into_iter()
-				.skip(place)
-				.take(given.len())
 				.map(|row| row.read(&columns))
 				.collect::<Result<Vec<_>>>()
 		})

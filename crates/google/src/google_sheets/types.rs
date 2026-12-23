@@ -24,7 +24,7 @@ impl Spreadsheet {
 		formattedValue))))";
 }
 
-/// `DeveloperMetadata`, what an app keeps beside a spreadsheet and nobody sees.
+/// `DeveloperMetadata`, what an app keeps beside a spreadsheet, in no cell.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub(super) struct DeveloperMetadata {
