@@ -1,0 +1,19 @@
+<!--
+What has changed on one monday board. Give your own board below and save a
+personal API token as `WORKSHOP_MONDAY` (`crates/monday/README.md`), then run it
+through this repo's binary, once to begin and again after a task has changed:
+
+    just cli --entry=crates/monday/examples/watch.bsx changes/poll
+    just cli --entry=crates/monday/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<MondayAccount bx:ref="monday" name="workshop" secret="WORKSHOP_MONDAY"/>
+	<FsStore path="target/monday" {(JsonTableStore, PackageTableStore)}>
+		<Monday account=$entity:monday boards=["1234567890"] verbs=["tasks"] watch=["tasks"]/>
+	</FsStore>
+</Router>
+</CliServer>

@@ -1,0 +1,21 @@
+<!--
+The boards of one monday account as commands: what is on them, and a task made,
+moved or marked done. Save a personal API token as `WORKSHOP_MONDAY`
+(`crates/monday/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/monday/examples/tasks.bsx tasks/boards
+    just cli --entry=crates/monday/examples/tasks.bsx tasks/list/<board id> --open-only
+    just cli --entry=crates/monday/examples/tasks.bsx tasks/set-done/<board id>:<task id>
+
+What each command has done is kept beneath `target/monday`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MondayAccount bx:ref="monday" name="workshop" secret="WORKSHOP_MONDAY"/>
+	<FsStore path="target/monday" {(JsonTableStore, PackageTableStore)}>
+		<Monday account=$entity:monday verbs=["tasks", "tasks/create", "tasks/set-title", "tasks/set-status", "tasks/set-done", "tasks/set-due", "tasks/set-assignees", "tasks/remove"]/>
+	</FsStore>
+</Router>
+</CliServer>
