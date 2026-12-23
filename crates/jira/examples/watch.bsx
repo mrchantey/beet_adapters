@@ -1,0 +1,20 @@
+<!--
+What has changed in one Jira project. Give your own site, address and project
+below and save an API token as `WORKSHOP_JIRA` (`crates/jira/README.md`), then
+run it through this repo's binary, once to begin and again after a task has
+changed:
+
+    just cli --entry=crates/jira/examples/watch.bsx changes/poll
+    just cli --entry=crates/jira/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<JiraAccount bx:ref="jira" name="workshop" site="your-domain.atlassian.net" email="me@example.com" secret="WORKSHOP_JIRA"/>
+	<FsStore path="target/jira" {(JsonTableStore, PackageTableStore)}>
+		<Jira account=$entity:jira projects=["10000"] verbs=["tasks"] watch=["tasks"]/>
+	</FsStore>
+</Router>
+</CliServer>

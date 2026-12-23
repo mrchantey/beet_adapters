@@ -1,0 +1,22 @@
+<!--
+The projects of one Jira site as commands: what is in them, and a task made,
+moved or marked done. Give your own site and address below and save an API token
+as `WORKSHOP_JIRA` (`crates/jira/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/jira/examples/tasks.bsx tasks/boards
+    just cli --entry=crates/jira/examples/tasks.bsx tasks/list/<project id> --open-only
+    just cli --entry=crates/jira/examples/tasks.bsx tasks/set-done/<project id>:<issue key>
+
+What each command has done is kept beneath `target/jira`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<JiraAccount bx:ref="jira" name="workshop" site="your-domain.atlassian.net" email="me@example.com" secret="WORKSHOP_JIRA"/>
+	<FsStore path="target/jira" {(JsonTableStore, PackageTableStore)}>
+		<Jira account=$entity:jira verbs=["tasks", "tasks/create", "tasks/set-title", "tasks/set-status", "tasks/set-done", "tasks/set-due", "tasks/set-assignees"]/>
+	</FsStore>
+</Router>
+</CliServer>
