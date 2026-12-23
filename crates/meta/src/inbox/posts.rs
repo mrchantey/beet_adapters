@@ -7,45 +7,13 @@ use beet_adapters_core::prelude::*;
 /// Every message to its owner, asked for: the conversations written in since the
 /// last time, and what was said in each.
 ///
-/// A cursor is a second and every message in it or after is read, times being
-/// told in whole ones. A message read twice is dropped by its id.
+/// Read by a [`SecondCursor`], times being told in whole seconds.
 #[derive(Clone)]
 pub(crate) struct InboxPosts(pub MetaInbox);
 
 impl InboxPosts {
 	/// The word `watch` names it by.
 	pub const RESOURCE: &'static str = "posts";
-	/// How long a message may take to show, so a poll begins no nearer to now
-	/// than this.
-	const OVERLAP: i64 = 10;
-
-	/// Where the poll after one from `cursor` begins, `newest` being when the
-	/// last message there was came: past it once nothing before it is still to
-	/// show.
-	fn next(
-		cursor: Timestamp,
-		newest: Option<Timestamp>,
-		now: Timestamp,
-	) -> Timestamp {
-		let shown = Timestamp::from_secs(now.secs() - Self::OVERLAP);
-		newest.map_or(cursor, |newest| {
-			let past = Timestamp::from_secs(newest.secs() + 1);
-			cursor.max(past.min(shown))
-		})
-	}
-
-	fn read(cursor: &ChangeCursor) -> Result<Timestamp> {
-		cursor
-			.as_str()
-			.parse::<i64>()
-			.map(Timestamp::from_secs)
-			.map_err(|_| bevyhow!("`{}` is no time", cursor.as_str()))
-	}
-
-	fn write(time: Timestamp) -> ChangeCursor {
-		ChangeCursor::new(time.secs().to_string())
-	}
-
 	/// What was said in a conversation since `cursor`, each with when, and a
 	/// `Lost` where more was than Meta tells of.
 	async fn since(
@@ -144,7 +112,7 @@ impl ChangeFeedProvider for InboxPosts {
 	fn interval(&self) -> Duration { self.0.platform().interval }
 
 	fn start(&self) -> Reply<ChangeCursor> {
-		Box::pin(async { Self::write(Timestamp::now()).xok() })
+		Box::pin(async { SecondCursor::start().xok() })
 	}
 
 	/// Read back to the first page of conversations none of which was written
@@ -153,9 +121,7 @@ impl ChangeFeedProvider for InboxPosts {
 		let this = self.clone();
 		Box::pin(async move {
 			let link = &this.0;
-			let cursor = Self::read(&cursor)?;
-			// settled before anything is read, so nothing said meanwhile is
-			// passed over
+			let cursor = SecondCursor::read(&cursor)?;
 			let now = Timestamp::now();
 			let mut newest = None;
 			let mut changes = Vec::new();
@@ -193,28 +159,9 @@ impl ChangeFeedProvider for InboxPosts {
 			changes.sort_by_key(|(said, _)| *said);
 			ChangePoll::last(
 				changes.into_iter().map(|(_, change)| change).collect(),
-				Self::write(Self::next(cursor, newest, now)),
+				SecondCursor::write(SecondCursor::next(cursor, newest, now)),
 			)
 			.xok()
 		})
-	}
-}
-
-#[cfg(test)]
-mod test {
-	use super::*;
-
-	/// The last message is read again while others may yet show, and never once
-	/// they have.
-	#[beet::test]
-	fn a_quiet_inbox_is_read_no_more() {
-		let now = Timestamp::from_secs(1_700_000_000);
-		let ago = |secs: i64| Timestamp::from_secs(1_700_000_000 - secs);
-		let next = |cursor, newest| InboxPosts::next(ago(cursor), newest, now);
-		next(60, Some(ago(1))).xpect_eq(ago(10));
-		next(60, Some(ago(30))).xpect_eq(ago(29));
-		next(29, None).xpect_eq(ago(29));
-		// nor does it ever go back
-		next(2, Some(ago(1))).xpect_eq(ago(2));
 	}
 }

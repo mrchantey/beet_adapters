@@ -1,0 +1,26 @@
+<!--
+An account's conversations as commands: what there is, what was said, opening
+one with a number and saying something. No connection is held open. Run it
+through this repo's binary:
+
+    just cli --entry=crates/twilio/examples/threads.bsx accounts/check shop
+    just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/list
+    just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/history --thread=<conversation>
+    just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/send --thread=<conversation> --text="hello"
+
+Put the SID of a key of yours in `key` and a number of yours in `number`. The
+key's secret is `SHOP_TWILIO`, read from the launch's environment or the secrets
+document beside this file. A text costs what Twilio charges for one.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TwilioAccount bx:ref="shop" name="shop"
+		key="SKXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" secret="SHOP_TWILIO"/>
+	<FsStore path="target/twilio" {(JsonTableStore, PackageTableStore)}>
+		<Twilio account=$entity:shop number="+15017122661"
+			verbs=["vendor-threads", "vendor-threads/open", "vendor-threads/send"]/>
+	</FsStore>
+</Router>
+</CliServer>

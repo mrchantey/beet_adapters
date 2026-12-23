@@ -1,23 +1,22 @@
-//! [`MetaFiles`], what Meta keeps at an address it names.
+//! [`LinkedFiles`], what a vendor keeps at an address it names.
+use crate::prelude::*;
 use beet::prelude::*;
-use beet_adapters_core::prelude::*;
 use std::sync::Arc;
 
-/// Reads the files the Graph API names by an address, one of whichever of
-/// Meta's hosts keeps it.
+/// Reads the files a vendor's own answers name by a whole address, on whichever
+/// host keeps each.
 #[derive(Clone)]
-pub(crate) struct MetaFiles {
+pub struct LinkedFiles {
 	api: ApiClient,
-	/// The one domain asked, `None` for any, which a token never goes to.
-	domain: Option<&'static str>,
+	/// The one domain asked, `None` for any, which no credential goes to.
+	domain: Option<SmolStr>,
 }
 
-impl MetaFiles {
+impl LinkedFiles {
 	/// Takes the place of each file's own host.
-	const BASE: &'static str = "https://www.facebook.com";
+	const BASE: &'static str = "https://files.invalid";
 
-	/// Reads what is signed for a while, and asked for with no token.
-	#[cfg(any(feature = "instagram", feature = "messenger"))]
+	/// Reads what the vendor signed for a while, with no credential.
 	pub fn signed(mount: &ProductMount) -> Result<Self> {
 		Self {
 			api: mount.open_api(Url::parse(Self::BASE)?, StatusReader)?,
@@ -26,43 +25,41 @@ impl MetaFiles {
 		.xok()
 	}
 
-	/// Reads what is asked for with the account's token, which goes to
-	/// `domain` alone.
-	#[cfg(feature = "whatsapp")]
-	pub fn with_token(
+	/// Reads what is asked for with the secret of this name, which goes to
+	/// `domain` and the hosts beneath it alone.
+	pub fn keyed(
 		mount: &ProductMount,
-		domain: &'static str,
+		domain: impl Into<SmolStr>,
+		secret: &str,
+		placement: KeyPlacement,
 	) -> Result<Self> {
-		// no more than the token, an address holding its own parameters
-		let api = mount.keyed_api(
-			Url::parse(Self::BASE)?,
-			&mount.vendor::<crate::prelude::MetaAccount>()?.secret,
-			KeyPlacement::Bearer,
-			StatusReader,
-		)?;
+		let base = Url::parse(Self::BASE)?;
 		Self {
-			api,
-			domain: Some(domain),
+			api: mount.keyed_api(base, secret, placement, StatusReader)?,
+			domain: Some(domain.into()),
 		}
 		.xok()
 	}
 
 	fn is_known(&self, host: &str) -> bool {
-		self.domain.is_none_or(|domain| {
-			host.strip_suffix(domain)
+		self.domain.as_ref().is_none_or(|domain| {
+			host.strip_suffix(domain.as_str())
 				.is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
 		})
 	}
 
-	/// The file at `url`, which the Graph API answered, of the type its host
-	/// says it is.
+	/// The file at `url`, of the type its host says it is.
+	///
+	/// # Errors
+	/// Errors for an address without TLS, and for one of another domain than the
+	/// credential is for.
 	pub async fn read(&self, url: &Url) -> Result<MediaBytes> {
 		let host = url
 			.authority()
 			.filter(|_| url.scheme().is_secure())
 			.ok_or_else(|| bevyhow!("the file is at no secure address"))?;
 		if !self.is_known(host) {
-			bevybail!("the file is at `{host}`, which is sent no token");
+			bevybail!("the file is at `{host}`, which is sent no credential");
 		}
 		let base = Url::parse(format!("https://{host}"))?;
 		let response = self

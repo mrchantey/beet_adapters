@@ -1,0 +1,19 @@
+<!--
+The thread `chatbot.bsx` holds open for each conversation the number is written
+to in. The route mounts and names it, so a text continues its conversation, and
+says each text in it. A turn ends once the agent answers without calling a
+function, and the next waits for a text.
+-->
+<Thread {Sequence}>
+	<CreateActor name="System" kind="System">
+		<CreatePost text="You answer a shop's text messages. Be friendly, say it in a sentence or two of plain words, and never use markdown."/>
+	</CreateActor>
+	<Repeat>
+		<Sequence>
+			<Entity {UserInput}/>
+			<RepeatWhileFunctionCallOutput>
+				<CreateActor name="Shop" kind="Agent" {ModelStreamer{provider:OpenAi}}/>
+			</RepeatWhileFunctionCallOutput>
+		</Sequence>
+	</Repeat>
+</Thread>

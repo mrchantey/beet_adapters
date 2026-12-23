@@ -27,6 +27,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |
 | [`slack`](https://github.com/mrchantey/beet_adapters/tree/main/crates/slack) | a Slack app's channels, threads and direct messages on the `vendor-threads` contract, mocked |
 | [`telegram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/telegram) | a Telegram bot's chats, groups and channels on the `vendor-threads` contract, mocked |
+| [`twilio`](https://github.com/mrchantey/beet_adapters/tree/main/crates/twilio) | what people text to a number, write to it on WhatsApp or say in an account's own chat on the `vendor-threads` contract, mocked |
 | [`whatsapp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a business's WhatsApp number on the `vendor-threads` contract, by webhook alone, mocked |
 | [`xero`](https://github.com/mrchantey/beet_adapters/tree/main/crates/xero) | a Xero organization's invoices, payments and contacts on the `accounting` and `contacts` contracts, mocked |
 

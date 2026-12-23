@@ -1,6 +1,5 @@
 //! [`Messenger`], the tag.
 use super::hook::*;
-use crate::files::*;
 use crate::hook::*;
 use crate::inbox::*;
 use crate::prelude::*;
@@ -108,7 +107,7 @@ impl ProductTag for Messenger {
 				hook,
 			});
 		}
-		let files = MetaFiles::signed(mount)?;
+		let files = LinkedFiles::signed(mount)?;
 		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))
 	}
 }

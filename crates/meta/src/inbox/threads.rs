@@ -2,7 +2,6 @@
 use super::link::*;
 use super::platform::*;
 use super::types::*;
-use crate::files::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -12,7 +11,7 @@ use serde_json::json;
 #[derive(Clone)]
 pub(crate) struct InboxThreads {
 	pub inbox: MetaInbox,
-	pub files: MetaFiles,
+	pub files: LinkedFiles,
 }
 
 /// One message to be made, Meta holding words and files apart.

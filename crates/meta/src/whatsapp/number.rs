@@ -1,7 +1,6 @@
 //! [`WhatsAppNumber`], one business phone number.
 use super::product::*;
 use super::types::*;
-use crate::files::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -17,7 +16,7 @@ use std::sync::PoisonError;
 #[derive(Clone)]
 pub(super) struct WhatsAppNumber {
 	pub graph: ApiClient,
-	pub files: MetaFiles,
+	pub files: LinkedFiles,
 	/// Meta's id for it.
 	pub id: SmolStr,
 	/// The account's name.
@@ -41,7 +40,12 @@ impl WhatsAppNumber {
 				Audience::Account,
 				MetaReader,
 			)?,
-			files: MetaFiles::with_token(mount, Self::FILES)?,
+			files: LinkedFiles::keyed(
+				mount,
+				Self::FILES,
+				&mount.vendor::<MetaAccount>()?.secret,
+				KeyPlacement::Bearer,
+			)?,
 			id: id.clone(),
 			account: mount.account()?.name().into(),
 			heard: default(),

@@ -1,6 +1,5 @@
 //! [`Instagram`], the tag.
 use super::social::*;
-use crate::files::*;
 use crate::inbox::*;
 use crate::prelude::*;
 use beet::prelude::*;
@@ -96,7 +95,7 @@ impl ProductTag for Instagram {
 			MetaReader,
 		)?;
 		let inbox = MetaInbox::new(&Self::INBOX, mount, graph)?;
-		let files = MetaFiles::signed(mount)?;
+		let files = LinkedFiles::signed(mount)?;
 		mount.feed(InboxPosts(inbox.clone()));
 		mount.contract(SocialClient::new(InstagramSocial(inbox.clone())))?;
 		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))

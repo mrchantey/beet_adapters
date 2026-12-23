@@ -1,0 +1,34 @@
+<!--
+A text line that answers: whoever texts the number is answered, each
+conversation one of its own. Run it through this repo's binary:
+
+    just cli --entry=crates/twilio/examples/chatbot.bsx
+
+`watch=["posts"]` asks what was written every ten seconds, so no public address
+is needed. `{PostArrivals}` sends it to
+`changes/posts/twilio/<account>/<conversation>`, where the route mounts the
+conversation, holds it open as `templates/VendorThread.bsx` and sends what the
+agent says back. The conversations and the feed's place are kept under
+`target/twilio`, so each survives a restart.
+
+Put the SID of a key of yours in `key`. Its secret is `SHOP_TWILIO` and the
+model's key `OPENAI_API_KEY`, each read from the launch's environment or the
+secrets document `<Secrets/>` loads (`crates/twilio/examples/secrets.toml`,
+beside this entry). The number must begin a conversation for each new text: see
+the crate's README.
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<TwilioAccount bx:ref="shop" name="shop"
+	key="SKXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" secret="SHOP_TWILIO"/>
+<FsStore path="target/twilio" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Twilio account=$entity:shop watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

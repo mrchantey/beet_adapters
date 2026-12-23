@@ -7,8 +7,6 @@ beet::test_main!();
 mod account;
 #[cfg(feature = "facebook_pages")]
 pub mod facebook_pages;
-#[cfg(any(feature = "instagram", feature = "messenger", feature = "whatsapp"))]
-mod files;
 #[cfg(any(
 	feature = "facebook_pages",
 	feature = "instagram",
