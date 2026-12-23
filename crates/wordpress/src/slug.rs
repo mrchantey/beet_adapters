@@ -70,7 +70,13 @@ impl PostSlug {
 			'\u{80}'..='\u{36f}'
 			| '\u{1100}'..='\u{11ff}'
 			| '\u{1e00}'..='\u{1eff}'
+			| '\u{374}'
+			| '\u{37e}'
+			| '\u{387}'
+			| '\u{3099}'..='\u{309a}'
 			| '\u{f900}'..='\u{faff}' => false,
+			// the euro sign, which it writes `e`
+			'\u{20ac}' => false,
 			// punctuation and marks, which it drops
 			'\u{2000}'..='\u{206f}'
 			| '\u{2100}'..='\u{214f}'
@@ -98,6 +104,8 @@ mod test {
 			"open.day",
 			"caf\u{e9}",
 			"cafe\u{301}",
+			"\u{20ac}5",
+			"\u{304b}\u{3099}",
 			"\u{416}",
 			"open--day",
 			"-open",

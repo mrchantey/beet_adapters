@@ -34,9 +34,9 @@ A form's id is the number its address ends in, and a question's id is Jotform's 
 
 ## Changes
 
-`watch=["form-responses"]` polls every form of the account, or only `forms`, for what is submitted and what is edited. It is one feed and two calls each time, every quarter of an hour or as `every` says.
+`watch=["form-responses"]` polls every form of the account, or only `forms`, for what is submitted and what is edited. It is one feed, asked every quarter of an hour or as `every` says, at two to four calls each time: what was submitted and what was edited are asked apart, and each that answers is asked again until a page is empty.
 
-**A free account has [a thousand calls a day](https://www.jotform.com/help/406-daily-api-call-limits/)**, which the default leaves four fifths of. Asking every five minutes takes more than half.
+**A free account has [a thousand calls a day](https://www.jotform.com/help/406-daily-api-call-limits/)**, which the default leaves more than half of. Asking every five minutes can spend them all.
 
 To hear at once, name `forms`, serve `changes/hook/jotform` at a public address and run `changes/register`, which gives each a webhook. Jotform signs nothing it posts, so a delivery only has the feed ask, and anyone who knows the address can have it ask as well.
 

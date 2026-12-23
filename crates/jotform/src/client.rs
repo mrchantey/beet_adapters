@@ -167,7 +167,7 @@ impl JotformClient {
 			.read::<WirePage<WireSubmission>>("list submissions", request)
 			.await?;
 		// 2. then the next, and after the last of those created, those edited
-		let next = match (found.is_full(), page.is_edited) {
+		let next = match (found.may_follow(), page.is_edited) {
 			(true, _) => Some(SubmissionPage {
 				offset: page.offset + found.content.len(),
 				..page

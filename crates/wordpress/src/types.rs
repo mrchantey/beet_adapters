@@ -19,6 +19,9 @@ pub(crate) struct WirePost {
 	pub date_gmt: Option<WireTime>,
 	pub modified_gmt: WireTime,
 	pub title: WireRaw,
+	/// The id of its cover, zero where it has none.
+	#[serde(default)]
+	pub featured_media: u64,
 }
 
 /// A text a page shows as HTML.
@@ -41,7 +44,7 @@ impl WirePost {
 	/// The fields above, by its
 	/// [`_fields`](https://developer.wordpress.org/rest-api/using-the-rest-api/global-parameters/#_fields).
 	pub const FIELDS: &'static str =
-		"id,slug,status,link,date_gmt,modified_gmt,title.raw";
+		"id,slug,status,link,date_gmt,modified_gmt,title.raw,featured_media";
 
 	/// Whether somebody may be reading it.
 	pub fn is_out(&self) -> bool {

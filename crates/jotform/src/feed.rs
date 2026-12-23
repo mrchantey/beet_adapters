@@ -7,7 +7,7 @@ use std::sync::Arc;
 impl JotformClient {
 	pub const RESOURCE: &'static str = "form-responses";
 	/// A day of a free account's thousand calls has room for this and more, at
-	/// two each time.
+	/// two to four each time.
 	const INTERVAL: Duration = Duration::from_secs(15 * 60);
 	/// The hour that a clock put back reads twice, whose second is taken for
 	/// its first, and the usual five minutes.

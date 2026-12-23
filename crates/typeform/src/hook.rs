@@ -88,6 +88,9 @@ impl ChangeHook for TypeformHook {
 				.ok_or_else(|| bevyhow!("the hook has no secret yet"))?;
 			let tag = Self::tag(&url);
 			for form in &client.forms {
+				// a webhook is of the responses, so it is added only where
+				// they are kept
+				client.form(form).await?;
 				let path = TypeformClient::path(form, &["webhooks", &tag]);
 				let request = Request::put(path).with_json_body(&json!({
 					"url": url.to_string(),

@@ -4,6 +4,7 @@ use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use mail_builder::MessageBuilder;
 use mail_builder::headers::address::Address;
+use mail_builder::mime::MimePart;
 use mail_parser::AddressList;
 use mail_parser::MessageParser;
 use mail_parser::MessagePart;
@@ -94,6 +95,22 @@ impl OutgoingMail {
 			let media_type =
 				Mime::header(attachment.media.media_type().as_str())?;
 			let bytes = attachment.media.bytes().to_vec();
+			// a mail in a mail is never encoded, so one that would need it is
+			// a file (https://www.rfc-editor.org/rfc/rfc2046.html#section-5.2.1)
+			if media_type.starts_with("message/") {
+				let name = attachment.filename.as_deref().unwrap_or("mail.eml");
+				let name = Mime::header(name)?;
+				let part = match Mime::is_plain(&bytes) {
+					true => MimePart::new(media_type, bytes)
+						.transfer_encoding("7bit"),
+					false => MimePart::new("application/octet-stream", bytes),
+				};
+				message
+					.attachments
+					.get_or_insert_default()
+					.push(part.attachment(name));
+				continue;
+			}
 			message = match (&attachment.content_id, &attachment.filename) {
 				(Some(id), _) => message.inline(
 					media_type,
@@ -370,6 +387,20 @@ impl Mime {
 		(!text.trim().is_empty()).then_some(text)
 	}
 
+	/// Whether `bytes` go as they are through any server
+	/// ([RFC 2045](https://www.rfc-editor.org/rfc/rfc2045.html#section-2.7)).
+	fn is_plain(bytes: &[u8]) -> bool {
+		bytes.ends_with(b"\r\n")
+			&& bytes.split_inclusive(|byte| *byte == b'\n').all(|line| {
+				line.strip_suffix(b"\r\n").is_some_and(|line| {
+					line.len() <= 998
+						&& line.iter().all(|byte| {
+							byte.is_ascii() && !matches!(byte, 0 | b'\r')
+						})
+				})
+			})
+	}
+
 	fn attachment(part: MessagePart<'_>) -> MailAttachment {
 		let media_type = part
 			.content_type()
@@ -451,6 +482,37 @@ mod test {
 			.as_utf8()
 			.unwrap()
 			.xpect_eq("one cup");
+	}
+
+	/// A mail forwarded whole goes as it is, else as a file.
+	#[beet::test]
+	fn attaches_a_mail() {
+		for (body, media_type) in [
+			("Kept.\r\n", "message/rfc822"),
+			("Kept, caf\u{e9}.\r\n", "application/octet-stream"),
+		] {
+			let kept = format!("Subject: Old\r\n\r\n{body}");
+			let mime = OutgoingMail {
+				attachments: vec![MailAttachment {
+					filename: Some("old.eml".into()),
+					content_id: None,
+					media: MediaBytes::new(
+						MediaType::from_content_type("message/rfc822"),
+						kept.clone().into_bytes(),
+					),
+				}],
+				..outgoing()
+			}
+			.to_mime(&CallToken::new("order 7"))
+			.unwrap();
+			let text = String::from_utf8(mime.to_vec()).unwrap();
+			text.contains(&kept)
+				.xpect_eq(media_type == "message/rfc822");
+			let file = received(mime).attachments.remove(0);
+			file.filename.xpect_eq(Some("old.eml".into()));
+			file.media.media_type().as_str().xpect_eq(media_type);
+			file.media.bytes().xpect_eq(kept.as_bytes());
+		}
 	}
 
 	/// Vendors differ on whether a header they list is decoded.

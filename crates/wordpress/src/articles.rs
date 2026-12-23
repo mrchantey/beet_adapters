@@ -57,17 +57,45 @@ impl WordPressSite {
 		action: &'static str,
 		id: &ArticleId,
 		fields: &Json,
-	) -> Result<ArticleEntry> {
+	) -> Result<WirePost> {
 		let request = Request::post(Self::address(id)?)
 			.with_param("_fields", WirePost::FIELDS)
 			.with_json_body(fields)?;
 		let response = self.api.send(action, request, Resend::Safe).await?;
 		match response.json::<WirePost>() {
-			Ok(post) => post,
+			Ok(post) => post.xok(),
 			// it was written, so what it is now is read
-			Err(_) => self.there(action, id).await?,
+			Err(_) => self.there(action, id).await,
 		}
-		.entry()
+	}
+
+	/// Refuse a reply holding another slug or cover than was sent, WordPress
+	/// having saved the post all the same and said nothing: it clears the slug
+	/// of a pending post saved by one who may not publish, by
+	/// [`wp_insert_post`](https://developer.wordpress.org/reference/functions/wp_insert_post/),
+	/// and passes over a cover it has not got, by
+	/// [`update_item`](https://developer.wordpress.org/reference/classes/wp_rest_posts_controller/update_item/).
+	fn require_kept(
+		action: &str,
+		article: &Article,
+		post: &WirePost,
+	) -> Result {
+		let slug = PostSlug::read(&post.slug);
+		let has_lost_cover = article.cover.as_ref().is_some_and(|cover| {
+			cover.id.as_str() != post.featured_media.to_string()
+		});
+		let lost = if slug != article.slug {
+			format!("at `{slug}`, not `{}`", article.slug)
+		} else if has_lost_cover {
+			"without its cover".to_string()
+		} else {
+			return OK;
+		};
+		Err(Self::failure(
+			action,
+			ApiFailureKind::Invalid,
+			format!("post `{}` was saved {lost}", post.id),
+		))
 	}
 
 	/// The fields of a post that are this article's, each sent whether or not
@@ -129,13 +157,15 @@ impl WordPressSite {
 		let request = Request::post("posts")
 			.with_param("_fields", WirePost::FIELDS)
 			.with_json_body(&fields)?;
-		self.api
+		let post = self
+			.api
 			.send(ACTION, request, Resend::Once {
 				look: "look among the site's drafts",
 			})
 			.await?
-			.json::<WirePost>()?
-			.entry()
+			.json::<WirePost>()?;
+		Self::require_kept(ACTION, &article, &post)?;
+		post.entry()
 	}
 
 	async fn update_post(
@@ -149,7 +179,9 @@ impl WordPressSite {
 		if PostSlug::read(&held.slug) != article.slug {
 			self.require_free(ACTION, &article.slug).await?;
 		}
-		self.write(ACTION, &id, &fields).await
+		let post = self.write(ACTION, &id, &fields).await?;
+		Self::require_kept(ACTION, &article, &post)?;
+		post.entry()
 	}
 
 	/// The status asked for is not the last word: WordPress publishes a post by
@@ -194,7 +226,7 @@ impl WordPressSite {
 				"date_gmt": time.format_iso8601_secs(),
 			}),
 		};
-		self.write(ACTION, &id, &fields).await
+		self.write(ACTION, &id, &fields).await?.entry()
 	}
 
 	async fn unpublish_post(&self, id: ArticleId) -> Result<ArticleEntry> {
@@ -209,7 +241,7 @@ impl WordPressSite {
 			}),
 			_ => json!({ "status": WirePost::DRAFT }),
 		};
-		self.write(ACTION, &id, &fields).await
+		self.write(ACTION, &id, &fields).await?.entry()
 	}
 
 	/// To the trash, never for good. One there already is done.

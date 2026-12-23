@@ -116,7 +116,7 @@ impl FormProvider for JotformClient {
 					Self::page(Url::coerce("user/forms"), offset),
 				)
 				.await?;
-			let next = found.is_full().then(|| {
+			let next = found.may_follow().then(|| {
 				PageCursor::new((offset + found.content.len()).to_string())
 			});
 			Paged {
