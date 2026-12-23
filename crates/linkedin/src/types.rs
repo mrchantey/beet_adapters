@@ -126,7 +126,9 @@ struct Distribution {
 enum LifecycleState {
 	Draft,
 	Published,
-	/// Also `PROCESSING`, as [Get Posts by URN](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api#get-posts-by-urn) calls it.
+	/// Also `PROCESSING`, as
+	/// [Get Posts by URN](https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api#get-posts-by-urn)
+	/// calls it.
 	#[serde(alias = "PROCESSING")]
 	PublishRequested,
 	PublishFailed,

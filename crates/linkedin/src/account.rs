@@ -87,7 +87,12 @@ impl VendorAccountProvider for LinkedInAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
-				dialect: default(),
+				// said of a refresh token that lapsed or was revoked
+				// (https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens)
+				dialect: OAuthDialect {
+					refused: &["invalid_request"],
+					..default()
+				},
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			scopes: default(),

@@ -86,6 +86,7 @@ impl VendorAccountProvider for TikTokAccount {
 					client_id: "client_key",
 					scope_separator: ",",
 					revokes: RevokedToken::Access,
+					..default()
 				},
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],

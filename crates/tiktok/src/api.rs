@@ -14,8 +14,10 @@ use std::sync::Arc;
 pub(crate) struct TikTokApi {
 	/// What is read, at a pace of its own.
 	reads: ApiClient,
-	/// What is posted.
+	/// What is asked of a post, before it is begun and after.
 	posts: ApiClient,
+	/// Where a post is begun.
+	inits: ApiClient,
 	/// Where a video's bytes go, its address being its credential.
 	uploads: ApiClient,
 }
@@ -65,12 +67,21 @@ impl TikTokApi {
 		at_once: 10,
 		per_minute: 600,
 	};
-	/// The twenty a minute of asking what a creator may post, which is asked
-	/// before each of the six posts a minute there may be
-	/// ([Query Creator Info](https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info)).
+	/// The twenty a minute of asking what a creator may post
+	/// ([Query Creator Info](https://developers.tiktok.com/doc/content-posting-api-reference-query-creator-info)),
+	/// within which the thirty of asking what became of a post are kept too
+	/// ([Get Post Status](https://developers.tiktok.com/doc/content-posting-api-reference-get-video-status)).
 	const POST_PACE: Pace = Pace {
 		at_once: 5,
 		per_minute: 20,
+	};
+	/// The six posts a minute that may be begun, of a video
+	/// ([Post a Video Directly](https://developers.tiktok.com/doc/content-posting-api-reference-direct-post))
+	/// or of photos
+	/// ([Post or Upload Photos](https://developers.tiktok.com/doc/content-posting-api-reference-photo-post)).
+	const INIT_PACE: Pace = Pace {
+		at_once: 5,
+		per_minute: 6,
 	};
 
 	pub fn new(mount: &ProductMount) -> Result<Self> {
@@ -100,6 +111,7 @@ impl TikTokApi {
 		Self {
 			reads: mount.paced(api()?, Self::READ_PACE)?,
 			posts: mount.paced(api()?, Self::POST_PACE)?,
+			inits: mount.paced(api()?, Self::INIT_PACE)?,
 			uploads,
 		}
 		.xok()
@@ -243,7 +255,7 @@ impl TikTokApi {
 	/// Post photos TikTok fetches, which it begins to at once.
 	pub async fn post_photos(&self, photos: &NewPhotos<'_>) -> Result<Begun> {
 		Self::ask(
-			&self.posts,
+			&self.inits,
 			"publish photos",
 			"post/publish/content/init/",
 			photos,
@@ -260,7 +272,7 @@ impl TikTokApi {
 	) -> Result<VideoUpload> {
 		// 1. one begun twice is posted neither time
 		let begun = Self::ask::<Begun>(
-			&self.posts,
+			&self.inits,
 			"begin video",
 			"post/publish/video/init/",
 			&NewVideo {

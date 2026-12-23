@@ -157,8 +157,12 @@ impl Creator {
 
 	/// What a video and photos are both told of.
 	fn check_info(&self, info: &Json) -> Result<(), Refusal> {
-		let level = info["privacy_level"].as_str().ok_or(Refusal::INVALID)?;
-		if !self.options.contains(&level) {
+		// one missing is refused as one not offered is
+		// (https://developers.tiktok.com/doc/content-posting-api-reference-direct-post#error_codes)
+		if !info["privacy_level"]
+			.as_str()
+			.is_some_and(|level| self.options.contains(&level))
+		{
 			return Err(Refusal(403, "privacy_level_option_mismatch"));
 		}
 		for required in ["brand_content_toggle", "brand_organic_toggle"] {
@@ -920,6 +924,7 @@ async fn signs_in_as_tiktok_has_it() {
 		client_id: "client_key",
 		scope_separator: ",",
 		revokes: RevokedToken::Access,
+		..default()
 	});
 	let mock = TikTokMock::new();
 	let api = account

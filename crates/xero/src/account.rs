@@ -116,7 +116,12 @@ impl VendorAccountProvider for XeroAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
-				dialect: default(),
+				// a public client ends its grant by header alone
+				// (https://developer.xero.com/documentation/guides/oauth2/pkce-flow#revoking-tokens)
+				dialect: OAuthDialect {
+					revokes_by_basic: true,
+					..default()
+				},
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			// without it there is no refresh token

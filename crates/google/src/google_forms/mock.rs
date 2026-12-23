@@ -226,7 +226,7 @@ impl GoogleFormsMock {
 					}),
 				),
 				grid("0a00000e", "How often?", "RADIO"),
-				// as the guide to a grid spells it
+				// as the reference of `Grid` spells it
 				grid("0a00000f", "Which week?", "CHECK_BOX"),
 				ask("0a000010", "Something new", "sketchQuestion", json!({})),
 			],
@@ -555,6 +555,20 @@ async fn its_feed_conforms() {
 		ChangeChecks::new(&scene.mock).feed(&feed).await
 	})
 	.await;
+}
+
+/// By the scopes of `drive.files.list` in Drive's
+/// [discovery document](https://www.googleapis.com/discovery/v1/apis/drive/v3/rest).
+#[beet::test]
+fn lists_forms_under_a_metadata_scope() {
+	let need = GoogleForms::scopes()
+		.into_iter()
+		.find(|need| need.used_by == "forms/list")
+		.unwrap();
+	for scope in ["drive.metadata.readonly", "drive.metadata"] {
+		let scope = format!("https://www.googleapis.com/auth/{scope}");
+		need.is_met(&ScopeSet::parse(&scope)).xpect_true();
+	}
 }
 
 /// A later page may be passed over, and what it asks with it. What an end of a
