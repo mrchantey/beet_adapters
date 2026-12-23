@@ -372,7 +372,11 @@ async fn a_person_is_answered() {
 	MockTransport::new(mock)
 		.run(CHATBOT, |scene| async move {
 			// 1. the thread the example ships, its model scripted
-			let router = scripted_thread(&scene).await?;
+			let router = scene
+				.scripted_thread(include_str!(
+					"../../examples/templates/VendorThread.bsx"
+				))
+				.await?;
 			// 2. a poll from now, then somebody writes
 			let poll = || Request::get("changes/poll");
 			router.exchange(poll()).await.into_result().await?;

@@ -2,7 +2,6 @@
 use super::markup::*;
 use super::number::*;
 use super::types::*;
-use crate::files::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -146,7 +145,7 @@ impl WhatsAppSend {
 			}
 			.into());
 		}
-		let name = MetaFiles::name(&media_type, stem);
+		let name = VendorFile::name(&media_type, stem);
 		// plain is the one text it lists, the name still saying which it is
 		let media_type = match media_type.is_text() {
 			true => MediaType::Text,

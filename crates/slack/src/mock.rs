@@ -883,24 +883,10 @@ async fn a_mention_is_answered() {
 	MockTransport::new(mock)
 		.run(CHATBOT, |scene| async move {
 			// 1. the thread the example ships, its model scripted
-			let tag = scene.feed("posts").await?.tag().clone();
-			let router = tag
-				.with_state::<AncestorQuery<Entity, With<Router>>, _>(
-					|entity, routers| routers.get(entity).unwrap(),
-				)
-				.await?;
-			let package = scene.world().with(PackageStore::get).await?;
-			let thread = include_str!("../examples/templates/VendorThread.bsx")
-				.replace("ModelStreamer{provider:OpenAi}", "MockPostStreamer");
-			package
-				.insert(&fwd_path!("templates/VendorThread.bsx"), thread)
-				.await?;
-			let router = scene.world().entity(router);
-			router
-				.insert(
-					LinkedPackage::compile_documents(&scene.world(), &package)
-						.await?,
-				)
+			let router = scene
+				.scripted_thread(include_str!(
+					"../examples/templates/VendorThread.bsx"
+				))
 				.await?;
 			// 2. a poll from now, then a mention
 			let poll = || Request::get("changes/poll");

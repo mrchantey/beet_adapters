@@ -1,0 +1,31 @@
+<!--
+A chat bot: whoever writes to the bot is answered, each chat, group and topic a
+conversation of its own. Run it through this repo's binary:
+
+    just cli --entry=crates/telegram/examples/chatbot.bsx
+
+`watch=["posts"]` holds a request open that Telegram answers as something is
+said, so no public address is needed. `{PostArrivals}` sends what is said to the
+bot to `changes/posts/telegram/<account>/<thread id>`, where the route mounts the
+conversation, holds it open as `templates/VendorThread.bsx` and sends what the
+agent says back. The conversations and the feed's place are kept under
+`target/telegram`, so each survives a restart.
+
+The token @BotFather gave the bot is `GARDEN_TELEGRAM` and the model's
+`OPENAI_API_KEY`, each read from the launch's environment or the secrets document
+`<Secrets/>` loads (`crates/telegram/examples/secrets.toml`, beside this entry).
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<TelegramAccount bx:ref="garden" name="garden" secret="GARDEN_TELEGRAM"/>
+<FsStore path="target/telegram" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Telegram account=$entity:garden watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

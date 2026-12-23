@@ -4,9 +4,24 @@
 #[cfg(test)]
 beet::test_main!();
 
+mod account;
+mod client;
+mod hook;
+mod link;
+mod markup;
+#[cfg(test)]
+mod mock;
 mod plugin;
+mod posts;
+mod product;
+mod reader;
+mod threads;
+mod types;
 
 /// Exports the most commonly used items.
 pub mod prelude {
+	pub use crate::account::*;
+	pub use crate::client::*;
 	pub use crate::plugin::*;
+	pub use crate::product::*;
 }

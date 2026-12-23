@@ -792,7 +792,11 @@ async fn a_person_is_answered() {
 	MockTransport::new(mock)
 		.with_secret("GARDEN_APP", MetaAppMock::SECRET)
 		.run(CHATBOT, |scene| async move {
-			let router = scripted_thread(&scene).await?;
+			let router = scene
+				.scripted_thread(include_str!(
+					"../../examples/templates/VendorThread.bsx"
+				))
+				.await?;
 			// told twice, as Meta does where an answer was slow
 			for _ in 0..2 {
 				router

@@ -1,0 +1,19 @@
+<!--
+The thread `chatbot.bsx` holds open for each chat, group and topic the bot is
+spoken to in. The route mounts and names it, so a message continues its
+conversation, and says each message in it. A turn ends once the agent answers
+without calling a function, and the next waits for a message.
+-->
+<Thread {Sequence}>
+	<CreateActor name="System" kind="System">
+		<CreatePost text="You are a friendly bot on Telegram. Answer the people in it briefly, in plain markdown."/>
+	</CreateActor>
+	<Repeat>
+		<Sequence>
+			<Entity {UserInput}/>
+			<RepeatWhileFunctionCallOutput>
+				<CreateActor name="Bot" kind="Agent" {ModelStreamer{provider:OpenAi}}/>
+			</RepeatWhileFunctionCallOutput>
+		</Sequence>
+	</Repeat>
+</Thread>

@@ -80,11 +80,8 @@ impl SlackThreads {
 					bytes,
 					file_stem,
 				} => {
-					let stem = file_stem.as_deref().unwrap_or("file");
-					let name = match media_type.extension() {
-						Some(extension) => format!("{stem}.{extension}"),
-						None => stem.to_string(),
-					};
+					let name =
+						VendorFile::name(&media_type, file_stem.as_deref());
 					files.push((name, MediaBytes::new(media_type, bytes)));
 				}
 				_ => bevybail!("Slack is sent a text, a url or a file"),

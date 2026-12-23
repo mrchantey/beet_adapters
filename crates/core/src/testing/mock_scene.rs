@@ -54,6 +54,38 @@ impl MockScene {
 			.await
 	}
 
+	/// The router above its feed of `posts`, holding the thread `markup`, which
+	/// an example ships as `templates/VendorThread.bsx`, its model scripted to
+	/// say again what it was told.
+	///
+	/// # Errors
+	/// Errors where no product in it watches `posts`, or none is in a router.
+	pub async fn scripted_thread(&self, markup: &str) -> Result<AsyncEntity> {
+		let tag = self.feed("posts").await?.tag().clone();
+		let router = tag
+			.with_state::<AncestorQuery<Entity, With<Router>>, _>(
+				|entity, routers| routers.get(entity),
+			)
+			.await??;
+		let package = self.world.with(PackageStore::get).await?;
+		package
+			.insert(
+				&fwd_path!("templates/VendorThread.bsx"),
+				markup.replace(
+					"ModelStreamer{provider:OpenAi}",
+					"MockPostStreamer",
+				),
+			)
+			.await?;
+		let router = self.world.entity(router);
+		router
+			.insert(
+				LinkedPackage::compile_documents(&self.world, &package).await?,
+			)
+			.await?;
+		router.xok()
+	}
+
 	/// The app is no task of its own, since bevy's local pool runs whatever is
 	/// ready before going on, and an app always is.
 	pub(super) async fn run<T, Fut>(

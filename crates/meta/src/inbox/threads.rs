@@ -52,7 +52,7 @@ impl InboxPlatform {
 					bytes,
 					file_stem,
 				} => files.push(InboxSend::File {
-					name: MetaFiles::name(&media_type, file_stem.as_deref()),
+					name: VendorFile::name(&media_type, file_stem.as_deref()),
 					media: MediaBytes::new(media_type, bytes),
 				}),
 				_ => bevybail!("{} is sent no such post", self.name),

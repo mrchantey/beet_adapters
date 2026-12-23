@@ -47,18 +47,6 @@ impl MetaFiles {
 		.xok()
 	}
 
-	/// The name to send a file under, whatever would end it early in a form
-	/// left out.
-	pub fn name(media_type: &MediaType, stem: Option<&str>) -> String {
-		let stem = stem
-			.unwrap_or("file")
-			.replace(|char: char| char.is_control() || char == '"', "_");
-		match media_type.extension() {
-			Some(extension) => format!("{stem}.{extension}"),
-			None => stem,
-		}
-	}
-
 	fn is_known(&self, host: &str) -> bool {
 		self.domain.is_none_or(|domain| {
 			host.strip_suffix(domain)

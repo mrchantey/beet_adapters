@@ -294,28 +294,3 @@ impl MetaAppMock {
 		OK
 	}
 }
-
-/// The router of `scene`, holding `templates/VendorThread.bsx` with its model
-/// scripted to say again what it was told.
-#[cfg(any(feature = "messenger", feature = "whatsapp"))]
-pub(crate) async fn scripted_thread(scene: &MockScene) -> Result<AsyncEntity> {
-	let tag = scene.feed("posts").await?.tag().clone();
-	let router = tag
-		.with_state::<AncestorQuery<Entity, With<Router>>, _>(
-			|entity, routers| routers.get(entity).unwrap(),
-		)
-		.await?;
-	let package = scene.world().with(PackageStore::get).await?;
-	let thread = include_str!("../examples/templates/VendorThread.bsx")
-		.replace("ModelStreamer{provider:OpenAi}", "MockPostStreamer");
-	package
-		.insert(&fwd_path!("templates/VendorThread.bsx"), thread)
-		.await?;
-	let router = scene.world().entity(router);
-	router
-		.insert(
-			LinkedPackage::compile_documents(&scene.world(), &package).await?,
-		)
-		.await?;
-	router.xok()
-}

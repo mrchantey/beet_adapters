@@ -182,6 +182,18 @@ impl VendorThreadAddress {
 }
 
 impl VendorFile {
+	/// The name to send a file under, ie `cat.png`, whatever would end it early
+	/// in a form left out.
+	pub fn name(media_type: &MediaType, stem: Option<&str>) -> String {
+		let stem = stem
+			.unwrap_or("file")
+			.replace(|char: char| char.is_control() || char == '"', "_");
+		match media_type.extension() {
+			Some(extension) => format!("{stem}.{extension}"),
+			None => stem,
+		}
+	}
+
 	/// This file as a `media` post holds it.
 	pub fn entry(&self, bytes: MediaBytes) -> IntoPost {
 		let (read_as, bytes) = bytes.take();

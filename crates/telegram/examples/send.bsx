@@ -1,0 +1,23 @@
+<!--
+A Telegram bot as commands: say something in a chat or a channel, change it and
+take it back. Put the token @BotFather gave the bot in the environment as
+`GARDEN_TELEGRAM` or in the secrets document beside this file, then run it
+through this repo's binary:
+
+    just cli --entry=crates/telegram/examples/send.bsx accounts/check garden
+    just cli --entry=crates/telegram/examples/send.bsx vendor-threads/send --thread=beetmania_news --text="We open at **nine**."
+
+A thread is the username of a channel or a group the bot is in, as here, or the
+number of a chat, which `chatbot.bsx` logs as somebody writes. A person must
+have written to the bot first.
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TelegramAccount bx:ref="garden" name="garden" secret="GARDEN_TELEGRAM"/>
+	<FsStore path="target/telegram" {(JsonTableStore, PackageTableStore)}>
+		<Telegram account=$entity:garden verbs=["vendor-threads", "vendor-threads/send", "vendor-threads/edit", "vendor-threads/delete"]/>
+	</FsStore>
+</Router>
+</CliServer>
