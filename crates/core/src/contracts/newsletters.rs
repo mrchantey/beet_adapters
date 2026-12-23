@@ -100,6 +100,16 @@ pub enum SubscriptionState {
 	Unknown(SmolStr),
 }
 
+/// A subscription that changed, as a feed of `subscriptions` tells it: named by
+/// its audience and a digest of its address, which its body alone holds, as the
+/// arguments of `newsletter/subscription`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChangedSubscription {
+	pub audience: AudienceId,
+	pub email: SmolStr,
+	pub changed: Timestamp,
+}
+
 /// How a person agreed, ie `ticked "news" at checkout`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Reflect)]
 pub struct ConsentEvidence {
@@ -230,16 +240,40 @@ impl NewsletterClient {
 	}
 }
 
+impl AudienceId {
+	/// Names `email` in this audience without showing whose it is, the same in
+	/// either case.
+	fn digest(&self, email: &str) -> Cid {
+		Cid::new(
+			Cid::RAW,
+			format!("{self}/{}", email.to_lowercase()).as_bytes(),
+		)
+	}
+}
+
+impl ModifiedEntry for ChangedSubscription {
+	fn id(&self) -> SmolStr {
+		let Self {
+			audience, email, ..
+		} = self;
+		format!("{audience}:{}", audience.digest(email)).into()
+	}
+	fn modified(&self) -> Timestamp { self.changed }
+	fn body(&self) -> Option<Value> {
+		value!({
+			"audience": self.audience.as_str(),
+			"email": self.email.as_str(),
+		})
+		.xsome()
+	}
+}
+
 impl TableStoreRow for ConsentRecord {
 	fn table_name() -> SmolStr { "consent_record".into() }
 
 	/// The address as a digest, so no key shows whose it is.
 	fn key(&self) -> TableKey {
-		let digest = Cid::new(
-			Cid::RAW,
-			format!("{}/{}", self.audience, self.email.to_lowercase())
-				.as_bytes(),
-		);
+		let digest = self.audience.digest(&self.email);
 		format!("{}:{digest}", self.product).into()
 	}
 }
@@ -580,5 +614,27 @@ mod test {
 		let records = store.table::<ConsentRecord>().get_all().await.unwrap();
 		records.len().xpect_eq(1);
 		records[0].evidence.clone().xpect_eq(evidence);
+	}
+
+	/// A change names nobody but in its body.
+	#[beet::test]
+	fn a_change_shows_no_address() {
+		let changed = |email: &str| ChangedSubscription {
+			audience: AudienceId::parse("news").unwrap(),
+			email: email.into(),
+			changed: Timestamp::from_millis(0),
+		};
+		let ada = changed("Ada@Example.com");
+		ada.id()
+			.xpect_starts_with("news:")
+			.to_lowercase()
+			.xnot()
+			.xpect_contains("ada");
+		ada.id().xpect_eq(changed("ada@example.com").id());
+		ada.id().xpect_not_eq(changed("bea@example.com").id());
+		ada.body().xpect_eq(Some(value!({
+			"audience": "news",
+			"email": "Ada@Example.com",
+		})));
 	}
 }

@@ -1,0 +1,20 @@
+<!--
+The contacts of one Mailchimp audience as commands, and what has changed among
+them. Save a key as `STUDIO_MAILCHIMP` (`crates/mailchimp/README.md`), name your
+own audience below, then run it through this repo's binary:
+
+    just cli --entry=crates/mailchimp/examples/contacts.bsx accounts/tenants studio
+    just cli --entry=crates/mailchimp/examples/contacts.bsx contacts/list
+    just cli --entry=crates/mailchimp/examples/contacts.bsx changes/poll
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<MailchimpAccount bx:ref="mailchimp" name="studio" secret="STUDIO_MAILCHIMP"/>
+	<FsStore path="target/mailchimp" {(JsonTableStore, PackageTableStore)}>
+		<Mailchimp account=$entity:mailchimp audience="News" verbs=["contacts", "contacts/create", "contacts/update"] watch=["contacts", "subscriptions"]/>
+	</FsStore>
+</Router>
+</CliServer>

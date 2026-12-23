@@ -17,9 +17,11 @@ use std::sync::atomic::Ordering;
 ///    past the client's patience answered with it.
 /// 4. [`missing`](Self::missing), [`missing_parent`](Self::missing_parent), and
 ///    a refused scope by [`read`](Self::read).
-/// 5. [`read`](Self::read), [`act`](Self::act): a malformed reply, never quoted.
+/// 5. [`read`](Self::read), [`act`](Self::act), [`settles`](Self::settles): a
+///    malformed reply, never quoted.
 /// 6. [`act`](Self::act): done once for each [`CallToken`].
 /// 7. [`act`](Self::act): a lost reply said to be one, and never repeated.
+///    [`settles`](Self::settles): one harmless to repeat.
 /// 8. [`ability`](Self::ability): what is lacking says so, what is declared
 ///    works.
 /// 9. [`hides_credential`](Self::hides_credential), and every error met by the
@@ -158,8 +160,10 @@ impl ContractChecks {
 			),
 		}
 		// 7. any one of its replies lost
+		let ready = |_| -> Reply { Box::pin(async { OK }) };
+		let fault = MockFault::LoseReply;
 		let lost = self
-			.spoil_each_reply(what, MockFault::LoseReply, &ask, &happened)
+			.spoil_each_reply(what, fault, &ready, &ask, &happened)
 			.await?;
 		match (lost, is_keyed) {
 			(0, false) => bevybail!(
@@ -174,8 +178,33 @@ impl ContractChecks {
 			_ => {}
 		}
 		// 5. any one of its replies malformed
-		self.spoil_each_reply(what, MockFault::Malformed, &ask, &happened)
+		let fault = MockFault::Malformed;
+		self.spoil_each_reply(what, fault, &ready, &ask, &happened)
 			.await?;
+		OK
+	}
+
+	/// Checks 5 and 7 for a method that lands on the same result however often
+	/// it is asked, ie an unsubscribe.
+	///
+	/// `ready` puts in place what the act its number names acts on, unspoiled,
+	/// and `holds` is whether that act has been done, as a read tells.
+	pub async fn settles<T: Send>(
+		&self,
+		what: &str,
+		ready: impl Fn(usize) -> Reply + Send + Sync,
+		ask: impl Fn(usize) -> Reply<T> + Send + Sync,
+		holds: impl Fn(usize) -> Reply<bool> + Send + Sync,
+	) -> Result {
+		let ask = |act, _: CallToken| ask(act);
+		let happened = |act| -> Reply<usize> {
+			let holds = holds(act);
+			Box::pin(async move { usize::from(holds.await?).xok() })
+		};
+		for fault in [MockFault::LoseReply, MockFault::Malformed] {
+			self.spoil_each_reply(what, fault, &ready, &ask, &happened)
+				.await?;
+		}
 		OK
 	}
 
@@ -359,8 +388,8 @@ impl ContractChecks {
 		}
 	}
 
-	/// Do an act once for each request it makes, spoiling the reply to that
-	/// one, and answer how many ended in
+	/// Do an act once for each request it makes, each made `ready` for, spoiling
+	/// the reply to that one, and answer how many ended in
 	/// [`OutcomeUnknown`](ApiFailureKind::OutcomeUnknown).
 	///
 	/// However it ends, an act that is said to be done was done once, one whose
@@ -369,6 +398,7 @@ impl ContractChecks {
 		&self,
 		what: &str,
 		fault: MockFault,
+		ready: &(impl Fn(usize) -> Reply + Send + Sync),
 		ask: &(impl Fn(usize, CallToken) -> Reply<T> + Send + Sync),
 		happened: &(impl Fn(usize) -> Reply<usize> + Send + Sync),
 	) -> Result<usize> {
@@ -377,6 +407,7 @@ impl ContractChecks {
 		let mut unknown = 0;
 		for passed in 0..MOST {
 			let act = self.next_act();
+			self.ok(what, ready(act).await)?;
 			self.mock.fail_after(passed, fault);
 			let answer = ask(act, CallToken::mint()).await;
 			if self.mock.settle_faults().met == 0 {

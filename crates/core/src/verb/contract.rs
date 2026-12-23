@@ -144,12 +144,12 @@ impl Verb {
 	///
 	/// # Errors
 	/// Errors where it gives none.
-	pub(crate) fn argument(request: &Request, name: &str) -> Result<SmolStr> {
+	pub fn argument(request: &Request, name: &str) -> Result<SmolStr> {
 		Self::find_argument(request, name)?
 			.ok_or_else(|| bevyhow!("the call names no `{name}`"))
 	}
 	/// [`argument`](Self::argument), `None` where it gives none.
-	pub(crate) fn find_argument(
+	pub fn find_argument(
 		request: &Request,
 		name: &str,
 	) -> Result<Option<SmolStr>> {

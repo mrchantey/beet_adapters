@@ -56,10 +56,26 @@ impl FeedScope {
 	}
 }
 
+/// What a listing by modified time answers of each item: a [`ModifiedItem`], or
+/// one whose change says more than its id, ie a [`ChangedSubscription`].
+pub trait ModifiedEntry: 'static + Send {
+	/// What names it in a feed.
+	fn id(&self) -> SmolStr;
+	/// When it last changed, by its vendor.
+	fn modified(&self) -> Timestamp;
+	/// JSON, only for what cannot be read again by its id.
+	fn body(&self) -> Option<Value> { None }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModifiedItem {
 	pub id: SmolStr,
 	pub modified: Timestamp,
+}
+
+impl ModifiedEntry for ModifiedItem {
+	fn id(&self) -> SmolStr { self.id.clone() }
+	fn modified(&self) -> Timestamp { self.modified }
 }
 
 impl<F> ModifiedFeed<F> {
@@ -76,13 +92,14 @@ where
 }
 
 /// Has `Lists` where `lists_all`, and `PollsBesideHook`, and never `Removals`.
-impl<F> ChangeFeedProvider for ModifiedFeed<F>
+impl<F, T> ChangeFeedProvider for ModifiedFeed<F>
 where
+	T: ModifiedEntry,
 	F: 'static
 		+ Clone
 		+ Send
 		+ Sync
-		+ Fn(Option<Timestamp>, Option<PageCursor>) -> Reply<Paged<ModifiedItem>>,
+		+ Fn(Option<Timestamp>, Option<PageCursor>) -> Reply<Paged<T>>,
 {
 	fn lacks(&self, ability: ChangeAbility) -> Option<&'static str> {
 		match ability {
@@ -122,12 +139,14 @@ where
 			loop {
 				let answer = ask(Some(since), page).await?;
 				for item in answer.items {
-					newest = newest.max(item.modified);
-					changes.push(Change::changed(
+					newest = newest.max(item.modified());
+					let mut change = Change::changed(
 						resource.clone(),
-						item.id,
-						item.modified.millis(),
-					));
+						item.id(),
+						item.modified().millis(),
+					);
+					change.body = item.body();
+					changes.push(change);
 				}
 				match answer.next {
 					Some(next) => page = Some(next),
@@ -146,7 +165,7 @@ where
 		}
 		let ask = self.ask.clone();
 		Box::pin(
-			async move { ask(None, page).await?.map(|item| item.id).xok() },
+			async move { ask(None, page).await?.map(|item| item.id()).xok() },
 		)
 	}
 }
