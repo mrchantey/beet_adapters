@@ -194,12 +194,14 @@ impl TryFrom<SmolStr> for WireDay {
 	}
 }
 
-/// The guests of a reservation by id, an empty map being written as a list.
+/// The guests of a reservation by id, an empty map being written as a list,
+/// and a list of reservations being let write `null`.
 #[derive(Clone, Deserialize)]
 #[serde(untagged)]
 pub(crate) enum WireGuests {
 	Map(BTreeMap<SmolStr, WireGuest>),
 	Empty([(); 0]),
+	Null(()),
 }
 
 impl Default for WireGuests {
@@ -215,9 +217,9 @@ pub(crate) struct WireGuest {
 	#[serde(rename = "guestCellPhone", default)]
 	cell_phone: Option<SmolStr>,
 	#[serde(rename = "isMainGuest", default)]
-	is_main: bool,
+	is_main: Option<bool>,
 	#[serde(rename = "isAnonymized", default)]
-	is_anonymized: bool,
+	is_anonymized: Option<bool>,
 }
 
 impl WireReservation {
@@ -327,7 +329,7 @@ impl WireReservation {
 		let is_only = guests.len() == 1;
 		let Some((id, guest)) = guests
 			.into_iter()
-			.find(|(_, guest)| guest.is_main || is_only)
+			.find(|(_, guest)| guest.is_main == Some(true) || is_only)
 		else {
 			return Guest {
 				name: filled(self.guest_name),
@@ -336,7 +338,7 @@ impl WireReservation {
 			.xok();
 		};
 		let contact = ContactId::parse(&id)?.xsome();
-		if guest.is_anonymized {
+		if guest.is_anonymized == Some(true) {
 			return Guest {
 				contact,
 				..default()
@@ -379,13 +381,24 @@ impl WireRoom {
 }
 
 /// A reservation as `getReservationsWithRateDetails` lists it, which alone
-/// dates a change in UTC.
+/// dates a change in UTC and tells the rate of each room.
 #[derive(Deserialize)]
 pub(crate) struct WireChangedReservation {
 	#[serde(rename = "reservationID")]
 	pub reservation_id: WireText,
 	#[serde(rename = "dateModifiedUTC")]
 	modified: SmolStr,
+	#[serde(default)]
+	pub rooms: Vec<WireRatedRoom>,
+}
+
+/// A room and the rate it is booked at.
+#[derive(Deserialize)]
+pub(crate) struct WireRatedRoom {
+	#[serde(rename = "subReservationID")]
+	pub sub_reservation_id: WireText,
+	#[serde(rename = "rateID", default)]
+	pub rate_id: Option<WireText>,
 }
 
 impl WireChangedReservation {
@@ -526,7 +539,8 @@ impl WireNight {
 	pub fn is_for_sale(&self) -> bool { !self.blocked && self.rooms > 0 }
 
 	/// A stay of one night or more, and of zero or fewer, are how Cloudbeds
-	/// writes no rule at all.
+	/// writes no rule at all. A price of nothing with no room left may be no
+	/// price set, so it is read as none.
 	pub fn read(&self, currency: Currency) -> Result<Night> {
 		Night {
 			date: self.date.0,
@@ -536,6 +550,7 @@ impl WireNight {
 			},
 			price: self
 				.price
+				.filter(|price| self.rooms > 0 || *price != Decimal::default())
 				.map(|price| price.to_money(currency))
 				.transpose()?,
 			min_nights: self.min_nights.filter(|nights| *nights > 1),
@@ -630,5 +645,34 @@ impl WireRateUpdate {
 					.collect::<Vec<_>>()
 					.join(", ")
 			})
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// Each is nullable in the schema of `getReservations`.
+	#[beet::test]
+	fn reads_null_guests() {
+		for guests in [
+			serde_json::json!(null),
+			serde_json::json!({
+				"1": { "isMainGuest": null, "isAnonymized": null }
+			}),
+		] {
+			serde_json::from_value::<WireReservation>(serde_json::json!({
+				"reservationID": "1",
+				"status": "confirmed",
+				"guestName": "Wren Hill",
+				"guestList": guests,
+			}))
+			.unwrap()
+			.read(None)
+			.unwrap()
+			.guest
+			.name
+			.xpect_eq(Some("Wren Hill".into()));
+		}
 	}
 }

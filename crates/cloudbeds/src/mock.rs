@@ -38,6 +38,12 @@ const SPLIT: usize = 8;
 /// The one of the first of April, and the one taking the last twin.
 const APRIL: usize = MANY + 1;
 const TAKEN: usize = MANY + 2;
+/// The first day no rate is priced for, unless one is written.
+const UNPRICED: (i64, u32, u32) = (2029, 1, 1);
+/// The words of `getRatePlans` for a window holding no priced night, by
+/// [its schema](https://developers.cloudbeds.com/reference/get_getrateplans-2).
+const NO_RATE: &str = "We are sorry but we could not accommodate your request. \
+	No rate found. Please verify roomTypeID or choose fewer number of guests.";
 
 /// A clone is the same property.
 #[derive(Clone)]
@@ -82,6 +88,8 @@ struct MockRoom {
 	adults: u32,
 	children: u32,
 	is_assigned: bool,
+	/// The id of the rate it is booked at.
+	rate: String,
 }
 
 #[derive(Clone)]
@@ -229,6 +237,8 @@ impl MockReservation {
 		});
 		if asked.is("includeGuestsDetails") {
 			body["guestList"] = self.guests();
+			// its schema lets a list hold no flag
+			body["guestList"][self.guest_id()]["isAnonymized"] = Json::Null;
 		}
 		if asked.is("includeAllRooms") {
 			body["rooms"] = self
@@ -328,6 +338,10 @@ impl Default for MockCloudbeds {
 					adults: 2,
 					children: 1,
 					is_assigned: index % 2 == 0,
+					rate: MockProperty::base_rate(match index {
+						TAKEN => TWIN,
+						_ => DOUBLE,
+					}),
 				};
 				MockReservation {
 					status: match index {
@@ -351,6 +365,7 @@ impl Default for MockCloudbeds {
 							start: room.end,
 							end: room.end.add_days(1),
 							is_assigned: false,
+							rate: MockProperty::base_rate(TWIN),
 							..room
 						}],
 						_ => vec![room],
@@ -449,6 +464,15 @@ impl MockProperty {
 			.find(|held| held.0 == room_type)
 			.map(|held| held.2)
 			.ok_or_else(|| refused("Room type not found"))
+	}
+
+	/// The rate a room is priced at where none is named.
+	fn base_rate(room_type: &str) -> String {
+		Self::ROOM_TYPES
+			.iter()
+			.find(|held| held.0 == room_type)
+			.map(|held| held.3[0].0.to_string())
+			.unwrap_or_default()
 	}
 
 	/// How many rooms of a type are left, by the reservations alone.
@@ -647,6 +671,7 @@ impl MockProperty {
 	fn changed(&self, asked: &Asked) -> Answer {
 		const BEHIND: Duration = Duration::from_secs(8 * 60 * 60);
 		let since = asked.find("modifiedFrom");
+		let only = asked.find("reservationID");
 		let rows = self
 			.reservations
 			.iter()
@@ -655,6 +680,7 @@ impl MockProperty {
 					WireChangedReservation::write_time(held.modified - BEHIND);
 				(!held.is_deleted || asked.is("includeDeleted"))
 					&& since.as_ref().is_none_or(|since| local >= *since)
+					&& only.as_ref().is_none_or(|only| *only == held.id)
 			})
 			.map(|held| {
 				json!({
@@ -665,6 +691,11 @@ impl MockProperty {
 					"dateModifiedUTC":
 						WireChangedReservation::write_time(held.modified),
 					"status": held.status,
+					"rooms": held.rooms.iter().map(|room| json!({
+						"roomTypeID": room.room_type,
+						"subReservationID": room.sub_id,
+						"rateID": room.rate,
+					})).collect::<Vec<_>>(),
 				})
 			})
 			.collect();
@@ -678,9 +709,14 @@ impl MockProperty {
 		let mut rooms = Vec::new();
 		for index in asked.entries("rooms", "subReservationID") {
 			let field = |name: &str| format!("rooms[{index}][{name}]");
+			let room_type = asked.need(&field("roomTypeID"))?;
 			rooms.push(MockRoom {
+				// by the schema, its type's base rate where none is sent
+				rate: asked
+					.find(&field("rateID"))
+					.unwrap_or_else(|| Self::base_rate(&room_type)),
 				sub_id: asked.need(&field("subReservationID"))?,
-				room_type: asked.need(&field("roomTypeID"))?,
+				room_type,
 				start: asked.day(&field("checkinDate"))?,
 				end: asked.day(&field("checkoutDate"))?,
 				adults: asked.number(&field("adults"))?,
@@ -738,13 +774,7 @@ impl MockProperty {
 			}
 			let rate = asked
 				.find(&format!("rooms[{index}][roomRateID]"))
-				.or_else(|| {
-					Self::ROOM_TYPES
-						.iter()
-						.find(|held| held.0 == room_type)
-						.map(|held| held.3[0].0.to_string())
-				})
-				.unwrap_or_default();
+				.unwrap_or_else(|| Self::base_rate(&room_type));
 			for day in 0..start.days_until(end) {
 				let night = self.night(&rate, start.add_days(day)).rate;
 				total = Decimal::from_millionths(
@@ -763,6 +793,7 @@ impl MockProperty {
 				children: asked
 					.number(&format!("children[{index}][quantity]"))?,
 				is_assigned: false,
+				rate,
 			});
 		}
 		if rooms.is_empty() {
@@ -808,15 +839,45 @@ impl MockProperty {
 		let (start, end) = (asked.day("startDate")?, asked.day("endDate")?);
 		let room_type = asked.need("roomTypeID")?;
 		let is_detailed = asked.is("detailedRates");
-		Self::units(&room_type)?;
-		let rates = Self::ROOM_TYPES
+		Self::units(&room_type).map_err(|_| refused(NO_RATE))?;
+		let held_rates = Self::ROOM_TYPES
 			.iter()
 			.filter(|held| held.0 == room_type)
 			.flat_map(|held| held.3)
+			.collect::<Vec<_>>();
+		let horizon =
+			Date::from_civil(UNPRICED.0, UNPRICED.1, UNPRICED.2).unwrap();
+		let is_priced = |rate: &str, date: Date| {
+			date < horizon || self.rates.contains_key(&(rate.to_string(), date))
+		};
+		if !held_rates.iter().any(|(id, ..)| {
+			(0..start.days_until(end))
+				.any(|day| is_priced(id, start.add_days(day)))
+		}) {
+			return Err(refused(NO_RATE));
+		}
+		let rates = held_rates
+			.into_iter()
 			.map(|(id, plan, is_derived)| {
 				let nights = (0..start.days_until(end))
-					.map(|day| {
-						let date = start.add_days(day);
+					.map(|day| start.add_days(day))
+					// a plan leaves out a night it has no price for
+					.filter(|date| plan.is_none() || is_priced(id, *date))
+					.map(|date| {
+						// which a base rate lists at nothing, with no room
+						if !is_priced(id, date) {
+							return json!({
+								"date": date.to_string(),
+								"rateBase": 0,
+								"totalRate": 0,
+								"roomsAvailable": 0,
+								"closedToArrival": false,
+								"closedToDeparture": false,
+								"blocked": false,
+								"minLos": 0,
+								"maxLos": 0,
+							});
+						}
 						let night = self.night(id, date);
 						json!({
 							"date": date.to_string(),
@@ -1217,6 +1278,74 @@ mod test {
 					.unwrap_err()
 					.to_string()
 					.xpect_contains("not all for the same nights");
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
+	/// Moved, a room keeps the rate plan it was booked at.
+	#[beet::test]
+	async fn moves_at_its_own_rate() {
+		let mock = MockCloudbeds::default();
+		{
+			let mut property = mock.property();
+			let room = &mut property.reservations[0].rooms[0];
+			room.room_type = LOFT.into();
+			room.rate = "456667".into();
+		}
+		MockTransport::new(mock.clone())
+			.run(&scene(r#"verbs=["bookings"]"#), async move |scene| {
+				scene
+					.handle::<Bookings>()
+					.await?
+					.reschedule(
+						booking(1),
+						EventSpan::Days(nights(2027, 9, 1, 3)),
+					)
+					.await?;
+				OK
+			})
+			.await
+			.unwrap();
+		mock.property().reservations[0].rooms[0]
+			.rate
+			.clone()
+			.xpect_eq("456667".to_string());
+	}
+
+	/// Nights the property has priced none of are not for sale, and are priced
+	/// as any other.
+	#[beet::test]
+	async fn prices_nights_not_yet_priced() {
+		MockTransport::new(MockCloudbeds::default())
+			.run(&scene(r#"verbs=["stays"]"#), async move |scene| {
+				let stays = scene.handle::<Stays>().await?;
+				// 1. a window holding none, which the vendor refuses
+				let far = nights(2029, 6, 1, 2);
+				let held = stays.nights(unit(DOUBLE), far).await?;
+				held.len().xpect_eq(2);
+				held.iter()
+					.all(|night| night.rooms_left == 0 && night.price.is_none())
+					.xpect_true();
+				// 2. one holding the last priced night and the next
+				let edge =
+					stays.nights(unit(DOUBLE), nights(2028, 12, 31, 2)).await?;
+				edge[0].price.xpect_eq(Some(usd(120_90)));
+				edge[1].price.xpect_none();
+				// 3. priced
+				stays
+					.set_nights(vec![NightsUpdate {
+						unit: unit(DOUBLE),
+						nights: far,
+						on_sale: None,
+						price: Some(usd(100_00)),
+						min_nights: None,
+					}])
+					.await?;
+				stays.nights(unit(DOUBLE), far).await?[0]
+					.price
+					.xpect_eq(Some(usd(100_00)));
 				OK
 			})
 			.await

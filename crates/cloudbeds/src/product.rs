@@ -57,7 +57,9 @@ impl Cloudbeds {
 	/// another.
 	const PACE: Pace = Pace {
 		at_once: 1,
+		per_second: 5,
 		per_minute: 150,
+		..Pace::UNLIMITED
 	};
 }
 
@@ -221,4 +223,14 @@ impl CloudbedsProperty {
 
 	/// Shared with a feed, which answers as its product does.
 	pub fn shared(&self) -> Arc<dyn ProductProvider> { Arc::new(self.clone()) }
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// One request at a time still passes five a second where answers are
+	/// quick.
+	#[beet::test]
+	fn paces_each_second() { Cloudbeds::PACE.per_second.xpect_eq(5); }
 }
