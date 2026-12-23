@@ -26,6 +26,7 @@
 mod accounting_suite;
 mod appointments_suite;
 mod bookings_suite;
+mod calendar_suite;
 mod catalog_suite;
 mod change_checks;
 mod contacts_suite;
@@ -47,6 +48,7 @@ mod vendor_threads_suite;
 pub use accounting_suite::*;
 pub use appointments_suite::*;
 pub use bookings_suite::*;
+pub use calendar_suite::*;
 pub use catalog_suite::*;
 pub use change_checks::*;
 pub use contacts_suite::*;

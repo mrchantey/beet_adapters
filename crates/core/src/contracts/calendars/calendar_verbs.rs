@@ -256,12 +256,14 @@ pub(super) async fn describe_new_event(
 		.await?
 		.into_iter()
 		.find(|calendar| calendar.id == input.calendar)
-		.ok_or_else(|| bevyhow!("there is no calendar `{}`", input.calendar))?;
+		.map(|calendar| calendar.name)
+		// one a product takes and does not list, ie google's `primary`
+		.unwrap_or_else(|| input.calendar.to_string().into());
 	format!(
 		"`{}`, {}, in the calendar `{}`",
 		input.event.title,
 		input.event.span.line()?,
-		calendar.name
+		calendar
 	)
 	.xok()
 }

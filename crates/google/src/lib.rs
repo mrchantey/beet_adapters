@@ -5,6 +5,8 @@
 beet::test_main!();
 
 mod account;
+#[cfg(feature = "google_calendar")]
+mod channel;
 #[cfg(feature = "gmail")]
 pub mod gmail;
 #[cfg(feature = "google_calendar")]

@@ -7,11 +7,12 @@ use beet::prelude::*;
 /// | Reason | Kind |
 /// |---|---|
 /// | `rateLimitExceeded`, `userRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
-/// | `dailyLimitExceeded` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | `dailyLimitExceeded`, `quotaExceeded` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | `fullSyncRequired`, `updatedMinTooLongAgo` | [`CursorExpired`](ApiFailureKind::CursorExpired) |
 /// | `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | [`MissingScope`](ApiFailureKind::MissingScope) |
 ///
 /// The camel case ones are of the body's `errors`
-/// ([Handle errors](https://developers.google.com/workspace/gmail/api/guides/handle-errors)),
+/// ([Handle errors](https://developers.google.com/workspace/calendar/api/guides/errors)),
 /// the others of an `ErrorInfo` among its `details`
 /// ([error_reason.proto](https://github.com/googleapis/googleapis/blob/master/google/api/error_reason.proto)).
 #[derive(Debug, Default, Clone, Copy)]
@@ -65,7 +66,12 @@ impl ReplyReader for GoogleReader {
 				| "userRateLimitExceeded"
 				| "RATE_LIMIT_EXCEEDED",
 			) => ApiFailureKind::Throttled,
-			Some("dailyLimitExceeded") => ApiFailureKind::QuotaSpent,
+			Some("dailyLimitExceeded" | "quotaExceeded") => {
+				ApiFailureKind::QuotaSpent
+			}
+			Some("fullSyncRequired" | "updatedMinTooLongAgo") => {
+				ApiFailureKind::CursorExpired
+			}
 			Some("ACCESS_TOKEN_SCOPE_INSUFFICIENT") => {
 				ApiFailureKind::MissingScope
 			}
@@ -105,6 +111,7 @@ mod test {
 			("userRateLimitExceeded", ApiFailureKind::Throttled),
 			("rateLimitExceeded", ApiFailureKind::Throttled),
 			("dailyLimitExceeded", ApiFailureKind::QuotaSpent),
+			("quotaExceeded", ApiFailureKind::QuotaSpent),
 			("domainPolicy", ApiFailureKind::Forbidden),
 		] {
 			let failure = read(
@@ -122,6 +129,24 @@ mod test {
 		read(403, &format!(r#"{{"error":{{"details":{details}}}}}"#))
 			.kind
 			.xpect_eq(ApiFailureKind::MissingScope);
+	}
+
+	/// A `410` is a cursor that lapsed, or an item already deleted.
+	#[beet::test]
+	fn reads_a_410_by_its_reason() {
+		for (reason, kind) in [
+			("fullSyncRequired", ApiFailureKind::CursorExpired),
+			("deleted", ApiFailureKind::NotFound),
+		] {
+			read(
+				410,
+				&format!(
+					r#"{{"error":{{"errors":[{{"reason":"{reason}"}}]}}}}"#
+				),
+			)
+			.kind
+			.xpect_eq(kind);
+		}
 	}
 
 	#[beet::test]

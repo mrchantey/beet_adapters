@@ -14,6 +14,8 @@ impl Plugin for GooglePlugin {
 			.register_type::<GoogleAccount>();
 		#[cfg(feature = "gmail")]
 		app.register_type::<Gmail>();
+		#[cfg(feature = "google_calendar")]
+		app.register_type::<GoogleCalendar>();
 	}
 }
 
@@ -22,15 +24,17 @@ mod test {
 	use super::*;
 
 	/// Every tag and prop of an example resolves.
-	#[cfg(feature = "gmail")]
 	#[beet::test]
 	fn examples_load() {
-		let mut app = App::new();
-		app.add_plugins((BeetPlugins, GooglePlugin));
-		BsxParser::spawn_checked(
-			app.world_mut(),
+		for example in [
+			#[cfg(feature = "gmail")]
 			include_str!("../examples/gmail_mail.bsx"),
-		)
-		.unwrap();
+			#[cfg(feature = "google_calendar")]
+			include_str!("../examples/google_calendar_calendars.bsx"),
+		] {
+			let mut app = App::new();
+			app.add_plugins((BeetPlugins, GooglePlugin));
+			BsxParser::spawn_checked(app.world_mut(), example).unwrap();
+		}
 	}
 }
