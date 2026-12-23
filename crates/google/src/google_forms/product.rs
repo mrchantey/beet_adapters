@@ -44,6 +44,8 @@ impl GoogleForms {
 	const DRIVE_READONLY: &'static str =
 		"https://www.googleapis.com/auth/drive.readonly";
 	const DRIVE_METADATA: &'static str =
+		"https://www.googleapis.com/auth/drive.metadata";
+	const DRIVE_METADATA_READONLY: &'static str =
 		"https://www.googleapis.com/auth/drive.metadata.readonly";
 	/// Only what this app made, or a person opened with it.
 	const DRIVE_FILE: &'static str =
@@ -76,7 +78,8 @@ impl ProductTag for GoogleForms {
 		];
 		[
 			("forms/list", &[
-				&[Self::DRIVE_METADATA] as &[&str],
+				&[Self::DRIVE_METADATA_READONLY] as &[&str],
+				&[Self::DRIVE_METADATA],
 				&[Self::DRIVE_READONLY],
 				&[Self::DRIVE],
 				&[Self::DRIVE_FILE],
@@ -114,6 +117,7 @@ impl ProductTag for GoogleForms {
 			api: mount.paced(api, Pace {
 				at_once: 4,
 				per_minute: 90,
+				..Pace::UNLIMITED
 			})?,
 			drive,
 		};

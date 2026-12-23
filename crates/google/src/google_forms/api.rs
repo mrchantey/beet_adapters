@@ -101,8 +101,9 @@ impl GoogleFormsApi {
 		self.find("get response", Request::get(path)).await
 	}
 
-	/// The forms the account may see, the last opened first
-	/// ([Search for files](https://developers.google.com/workspace/drive/api/guides/search-files)).
+	/// The forms the account may see, the most recent by any of a file's times
+	/// first
+	/// ([files.list](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list)).
 	pub async fn forms(&self, page: Option<PageCursor>) -> Result<FormFiles> {
 		let mut request = Request::get("drive/v3/files")
 			.with_param(

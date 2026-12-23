@@ -81,8 +81,9 @@ pub(super) struct Question {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct ChoiceQuestion {
-	/// `RADIO`, `DROP_DOWN` or `CHECKBOX`, which the guide to a grid spells
-	/// `CHECK_BOX`.
+	/// `RADIO`, `DROP_DOWN` or `CHECKBOX`, which the reference of
+	/// [`Grid`](https://developers.google.com/workspace/forms/api/reference/rest/v1/forms#Grid)
+	/// spells `CHECK_BOX`.
 	#[serde(rename = "type")]
 	pub kind: SmolStr,
 	#[serde(default)]
