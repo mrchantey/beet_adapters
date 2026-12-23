@@ -8,6 +8,7 @@ This crate is not Google's, nor endorsed by it. Google's names say what it works
 |---|---|---|---|
 | `gmail` | [Gmail](src/gmail/README.md) | `mail` | mocked |
 | `google_calendar` | [Google Calendar](src/google_calendar/README.md) | `calendars` | mocked |
+| `google_chat` | [Google Chat](src/google_chat/README.md) | `vendor-threads` | mocked |
 | `google_drive` | [Google Drive](src/google_drive/README.md) | `files` | mocked |
 | `google_forms` | [Google Forms](src/google_forms/README.md) | `forms` | mocked |
 | `google_sheets` | [Google Sheets](src/google_sheets/README.md) | `table` | mocked |

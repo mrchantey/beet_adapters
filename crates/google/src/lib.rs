@@ -21,7 +21,11 @@ pub mod google_forms;
 pub mod google_sheets;
 mod plugin;
 mod reader;
-#[cfg(any(feature = "gmail", feature = "google_drive"))]
+#[cfg(any(
+	feature = "gmail",
+	feature = "google_chat",
+	feature = "google_drive"
+))]
 mod upload;
 #[cfg(feature = "youtube")]
 pub mod youtube;
