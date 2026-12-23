@@ -17,11 +17,12 @@ use std::sync::atomic::Ordering;
 ///    past the client's patience answered with it.
 /// 4. [`missing`](Self::missing), [`missing_parent`](Self::missing_parent), and
 ///    a refused scope by [`read`](Self::read).
-/// 5. [`read`](Self::read), [`act`](Self::act), [`settles`](Self::settles): a
-///    malformed reply, never quoted.
+/// 5. [`read`](Self::read), [`act`](Self::act), [`spoiled`](Self::spoiled),
+///    [`settles`](Self::settles): a malformed reply, never quoted.
 /// 6. [`act`](Self::act): done once for each [`CallToken`].
-/// 7. [`act`](Self::act): a lost reply said to be one, and never repeated.
-///    [`settles`](Self::settles): one harmless to repeat.
+/// 7. [`act`](Self::act), [`spoiled`](Self::spoiled): a lost reply said to be
+///    one, and never repeated. [`settles`](Self::settles): one harmless to
+///    repeat.
 /// 8. [`ability`](Self::ability): what is lacking says so, what is declared
 ///    works.
 /// 9. [`hides_credential`](Self::hides_credential), and every error met by the
@@ -159,6 +160,18 @@ impl ContractChecks {
 				 times"
 			),
 		}
+		self.spoiled(what, is_keyed, ask, happened).await
+	}
+
+	/// Checks 5 and 7 alone, as [`act`](Self::act) has them, for one that asked
+	/// for twice is refused, ie a refund.
+	pub async fn spoiled<T: Send>(
+		&self,
+		what: &str,
+		is_keyed: bool,
+		ask: impl Fn(usize, CallToken) -> Reply<T> + Send + Sync,
+		happened: impl Fn(usize) -> Reply<usize> + Send + Sync,
+	) -> Result {
 		// 7. any one of its replies lost
 		let ready = |_| -> Reply { Box::pin(async { OK }) };
 		let fault = MockFault::LoseReply;

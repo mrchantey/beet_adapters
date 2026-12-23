@@ -1,0 +1,23 @@
+<!--
+The payments of one Stripe account as commands: what was paid, a link to be
+paid at, and a refund for a person to allow. Make a restricted key
+(`crates/stripe/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/stripe/examples/payments.bsx secrets/set SHOP_STRIPE
+    just cli --entry=crates/stripe/examples/payments.bsx payments/list --since=2026-07-01
+    just cli --entry=crates/stripe/examples/payments.bsx payments/get/<payment id>
+    just cli --entry=crates/stripe/examples/payments.bsx changes/poll
+
+The key is kept as `SHOP_STRIPE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<StripeAccount bx:ref="shop" name="shop" secret="SHOP_STRIPE"/>
+	<FsStore path="target/stripe" {(JsonTableStore, PackageTableStore)}>
+		<Stripe account=$entity:shop verbs=["payments", "payments/create-link", "payments/refund", "stripe/payment"] watch=["payments"]/>
+	</FsStore>
+</Router>
+</CliServer>

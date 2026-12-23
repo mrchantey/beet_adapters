@@ -1,0 +1,22 @@
+<!--
+The customers of one Stripe account as commands, and what has changed among
+them. Make a restricted key (`crates/stripe/README.md`), then run it through
+this repo's binary:
+
+    just cli --entry=crates/stripe/examples/contacts.bsx secrets/set SHOP_STRIPE
+    just cli --entry=crates/stripe/examples/contacts.bsx contacts/list
+    just cli --entry=crates/stripe/examples/contacts.bsx changes/poll
+
+The key is kept as `SHOP_STRIPE` in the secrets document beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<StripeAccount bx:ref="shop" name="shop" secret="SHOP_STRIPE"/>
+	<FsStore path="target/stripe" {(JsonTableStore, PackageTableStore)}>
+		<Stripe account=$entity:shop verbs=["contacts", "contacts/create", "contacts/update"] watch=["contacts"]/>
+	</FsStore>
+</Router>
+</CliServer>

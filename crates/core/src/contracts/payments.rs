@@ -36,6 +36,17 @@ pub trait PaymentProvider: ProductProvider {
 		let _ = (refund, token);
 		Unsupported::reply(self, PaymentAbility::Refund)
 	}
+	/// A refund of `payment` by the id its sending answered, needing
+	/// [`PaymentAbility::ReadRefund`]. Called only by [`Payments::refund`],
+	/// where one is asked for again.
+	fn get_refund(
+		&self,
+		payment: PaymentId,
+		refund: SmolStr,
+	) -> Reply<Option<Refund>> {
+		let _ = (payment, refund);
+		Unsupported::reply(self, PaymentAbility::ReadRefund)
+	}
 	/// Called only by [`Payments::create_link`].
 	fn send_link(
 		&self,
@@ -54,6 +65,9 @@ pub enum PaymentAbility {
 	ListByTime,
 	ListByOrder,
 	Refund,
+	/// A refund is read back, so one that failed after it was taken can be asked
+	/// for again.
+	ReadRefund,
 	CreateLink,
 	/// The vendor itself honors the token of a refund. Without it a refund is a
 	/// person's alone.
@@ -180,7 +194,9 @@ impl Payments {
 	/// from all it says.
 	///
 	/// Two asked at once under one decision are one refund, the second answered
-	/// as `Pending`, since no vendor's refund is read back here.
+	/// as the first now stands, or as `Pending` where the vendor's refunds are
+	/// not read back. One that failed since is no refund, so asked for again it
+	/// is sent anew.
 	///
 	/// # Errors
 	/// Errors with a [`CommerceError`] where the payment no longer allows it.
@@ -191,26 +207,56 @@ impl Payments {
 				bevyhow!("there is no payment `{}`", refund.payment)
 			})?;
 		refund.check(&payment)?;
-		let provider = self.provider.clone();
-		let amount = refund.amount;
+		// those sent for this decision that failed, each making the next its own
+		let mut failed = Vec::<SmolStr>::new();
+		loop {
+			let (answer, is_repeat) =
+				self.refund_once(&refund, &failed).await?;
+			if !is_repeat || answer.status != RefundStatus::Failed {
+				return answer.xok();
+			}
+			failed.push(answer.id);
+		}
+	}
+
+	/// The refund sent for this decision after those that `failed`, and whether
+	/// it had been sent before.
+	async fn refund_once(
+		&self,
+		refund: &RefundRequest,
+		failed: &[SmolStr],
+	) -> Result<(Refund, bool)> {
+		let (sender, reader) = (self.provider.clone(), self.provider.clone());
+		let is_read = self.supports(PaymentAbility::ReadRefund);
+		let (sent, asked) = (refund.clone(), refund.clone());
 		CallReceipts::once(
 			self.receipts.as_ref(),
 			"payments/refund",
-			CallToken::derive(&refund)?,
+			CallToken::derive(&(refund, failed))?,
 			refund.clone(),
-			move |token| provider.send_refund(refund, token),
-			|sent| vec![sent.id.clone()],
+			move |token| {
+				let sent = sender.send_refund(sent, token);
+				Box::pin(async move { (sent.await?, false).xok() })
+			},
+			|(sent, _)| vec![sent.id.clone()],
 			move |ids| {
 				Box::pin(async move {
 					let [id] = ids.as_slice() else {
 						bevybail!("the receipt names no refund");
 					};
-					Refund {
+					let found = match is_read {
+						true => {
+							reader.get_refund(asked.payment, id.clone()).await?
+						}
+						false => None,
+					};
+					// one just sent may not be listed yet
+					let held = found.unwrap_or_else(|| Refund {
 						id: id.clone(),
-						amount,
+						amount: asked.amount,
 						status: RefundStatus::Pending,
-					}
-					.xok()
+					});
+					(held, true).xok()
 				})
 			},
 		)
