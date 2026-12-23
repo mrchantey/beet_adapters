@@ -351,23 +351,38 @@ impl CallOutcome {
 				},
 				_ => return None,
 			}
-		} else if let Some(err) = err.downcast_ref::<SharedTablesError>() {
-			match err {
-				SharedTablesError::PartlyWritten { .. } => {
-					UnsettledCall::new(err.to_string())
-				}
-				_ => return None,
-			}
-		} else if let Some(err) = err.downcast_ref::<BevyhowError>() {
-			// words alone say nothing of when it failed
-			UnsettledCall::new(err.message.clone())
-		} else {
+		} else if Self::is_refusal(err) {
 			return None;
+		} else {
+			// words alone say nothing of when it failed, and an answer that
+			// does not read is of an act that was done
+			UnsettledCall::new(err.to_string())
 		};
 		Self::Unsettled {
 			error: Value::from_serde(unsettled).unwrap_or_default(),
 		}
 		.xsome()
+	}
+
+	/// Whether `err` is a contract's own word that an act was not done.
+	fn is_refusal(err: &BevyError) -> bool {
+		if let Some(err) = err.downcast_ref::<SharedTablesError>() {
+			return !matches!(err, SharedTablesError::PartlyWritten { .. });
+		}
+		err.is::<Unsupported>()
+			|| err.is::<VendorAccountError>()
+			|| err.is::<AccountingError>()
+			|| err.is::<BookingError>()
+			|| err.is::<CalendarError>()
+			|| err.is::<CommerceError>()
+			|| err.is::<ContactError>()
+			|| err.is::<FileDriveError>()
+			|| err.is::<MailError>()
+			|| err.is::<NewsletterError>()
+			|| err.is::<SocialRefused>()
+			|| err.is::<StaffError>()
+			|| err.is::<TaskError>()
+			|| err.is::<VendorThreadError>()
 	}
 }
 
@@ -555,6 +570,18 @@ mod test {
 			.unwrap_err();
 		act.ask(Some(&work), token(), "a", None).await.unwrap();
 		act.happened().xpect_eq(2);
+	}
+
+	/// An answer that does not read is of an act that was done, and a contract's
+	/// own error of one that was not.
+	#[beet::test]
+	fn only_a_refusal_proves_nothing_happened() {
+		let unread = serde_json::from_str::<u32>("{}").unwrap_err();
+		CallOutcome::of_error(&unread.into()).is_some().xpect_true();
+		CallOutcome::of_error(&bevyhow!("no")).is_some().xpect_true();
+		CallOutcome::of_error(&AccountingError::HasPayments.into())
+			.is_none()
+			.xpect_true();
 	}
 
 	#[beet::test]

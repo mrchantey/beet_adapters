@@ -285,10 +285,29 @@ impl FileDriveProvider for GoogleDriveFiles {
 			let hold =
 				this.lock.hold(&into, false, DriveLock::lasts(0)).await?;
 			let about = json!({ "name": name });
-			let file = this
+			let file = match this
 				.api
 				.patch("move file", id.as_str(), &about, moved)
-				.await;
+				.await
+			{
+				// a parent added twice is refused, as a move sent again after
+				// its reply was lost does
+				Err(err)
+					if moved.is_some()
+						&& DriveApi::is(&err, ApiFailureKind::Invalid) =>
+				{
+					match this.api.get(id.as_str()).await {
+						Ok(now)
+							if now.parents.first() == Some(&into)
+								&& now.name == name =>
+						{
+							Ok(now)
+						}
+						_ => Err(err),
+					}
+				}
+				file => file,
+			};
 			this.lock.give_up(hold).await;
 			file?.entry()
 		})

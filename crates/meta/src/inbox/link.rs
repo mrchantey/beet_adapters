@@ -175,20 +175,31 @@ impl MetaInbox {
 			.xok()
 	}
 
-	/// The files of one message, asked for again as each address lapses
-	/// ([Message attachments](https://developers.facebook.com/docs/graph-api/reference/message#edges)).
+	/// The files of one message, asked for again as each address lapses, by the
+	/// [message's own field](https://developers.facebook.com/docs/graph-api/reference/message),
+	/// its
+	/// [`attachments` edge](https://developers.facebook.com/docs/graph-api/reference/message/attachments)
+	/// being a Page's alone.
 	pub async fn attachments(
 		&self,
 		message: &str,
 	) -> Result<Vec<InboxAttachment>> {
-		let path = Url::coerce("").push(message).push("attachments");
-		self.conversations
-			.send("list attachments", Request::get(path), Resend::Safe)
+		#[derive(Deserialize)]
+		struct Held {
+			attachments: Option<GraphPage<InboxAttachment>>,
+		}
+		let request = Request::get(Url::coerce("").push(message))
+			.with_param("fields", "attachments");
+		let held = self
+			.conversations
+			.send("list attachments", request, Resend::Safe)
 			.await?
-			.json::<GraphPage<InboxAttachment>>()?
-			.paged(Ok)?
-			.items
-			.xok()
+			.json::<Held>()?;
+		match held.attachments {
+			Some(attachments) => attachments.paged(Ok)?.items,
+			None => Vec::new(),
+		}
+		.xok()
 	}
 
 	// ---- as the contract has them ----

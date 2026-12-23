@@ -41,7 +41,7 @@ impl ShopifyReader {
 	}
 
 	/// When the points a throttled query asked for will be there, by its
-	/// [cost](https://shopify.dev/docs/api/usage/limits#graphql-admin-api-rate-limits).
+	/// [cost](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits).
 	fn retry_at(reply: &Json) -> Option<Timestamp> {
 		let cost = reply.pointer("/extensions/cost")?;
 		let asked = cost.get("requestedQueryCost")?.as_f64()?;

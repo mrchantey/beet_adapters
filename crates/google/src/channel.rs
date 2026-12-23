@@ -220,3 +220,22 @@ impl GoogleChannel {
 		Timestamp::now().millis() / Self::DAY.as_millis() as i64
 	}
 }
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	#[beet::test]
+	fn reads_when_it_lapses() {
+		for expiration in ["\"1426325213000\"", "1426325213000"] {
+			serde_json::from_str::<OpenedChannel>(&format!(
+				r#"{{ "resourceId": "o3hgv1538sdjfh", "expiration": {expiration} }}"#
+			))
+			.unwrap()
+			.expiration
+			.unwrap()
+			.time()
+			.xpect_eq(Some(Timestamp::from_millis(1_426_325_213_000)));
+		}
+	}
+}

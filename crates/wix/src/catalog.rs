@@ -3,8 +3,9 @@
 //! each with an API of its own, and which is asked before anything else.
 //!
 //! A variant is `<product>:<variant>`, Wix's own ids of the first catalog being
-//! the same in every product, and the product's id alone where it has no
-//! options.
+//! the same in every product, and the product's id alone where that catalog's
+//! product has no options. The newer catalog gives every variant an id of its
+//! own, which a line of an order names.
 use crate::product::*;
 use crate::types::*;
 use beet::prelude::*;
@@ -147,7 +148,7 @@ impl WixVariant {
 	/// The id of the one variant of a product without options.
 	const ONLY: &'static str = "00000000-0000-0000-0000-000000000000";
 
-	/// Under its product, or as it where it has the one.
+	/// Under its product, or as its product where `is_only` or Wix names none.
 	pub fn id(
 		product: &str,
 		variant: Option<&str>,
@@ -263,7 +264,6 @@ impl WireProductThree {
 			}
 			.xok()
 		};
-		let is_only = self.options.is_empty();
 		let mut variants = self
 			.variants_info
 			.map(|held| held.variants)
@@ -286,7 +286,7 @@ impl WireProductThree {
 					id: WixVariant::id(
 						&self.id,
 						variant.id.as_deref(),
-						is_only,
+						false,
 					)?,
 					name: WixVariant::name(
 						choices

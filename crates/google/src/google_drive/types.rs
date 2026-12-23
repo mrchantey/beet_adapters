@@ -38,6 +38,9 @@ pub(super) struct DriveFilePage {
 	#[serde(default)]
 	pub files: Vec<DriveFile>,
 	pub next_page_token: Option<SmolStr>,
+	/// Where not every drive was searched.
+	#[serde(default)]
+	pub incomplete_search: bool,
 }
 
 /// `GeneratedIds`.

@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 /// | -2, -1, 1, 2, 131000, 131016, 131057, 133004 | [`Unavailable`](ApiFailureKind::Unavailable) |
 /// | 506 | [`Conflict`](ApiFailureKind::Conflict) |
 /// | 24, 33, 100 with subcode 33 or 2018001 | [`NotFound`](ApiFailureKind::NotFound) |
-/// | 100, 131008, 131009, 131051, 131053, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
+/// | 100, 131008, 131009, 131051, 131053, 1 with subcode 2207057, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
 /// | any other | as its status reads |
 ///
 /// Subcode 33 is what the API answers for an id that is not there, or not the
@@ -72,6 +72,11 @@ impl MetaError {
 	/// Another app owns the conversation (the same page).
 	const NOT_OWNER: u32 = 2534037;
 
+	/// A reel's thumbnail offset is outside its video, which the code alone
+	/// does not say
+	/// ([Instagram error codes](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes)).
+	const THUMB_OFFSET: u32 = 2207057;
+
 	/// Instagram takes the act for spam, however long it is waited
 	/// ([Instagram error codes](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes)).
 	const SPAM: u32 = 2207051;
@@ -99,6 +104,7 @@ impl MetaError {
 			100 if subcode == Self::NOT_OWNER => ApiFailureKind::Forbidden,
 			10 | 200..=299 | 131005 => ApiFailureKind::MissingScope,
 			1 if subcode == Self::NO_ROLE => ApiFailureKind::Forbidden,
+			1 if subcode == Self::THUMB_OFFSET => ApiFailureKind::Invalid,
 			4 if subcode == Self::SPAM => ApiFailureKind::Forbidden,
 			// 25 is an account Instagram restricts
 			3 | 25 | 368 | 551 => ApiFailureKind::Forbidden,
@@ -249,6 +255,7 @@ mod test {
 			(368, None, ApiFailureKind::Forbidden),
 			(1, Some(2853006), ApiFailureKind::Forbidden),
 			(1, None, ApiFailureKind::Unavailable),
+			(1, Some(2207057), ApiFailureKind::Invalid),
 			(80001, None, ApiFailureKind::Throttled),
 			(506, None, ApiFailureKind::Conflict),
 			(100, None, ApiFailureKind::Invalid),

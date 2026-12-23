@@ -361,7 +361,8 @@ impl DriveState {
 	}
 
 	/// Whether `tag` is still one of the item's
-	/// (`api/driveitem-update`, "the eTag (or cTag) provided").
+	/// (`api/driveitem-update`, "the eTag (or cTag) provided"). That a `PUT` of
+	/// content heeds it is assumed.
 	fn meets(&self, id: &str, tag: Option<&str>) -> Result<(), GraphRefusal> {
 		let (own, content) = self.tags(self.item(id)?);
 		match tag.is_none_or(|tag| tag == own || tag == content) {
@@ -550,8 +551,13 @@ impl DriveState {
 			let mut json = self.json(item, false);
 			if self.is_gone(item) {
 				json["deleted"] = json!({"state": "deleted"});
-				if self.is_site {
-					json.as_object_mut().unwrap().remove("name");
+				// "Delete", of each kind of drive under "Remarks"
+				let omitted = match self.is_site {
+					true => ["cTag", "name"],
+					false => ["cTag", "size"],
+				};
+				for field in omitted {
+					json.as_object_mut().unwrap().remove(field);
 				}
 			}
 			json

@@ -648,7 +648,9 @@ impl MockBooks {
 		// by <https://shopify.dev/docs/api/admin-graphql/2026-10#error-handling>,
 		// a server error may follow a change already saved, and by
 		// <https://spec.graphql.org/October2021/#sec-Errors> its field is null
-		if document.is_mutation && core::mem::take(&mut self.breaks_next_write) {
+		if document.is_mutation
+			&& core::mem::take(&mut self.breaks_next_write)
+		{
 			for value in data.as_object_mut().unwrap().values_mut() {
 				*value = Json::Null;
 			}

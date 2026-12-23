@@ -102,14 +102,19 @@ impl WireTransactions {
 					.filter(|refund| refund.status != RefundStatus::Failed)
 					.map_or(0, |refund| refund.amount.minor_units());
 			}
+			// a gift card takes no part back, so says this once all of it is
+			let is_voided_card = payment.status == "VOIDED"
+				&& payment.giftcard_payment_details.is_some();
 			// given back whole, by what keeps no record of it
-			if payment.status == "REFUNDED" && refunded == 0 {
+			if (payment.status == "REFUNDED" || is_voided_card) && refunded == 0
+			{
 				refunded = amount.minor_units();
 			}
 			payments.push(Payment {
 				id: PaymentId::parse(&format!("{}:{}", order.id, payment.id))?,
 				created: payment.created_date.0,
 				status: match payment.status.as_str() {
+					_ if is_voided_card => PaymentStatus::Paid,
 					"APPROVED" | "REFUNDED" | "PARTIALLY_REFUNDED" => {
 						PaymentStatus::Paid
 					}

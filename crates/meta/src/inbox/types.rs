@@ -121,9 +121,9 @@ impl InboxMessage {
 pub(crate) struct InboxAttachment {
 	pub id: SmolStr,
 	pub name: Option<SmolStr>,
-	/// Listed by a message's
+	/// Documented for a Page's
 	/// [`attachments` edge](https://developers.facebook.com/docs/graph-api/reference/message/attachments),
-	/// and not among what the message's own field holds.
+	/// and not among what the message's own field, which is read, lists.
 	pub mime_type: Option<SmolStr>,
 	/// As `mime_type`.
 	pub size: Option<u64>,

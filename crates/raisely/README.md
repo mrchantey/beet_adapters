@@ -28,7 +28,7 @@ A delivery proves itself by holding that secret, and is signed by nothing. So no
 
 ## Its own verb
 
-- `raisely/donation/<uuid>` is one donation with all a payment has no word for: the page it was given on, the donor's message and whether they asked not to be named in public, what it is to be spent on, its tickets and registrations, the regular giving it is one of, why a bank refused it, and the campaign's own public and private fields. It is `null` for no such donation.
+- `raisely/donation/<uuid>` is one donation with all a payment has no word for: the page it was given on, the donor's message and whether they asked not to be named in public, what it is to be spent on (each part of one that is split), its tickets and registrations, the regular giving it is one of, why a bank refused it, and the campaign's own public and private fields. It is `null` for no such donation.
 
 ## Terms worth knowing
 

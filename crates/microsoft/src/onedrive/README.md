@@ -32,12 +32,14 @@ The narrowest that does for a person's own files is asked for, and any wider one
 | `files/get`, `files/list`, `files/find`, `files/search`, `files/read`, watching `files` | `Files.Read` |
 | `files/create`, `files/create-folder`, `files/replace`, `files/trash`, `files/move` | `Files.ReadWrite` |
 
+`changes/register` needs more of a work or school account: Microsoft takes a [subscription to such a drive](https://learn.microsoft.com/en-us/graph/api/subscription-post-subscriptions#permissions), a library among them, only with `Files.Read.All`, so ask for it in the account's own `scopes`. A personal drive takes `Files.Read`.
+
 ## Writing
 
 - **A folder holds one item of a name**, `a.txt` and `A.txt` being the same. A create or a move to a name that is taken is refused.
 - **A write that names a version** is made by Microsoft only while the file is still at it. A file over 250 MB goes up in parts, and its version is checked again before the last of them.
 - **An answer that is lost** is asked for again. A file found under the name afterwards is taken as the one created where it is new and holds the same bytes, and a folder where it is new.
-- Names may not hold `/ \ * < > ? : |`, nor in a library `#` or `%`.
+- Names may not hold `/ \ * < > ? : |`, nor on a work or school account or in a library `#` or `%`. No name begins with `~`, and no folder's ends with `.`.
 
 ## Watching
 

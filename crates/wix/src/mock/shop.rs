@@ -229,6 +229,9 @@ impl MockSite {
 				"price": usd(1_250),
 			})
 		};
+		// https://dev.wix.com/docs/api-reference/business-solutions/stores/catalog-v3/e-commerce-integration
+		// a line names its variant, the one of a product without options too
+		let only = json!({ "options": {}, "variantId": id(VARIANT, 0) });
 		let of = |app: &str, options: Json| {
 			json!({ "catalogItemId": id(PRODUCT, 1), "appId": app,
 				"options": options })
@@ -245,7 +248,8 @@ impl MockSite {
 			"lineItems": [
 				line("Paper 1", of(STORES, blue), 2),
 				line("Paper 0", json!({
-					"catalogItemId": id(PRODUCT, 0), "appId": STORES }), 1),
+					"catalogItemId": id(PRODUCT, 0), "appId": STORES,
+					"options": only }), 1),
 			],
 			"buyerInfo": { "contactId": id(CONTACT, 1),
 				"email": "person1@example.com" },
@@ -423,17 +427,16 @@ impl MockSite {
 			.iter_mut()
 			.find(|held| held["orderId"] == order)
 			.ok_or((404, "ORDER_NOT_FOUND", "There is no such order."))?;
-		let is_there = held["payments"]
-			.as_array()
+		let payment = held["payments"]
+			.as_array_mut()
 			.unwrap()
-			.iter()
-			.any(|payment| payment["id"] == asked["paymentId"]);
-		if !is_there {
-			return Err((
-				404,
-				"PAYMENT_NOT_FOUND",
-				"There is no such payment.",
-			));
+			.iter_mut()
+			.find(|payment| payment["id"] == asked["paymentId"])
+			.ok_or((404, "PAYMENT_NOT_FOUND", "There is no such payment."))?;
+		// https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/orders/order-transactions/list-transactions-for-single-order
+		// a gift card is given back whole, and is then `VOIDED`
+		if payment.get("giftcardPaymentDetails").is_some() {
+			payment["status"] = "VOIDED".into();
 		}
 		let refund = json!({
 			"id": id(REFUND, 9_000 + made),

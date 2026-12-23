@@ -7,7 +7,7 @@ use beet::prelude::*;
 /// | Reason | Kind |
 /// |---|---|
 /// | `rateLimitExceeded`, `userRateLimitExceeded`, `sharingRateLimitExceeded`, `RATE_LIMIT_EXCEEDED` | [`Throttled`](ApiFailureKind::Throttled) |
-/// | `dailyLimitExceeded`, `quotaExceeded` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | `dailyLimitExceeded`, `quotaExceeded`, a [full drive or folder](Self::FULL) | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
 /// | `fullSyncRequired`, `updatedMinTooLongAgo` | [`CursorExpired`](ApiFailureKind::CursorExpired) |
 /// | `ACCESS_TOKEN_SCOPE_INSUFFICIENT` | [`MissingScope`](ApiFailureKind::MissingScope) |
 ///
@@ -22,6 +22,15 @@ use beet::prelude::*;
 pub struct GoogleReader;
 
 impl GoogleReader {
+	/// Where Drive has no room for another file, whoever asks
+	/// ([Handle errors](https://developers.google.com/workspace/drive/api/guides/handle-errors)).
+	const FULL: [&str; 4] = [
+		"storageQuotaExceeded",
+		"numChildrenInNonRootLimitExceeded",
+		"teamDriveFileLimitExceeded",
+		"activeItemCreationLimitExceeded",
+	];
+
 	/// How to send a write that lands on the same result however often it is
 	/// sent, ie another title for one event.
 	///
@@ -86,6 +95,9 @@ impl ReplyReader for GoogleReader {
 			Some("dailyLimitExceeded" | "quotaExceeded") => {
 				ApiFailureKind::QuotaSpent
 			}
+			Some(reason) if Self::FULL.contains(&reason) => {
+				ApiFailureKind::QuotaSpent
+			}
 			Some("fullSyncRequired" | "updatedMinTooLongAgo") => {
 				ApiFailureKind::CursorExpired
 			}
@@ -130,6 +142,8 @@ mod test {
 			("sharingRateLimitExceeded", ApiFailureKind::Throttled),
 			("dailyLimitExceeded", ApiFailureKind::QuotaSpent),
 			("quotaExceeded", ApiFailureKind::QuotaSpent),
+			("storageQuotaExceeded", ApiFailureKind::QuotaSpent),
+			("teamDriveFileLimitExceeded", ApiFailureKind::QuotaSpent),
 			("domainPolicy", ApiFailureKind::Forbidden),
 		] {
 			let failure = read(
