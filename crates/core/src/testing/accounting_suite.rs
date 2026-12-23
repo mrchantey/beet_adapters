@@ -1056,6 +1056,7 @@ pub(super) mod test {
 			let api = mount.paced(api, Pace {
 				at_once: 1,
 				per_minute: 1,
+				..Pace::UNLIMITED
 			})?;
 			mount.contract(AccountingClient::new(OfficeLedger {
 				api: OfficeApi(api),

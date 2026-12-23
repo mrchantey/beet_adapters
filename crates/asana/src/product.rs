@@ -37,6 +37,7 @@ impl Asana {
 	const PACE: Pace = Pace {
 		at_once: 10,
 		per_minute: 150,
+		..Pace::UNLIMITED
 	};
 }
 
