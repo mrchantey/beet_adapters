@@ -65,11 +65,15 @@ impl ProductTag for Messenger {
 	/// By the requirements of the
 	/// [Conversations API](https://developers.facebook.com/documentation/business-messaging/messenger-platform/conversations#before-you-start)
 	/// and the [Message](https://developers.facebook.com/docs/graph-api/reference/message)
-	/// node.
+	/// node. Watching also installs the app on the Page, which needs
+	/// `pages_show_list` too
+	/// ([Page subscribed apps](https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps)).
 	fn scopes() -> Vec<ScopeNeed> {
 		const READ: &str =
 			"pages_manage_metadata pages_read_engagement pages_messaging";
 		const SEND: &str = "pages_messaging";
+		const WATCH: &str = "pages_manage_metadata pages_read_engagement \
+			pages_messaging pages_show_list";
 		[
 			("vendor-threads/list", READ),
 			("vendor-threads/history", READ),
@@ -80,7 +84,7 @@ impl ProductTag for Messenger {
 			),
 			("vendor-threads/send", SEND),
 			("vendor-threads/mark-read", SEND),
-			("watch/posts", READ),
+			("watch/posts", WATCH),
 		]
 		.into_iter()
 		.map(|(used_by, scopes)| ScopeNeed {

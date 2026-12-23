@@ -351,6 +351,21 @@ async fn is_told_at_one_address() {
 	.await;
 }
 
+/// Installing the app on the Page needs `pages_show_list`, by
+/// <https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps>.
+#[beet::test]
+fn watching_names_what_installing_needs() {
+	Messenger::scopes()
+		.into_iter()
+		.find(|need| need.used_by == "watch/posts")
+		.unwrap()
+		.any_of
+		.xpect_eq(vec![ScopeSet::parse(
+			"pages_manage_metadata pages_read_engagement pages_messaging \
+			 pages_show_list",
+		)]);
+}
+
 /// `examples/messenger_chatbot.bsx` with a scripted model: whoever writes is
 /// answered, once.
 #[beet::test(timeout_ms = 10_000)]
