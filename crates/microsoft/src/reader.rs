@@ -8,8 +8,9 @@ use beet::prelude::*;
 /// |---|---|
 /// | `ErrorItemNotFound`, `ErrorInvalidIdMalformed` | [`NotFound`](ApiFailureKind::NotFound) |
 /// | `410`, `syncStateNotFound`, `syncStateInvalid`, `resyncRequired` | [`CursorExpired`](ApiFailureKind::CursorExpired) |
-/// | `TooManyRequests`, `ApplicationThrottled`, `activityLimitReached` | [`Throttled`](ApiFailureKind::Throttled) |
+/// | `509`, `TooManyRequests`, `ApplicationThrottled`, `activityLimitReached` | [`Throttled`](ApiFailureKind::Throttled) |
 /// | `507`, `ErrorQuotaExceeded`, `quotaLimitReached` | [`QuotaSpent`](ApiFailureKind::QuotaSpent) |
+/// | `nameAlreadyExists` | [`Conflict`](ApiFailureKind::Conflict) |
 ///
 /// An error holds errors, each nearer the cause, and the innermost known is the
 /// one read
@@ -72,6 +73,10 @@ impl GraphError {
 			{
 				ApiFailureKind::Conflict
 			}
+			// known, so a detail beneath it does not hide it, a drive's codes
+			// being looked for at every depth
+			// (https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/errors)
+			"nameAlreadyExists" => ApiFailureKind::Conflict,
 			"ErrorQuotaExceeded" | "quotaLimitReached" => {
 				ApiFailureKind::QuotaSpent
 			}
@@ -93,6 +98,8 @@ impl ReplyReader for MicrosoftReader {
 		match status.as_u16() {
 			410 => failure.kind = ApiFailureKind::CursorExpired,
 			507 => failure.kind = ApiFailureKind::QuotaSpent,
+			// an app past its bandwidth, to be asked again later
+			509 => failure.kind = ApiFailureKind::Throttled,
 			_ => {}
 		}
 		let Ok(GraphRefusal { error }) = serde_json::from_slice(body) else {
@@ -151,6 +158,14 @@ mod test {
 		failure.kind.xpect_eq(ApiFailureKind::CursorExpired);
 		failure.code.as_str().xpect_eq("syncStateNotFound");
 		failure.message.as_str().xpect_eq("No.");
+		// one known is found above a detail that is not
+		let failure = read(
+			409,
+			r#"{"error": {"code": "nameAlreadyExists",
+				"innererror": {"code": "accessRestricted"}}}"#,
+		);
+		failure.kind.xpect_eq(ApiFailureKind::Conflict);
+		failure.code.as_str().xpect_eq("nameAlreadyExists");
 		// one it does not know is still told
 		let failure = read(
 			400,
@@ -184,6 +199,7 @@ mod test {
 		read(410, "").kind.xpect_eq(ApiFailureKind::CursorExpired);
 		read(404, "<html>").kind.xpect_eq(ApiFailureKind::NotFound);
 		read(507, "{}").kind.xpect_eq(ApiFailureKind::QuotaSpent);
+		read(509, "{}").kind.xpect_eq(ApiFailureKind::Throttled);
 		MicrosoftReader
 			.read("list", StatusCode::new(202), &HeaderMap::new(), b"")
 			.xpect_none();
