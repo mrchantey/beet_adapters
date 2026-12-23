@@ -843,7 +843,19 @@ impl ZoomState {
 		if !(0..=31).contains(&day("from")?.days_until(day("to")?)) {
 			return Err(ZoomRefusal::INVALID);
 		}
-		Self::page_of(parts, &Self::begun(parts, &self.recordings))
+		let mut found = Self::begun(parts, &self.recordings);
+		// My Notes are listed too, its `type` being `96`, unless left out
+		match parts.get_param("recording_source_type") {
+			Some("cloud_recording_only") => {
+				found.retain(|recording| recording["type"] != "96")
+			}
+			Some("my_notes_recording_only") => {
+				found.retain(|recording| recording["type"] == "96")
+			}
+			None => {}
+			Some(_) => return Err(ZoomRefusal::INVALID),
+		}
+		Self::page_of(parts, &found)
 	}
 
 	fn create_meeting(&mut self, asked: &Json) -> Result<Json, ZoomRefusal> {
@@ -859,13 +871,28 @@ impl ZoomState {
 		if !is_whole {
 			return Err(ZoomRefusal::INVALID);
 		}
+		// "if `start_time` is not specified or is set to a past value, it
+		// defaults to the current time"
+		let now = Timestamp::now();
+		let start_time = match asked["start_time"]
+			.as_str()
+			.and_then(Timestamp::parse_rfc3339)
+		{
+			Some(start) if start >= now => asked["start_time"].clone(),
+			Some(_) => now.format_iso8601_secs().into(),
+			None => return Err(ZoomRefusal::INVALID),
+		};
+		// whoever may schedule for the user is emailed unless said otherwise
+		if asked["settings"]["email_notification"] != false {
+			self.told.push((HttpMethod::Post, "all".to_string()));
+		}
 		let id = 92_674_392_836 + self.meetings.len() as u64;
 		let meeting = json!({
 			"id": id,
 			"uuid": format!("{id}+/a=="),
 			"type": 2,
 			"topic": asked["topic"],
-			"start_time": asked["start_time"],
+			"start_time": start_time,
 			"duration": asked["duration"],
 			"timezone": asked["timezone"],
 			"join_url": format!("https://example.com/j/{id}"),
@@ -1218,6 +1245,10 @@ async fn lists_meetings_and_recordings() {
 			meeting(6, Some("2027-04-10T16:00:00Z")),
 			meeting(7, Some("2027-05-01T00:00:00Z")),
 		];
+		// a note of My Notes, which is no meeting recorded
+		let mut note = meeting(8, Some("2027-02-10T11:00:00Z"));
+		note["type"] = "96".into();
+		state.recordings.push(note);
 	}
 	let tag = r#"verbs=["zoom/meetings", "zoom/recordings"]"#;
 	with_scene(&mock, tag, |scene| async move {
@@ -1282,13 +1313,17 @@ async fn schedules_a_meeting_once() {
 	};
 	let input = |title: &str, token: Option<&str>| ZoomCreateMeetingInput {
 		title: title.into(),
-		span: span("2027-03-01T09:00", "2027-03-01T09:45"),
+		span: span("2099-03-01T09:00", "2099-03-01T09:45"),
 		token: token.map(SmolStr::new),
 	};
 	let one = input("Standup", Some("one meeting"));
 	let another = input("Standup", None);
 	let long = ZoomCreateMeetingInput {
-		span: span("2027-03-01T09:00", "2027-03-03T09:00"),
+		span: span("2099-03-01T09:00", "2099-03-03T09:00"),
+		..another.clone()
+	};
+	let past = ZoomCreateMeetingInput {
+		span: span("2020-03-02T09:00", "2020-03-02T09:45"),
 		..another.clone()
 	};
 	let tag = r#"verbs=["zoom/create-meeting"]"#;
@@ -1311,7 +1346,9 @@ async fn schedules_a_meeting_once() {
 		zoom.state().meetings.len().xpect_eq(2);
 		(found["id"] == made["id"]).xpect_false();
 		ask(&scene, create(&long)).await.xpect_err();
+		ask(&scene, create(&past)).await.xpect_err();
 		zoom.state().meetings.len().xpect_eq(2);
+		zoom.state().told.len().xpect_eq(0);
 		OK
 	})
 	.await;

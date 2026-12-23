@@ -57,8 +57,8 @@ pub async fn ZoomRecordings(
 	MediaBytes::serialize(MediaType::Json, &recordings)
 }
 
-/// Schedule a meeting for the user to host, answering how to join it. Nobody is
-/// told of it.
+/// Schedule a meeting for the user to host at a time to come, answering how to
+/// join it. Nobody is told of it.
 #[action(route)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
@@ -88,7 +88,7 @@ pub async fn ZoomCreateMeeting(
 #[serde(deny_unknown_fields)]
 pub struct ZoomCreateMeetingInput {
 	pub title: String,
-	/// Whole minutes, a day at most.
+	/// Whole minutes, a day at most, beginning after now.
 	pub span: TimeSpan,
 	/// Names this act, so asking again schedules one meeting. Minted where left
 	/// out.
@@ -212,6 +212,8 @@ impl ZoomClient {
 		let mut request = Request::get("users/me/recordings")
 			.with_param("from", &first.to_string())
 			.with_param("to", &last.to_string())
+			// else the notes of My Notes are listed among them
+			.with_param("recording_source_type", "cloud_recording_only")
 			.with_param("page_size", Self::MOST);
 		if !token.is_empty() {
 			request = request.with_param("next_page_token", token);
@@ -273,9 +275,9 @@ impl ZoomClient {
 	/// before are known, so where a reply is lost the only new one is it.
 	///
 	/// # Errors
-	/// Errors where `span` is not of whole minutes up to a day, and with
-	/// [`ApiFailureKind::OutcomeUnknown`] where no reply came and the meetings
-	/// do not tell.
+	/// Errors where `span` has begun or is not of whole minutes up to a day,
+	/// and with [`ApiFailureKind::OutcomeUnknown`] where no reply came and the
+	/// meetings do not tell.
 	pub fn create_meeting(
 		&self,
 		receipts: &CallReceipts,
@@ -329,7 +331,7 @@ impl ZoomClient {
 		title: String,
 		span: TimeSpan,
 	) -> Result<ZoomMeeting> {
-		// 1. a length Zoom takes
+		// 1. a time and a length Zoom takes
 		let during = span.range();
 		let millis = during.until.millis() - during.since.millis();
 		let minutes = millis / 60_000;
@@ -337,6 +339,10 @@ impl ZoomClient {
 			bevybail!(
 				"a meeting lasts whole minutes, one at least and a day at most"
 			);
+		}
+		// one said to start in the past is made to start now instead
+		if during.since < Timestamp::now() {
+			bevybail!("a meeting is scheduled for a time to come");
 		}
 		// 2. those there are already
 		let before = self.alike(&title, during).await?;
@@ -348,6 +354,8 @@ impl ZoomClient {
 				"start_time": during.since.format_iso8601_secs(),
 				"duration": minutes,
 				"timezone": span.start.zone.to_string(),
+				// else those who may schedule for the user are emailed
+				"settings": { "email_notification": false },
 			}))?;
 		let created = self
 			.send::<WireMeeting>("create meeting", request, Resend::Once {

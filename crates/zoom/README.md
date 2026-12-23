@@ -45,7 +45,7 @@ These are the calendars of [Zoom's own calendar service](https://developers.zoom
 
 - `zoom/meetings --since=2026-12-24 --until=2026-12-31` lists the meetings the user hosts, each with its number, title, time and where to join it. One that repeats at no fixed time is in no range, so it is left out.
 - `zoom/recordings --since=2026-12-01 --until=2026-12-24` lists the meetings recorded to Zoom's cloud, which takes a paid plan, each with where its recording is seen. Zoom gives a month at a time and the adapter as long as is asked for, so a page may be empty with more to come. A recording's passcode is never told.
-- `zoom/create-meeting` schedules one from a JSON body, ie `{"title": "Standup", "span": {..}, "token": "monday"}`, and answers how to join it. It lasts whole minutes, a day at most, and nobody is told of it. The link its host starts it by is never told, being as good as a password.
+- `zoom/create-meeting` schedules one from a JSON body, ie `{"title": "Standup", "span": {..}, "token": "monday"}`, and answers how to join it. It begins after now, Zoom moving one of the past to the present, lasts whole minutes, a day at most, and nobody is told of it. The link its host starts it by is never told, being as good as a password.
 
 A meeting scheduled here is not put in a calendar by the adapter. Zoom allows a free account 100 meetings made or changed in a day.
 
@@ -53,7 +53,7 @@ A meeting scheduled here is not put in a calendar by the adapter. Zoom allows a 
 
 `watch=["calendar-events"]` polls each calendar named in `calendars`, every five minutes or as `every` says. A series is one event, and an occurrence that differs from it another. One deleted is told of as removed. Starting reads the list of the whole calendar once, Zoom having no word for now.
 
-Zoom pushes changes too, to an address set up by hand in the app's own page, which this adapter does not read.
+Zoom pushes changes too, to a public address registered for the app or down a [WebSocket](https://developers.zoom.us/docs/api/websockets/) opened with the app's client secret, neither of which this adapter reads.
 
 ## Limits
 
