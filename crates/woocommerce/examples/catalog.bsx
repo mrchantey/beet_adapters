@@ -1,0 +1,25 @@
+<!--
+The catalog of one WooCommerce shop as commands: what is on offer, in which
+variants, at what price, and how many there are. Make a key pair in the shop
+(`crates/woocommerce/README.md`), name both below, then run it through this
+repo's binary:
+
+    just cli --entry=crates/woocommerce/examples/catalog.bsx secrets/set SHOP_WOOCOMMERCE
+    just cli --entry=crates/woocommerce/examples/catalog.bsx catalog/list
+    just cli --entry=crates/woocommerce/examples/catalog.bsx woocommerce/stock/<variant id>
+    just cli --entry=crates/woocommerce/examples/catalog.bsx changes/poll
+
+The consumer secret is kept as `SHOP_WOOCOMMERCE` in the secrets document
+beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<WooCommerceAccount bx:ref="shop" name="shop" site="https://shop.example.com" key="ck_your_consumer_key" secret="SHOP_WOOCOMMERCE"/>
+	<FsStore path="target/woocommerce" {(JsonTableStore, PackageTableStore)}>
+		<WooCommerce account=$entity:shop verbs=["catalog", "woocommerce/stock"] watch=["catalog"]/>
+	</FsStore>
+</Router>
+</CliServer>

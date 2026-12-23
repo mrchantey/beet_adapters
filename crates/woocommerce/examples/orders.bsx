@@ -1,0 +1,25 @@
+<!--
+The orders of one WooCommerce shop as commands: what was bought, how it was
+paid, and a refund for a person to allow. Make a key pair in the shop
+(`crates/woocommerce/README.md`), name both below, then run it through this
+repo's binary:
+
+    just cli --entry=crates/woocommerce/examples/orders.bsx secrets/set SHOP_WOOCOMMERCE
+    just cli --entry=crates/woocommerce/examples/orders.bsx orders/list --since=2026-12-01
+    just cli --entry=crates/woocommerce/examples/orders.bsx payments/list --order=<order id>
+    just cli --entry=crates/woocommerce/examples/orders.bsx changes/poll
+
+The consumer secret is kept as `SHOP_WOOCOMMERCE` in the secrets document
+beside this file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<WooCommerceAccount bx:ref="shop" name="shop" site="https://shop.example.com" key="ck_your_consumer_key" secret="SHOP_WOOCOMMERCE"/>
+	<FsStore path="target/woocommerce" {(JsonTableStore, PackageTableStore)}>
+		<WooCommerce account=$entity:shop verbs=["orders", "payments", "payments/refund"] watch=["orders", "payments"]/>
+	</FsStore>
+</Router>
+</CliServer>
