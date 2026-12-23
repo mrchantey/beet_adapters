@@ -1,0 +1,16 @@
+<!--
+A Facebook Page's posts as commands. Put the Page's own token, which this
+crate's README says how to get, in the environment as `GARDEN_PAGE` or in the
+secrets document beside this file, then run it through this repo's binary:
+
+    just cli --entry=crates/meta/examples/facebook_pages_social.bsx accounts/check garden
+    just cli --entry=crates/meta/examples/facebook_pages_social.bsx social/list
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_PAGE"/>
+	<FacebookPages account=$entity:garden verbs=["social", "social/publish"]/>
+</Router>
+</CliServer>

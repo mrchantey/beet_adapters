@@ -20,6 +20,7 @@
 //! - [`MockTransport`]: stands in for the network, meeting a request with a
 //!   [`MockFault`] on demand.
 //! - [`MockScene`]: a scene running over it, every account signed in.
+//! - [`MockFiles`]: a file at a public url, for a vendor that fetches it.
 //! - [`ContractSuite`]: a contract's suite, written with [`ContractChecks`].
 //! - [`ChangeChecks`]: the same for a feed and a hook.
 mod accounting_suite;
@@ -30,10 +31,12 @@ mod contacts_suite;
 mod contract_checks;
 mod contract_suite;
 mod mail_suite;
+mod mock_files;
 mod mock_scene;
 mod mock_secrets;
 mod mock_transport;
 mod newsletter_suite;
+mod social_suite;
 mod stays_suite;
 mod task_suite;
 mod vendor_mock;
@@ -47,10 +50,12 @@ pub use contacts_suite::*;
 pub use contract_checks::*;
 pub use contract_suite::*;
 pub use mail_suite::*;
+pub use mock_files::*;
 pub use mock_scene::*;
 use mock_secrets::*;
 pub use mock_transport::*;
 pub use newsletter_suite::*;
+pub use social_suite::*;
 pub use stays_suite::*;
 pub use task_suite::*;
 pub use vendor_mock::*;

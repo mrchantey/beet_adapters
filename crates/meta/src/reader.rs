@@ -1,0 +1,223 @@
+//! [`MetaReader`], what a refusal of Meta's means.
+use beet::prelude::*;
+use std::collections::BTreeMap;
+
+/// Reads a refusal of the Graph API by the code in its body, no page saying
+/// which status comes with which
+/// ([Handle errors](https://developers.facebook.com/docs/graph-api/guides/error-handling)).
+///
+/// | Code | Kind |
+/// |---|---|
+/// | 102, 104, 190 | [`Unauthorized`](ApiFailureKind::Unauthorized) |
+/// | 10, 200 to 299 | [`MissingScope`](ApiFailureKind::MissingScope) |
+/// | 3, 368, 1 with subcode 2853006 | [`Forbidden`](ApiFailureKind::Forbidden) |
+/// | 4, 17, 32, 341, 613, 80000 to 80014 | [`Throttled`](ApiFailureKind::Throttled) |
+/// | 1, 2 | [`Unavailable`](ApiFailureKind::Unavailable) |
+/// | 506 | [`Conflict`](ApiFailureKind::Conflict) |
+/// | 100 with subcode 33 | [`NotFound`](ApiFailureKind::NotFound) |
+/// | 100, 200 with subcode 2069030, 2069031 or 2069033 | [`Invalid`](ApiFailureKind::Invalid) |
+/// | any other | as its status reads |
+///
+/// Subcode 33 is what the API answers for an id that is not there, or not the
+/// token's to see, and is on no page.
+///
+/// A failure's code is the two together, ie `100/33`, or the code alone.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct MetaReader;
+
+/// What a refusal's body holds.
+#[derive(Deserialize)]
+struct MetaRefusal {
+	error: MetaError,
+}
+
+#[derive(Deserialize)]
+struct MetaError {
+	#[serde(default)]
+	message: String,
+	code: Option<u32>,
+	error_subcode: Option<u32>,
+	/// What to show a person, more exact than the message where there is one.
+	error_user_msg: Option<String>,
+}
+
+/// One use of a business, in the header beside each of its replies.
+#[derive(Deserialize)]
+struct MetaUsage {
+	/// Whole minutes until it may be asked again, zero where it may be now.
+	#[serde(default)]
+	estimated_time_to_regain_access: u64,
+}
+
+impl MetaError {
+	/// The unsupported endpoints, fields and features a permission code is
+	/// given to ([Pages error codes](https://developers.facebook.com/documentation/pages-api/error-codes)).
+	const UNSUPPORTED: [u32; 3] = [2069030, 2069031, 2069033];
+	/// The person behind the token may not see what was asked for (the same
+	/// page).
+	const NO_ROLE: u32 = 2853006;
+
+	/// `None` for a code its status explains.
+	fn kind(&self) -> Option<ApiFailureKind> {
+		let subcode = self.error_subcode.unwrap_or_default();
+		match self.code? {
+			102 | 104 | 190 => ApiFailureKind::Unauthorized,
+			200 if Self::UNSUPPORTED.contains(&subcode) => {
+				ApiFailureKind::Invalid
+			}
+			10 | 200..=299 => ApiFailureKind::MissingScope,
+			1 if subcode == Self::NO_ROLE => ApiFailureKind::Forbidden,
+			3 | 368 => ApiFailureKind::Forbidden,
+			4 | 17 | 32 | 341 | 613 | 80000..=80014 => {
+				ApiFailureKind::Throttled
+			}
+			1 | 2 => ApiFailureKind::Unavailable,
+			506 => ApiFailureKind::Conflict,
+			100 if subcode == 33 => ApiFailureKind::NotFound,
+			100 => ApiFailureKind::Invalid,
+			_ => return None,
+		}
+		.xsome()
+	}
+
+	fn code(&self) -> SmolStr {
+		match (self.code, self.error_subcode) {
+			(None, _) => default(),
+			(Some(code), None) => format!("{code}").into(),
+			(Some(code), Some(subcode)) => format!("{code}/{subcode}").into(),
+		}
+	}
+
+	fn message(self) -> String {
+		match self.error_user_msg {
+			Some(message) if !message.is_empty() => message,
+			_ => self.message,
+		}
+	}
+}
+
+impl MetaReader {
+	/// When to ask again, by the longest wait of a business's uses
+	/// ([Rate limits](https://developers.facebook.com/docs/graph-api/overview/rate-limiting#headers-2)).
+	/// `None` for a limit of the app's own, whose header names no time.
+	fn retry_at(headers: &HeaderMap) -> Option<Timestamp> {
+		let usage = headers.first_raw("x-business-use-case-usage")?;
+		let minutes =
+			serde_json::from_str::<BTreeMap<SmolStr, Vec<MetaUsage>>>(usage)
+				.ok()?
+				.into_values()
+				.flatten()
+				.map(|usage| usage.estimated_time_to_regain_access)
+				.max()
+				.filter(|minutes| *minutes > 0)?;
+		(Timestamp::now() + Duration::from_secs(minutes * 60)).xsome()
+	}
+}
+
+impl ReplyReader for MetaReader {
+	fn read(
+		&self,
+		action: &str,
+		status: StatusCode,
+		headers: &HeaderMap,
+		body: &[u8],
+	) -> Option<ApiFailure> {
+		let mut failure = StatusReader.read(action, status, headers, body)?;
+		let Ok(MetaRefusal { error }) = serde_json::from_slice(body) else {
+			return Some(failure);
+		};
+		failure.kind = error.kind().unwrap_or(failure.kind);
+		failure.code = error.code();
+		if failure.kind == ApiFailureKind::Throttled {
+			failure.retry_at = Self::retry_at(headers).or(failure.retry_at);
+		}
+		let message = error.message();
+		if !message.is_empty() {
+			failure.message = message;
+		}
+		Some(failure)
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	fn read(
+		code: u32,
+		subcode: Option<u32>,
+		usage: Option<&str>,
+	) -> ApiFailure {
+		let mut headers = HeaderMap::new();
+		if let Some(usage) = usage {
+			headers.set_raw("X-Business-Use-Case-Usage", usage);
+		}
+		let body = serde_json::json!({"error": {
+			"message": "No.", "type": "OAuthException", "code": code,
+			"error_subcode": subcode, "fbtrace_id": "EJplcsCHuLu",
+		}});
+		MetaReader
+			.read(
+				"get post",
+				StatusCode::BAD_REQUEST,
+				&headers,
+				body.to_string().as_bytes(),
+			)
+			.unwrap()
+	}
+
+	/// One status is many things, which the code tells apart.
+	#[beet::test]
+	fn reads_by_code() {
+		for (code, subcode, kind) in [
+			(190, Some(463), ApiFailureKind::Unauthorized),
+			(10, None, ApiFailureKind::MissingScope),
+			(283, None, ApiFailureKind::MissingScope),
+			(200, Some(2069030), ApiFailureKind::Invalid),
+			(368, None, ApiFailureKind::Forbidden),
+			(1, Some(2853006), ApiFailureKind::Forbidden),
+			(1, None, ApiFailureKind::Unavailable),
+			(80001, None, ApiFailureKind::Throttled),
+			(506, None, ApiFailureKind::Conflict),
+			(100, None, ApiFailureKind::Invalid),
+			(100, Some(33), ApiFailureKind::NotFound),
+			// on no page, so as a `400` reads
+			(324, None, ApiFailureKind::Invalid),
+		] {
+			read(code, subcode, None).kind.xpect_eq(kind);
+		}
+		let failure = read(100, Some(33), None);
+		failure.code.xpect_eq("100/33");
+		failure.message.xpect_eq("No.");
+	}
+
+	#[beet::test]
+	fn waits_as_long_as_a_business_must() {
+		let usage = |minutes: u32| {
+			format!(
+				r#"{{"66782684": [{{"type": "pages", "call_count": 100,
+				"total_cputime": 20, "total_time": 20,
+				"estimated_time_to_regain_access": {minutes}}}]}}"#
+			)
+		};
+		let wait = read(80001, None, Some(&usage(19)))
+			.retry_at
+			.unwrap()
+			.millis() - Timestamp::now().millis();
+		(18 * 60_000..=19 * 60_000).contains(&wait).xpect_true();
+		read(80001, None, Some(&usage(0))).retry_at.xpect_none();
+		read(4, None, None).retry_at.xpect_none();
+	}
+
+	#[beet::test]
+	fn falls_back_to_the_status() {
+		let read = |status| {
+			MetaReader.read("get post", status, &HeaderMap::new(), b"<html>")
+		};
+		read(StatusCode::NOT_FOUND)
+			.unwrap()
+			.kind
+			.xpect_eq(ApiFailureKind::NotFound);
+		read(StatusCode::OK).xpect_none();
+	}
+}
