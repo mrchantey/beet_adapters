@@ -123,6 +123,11 @@ impl PaymentProvider for WooCommerceShop {
 				"a refund is sent under no key, and one whose gateway did not \
 				 answer in time leaves no trace in the shop",
 			),
+			PaymentAbility::KeepsRefunds => Some(
+				"a shop lets go of a refund its gateway turned away, as of one \
+				 a person removed, and says not which. Look at the gateway the \
+				 order was paid by, and give back there what is still owed",
+			),
 			PaymentAbility::ListByTime
 			| PaymentAbility::ListByOrder
 			| PaymentAbility::Refund
@@ -205,8 +210,6 @@ impl PaymentProvider for WooCommerceShop {
 		})
 	}
 
-	/// One removed since gives nothing back, as the shop counts it, and may be
-	/// asked for again.
 	fn get_refund(
 		&self,
 		payment: PaymentId,
@@ -218,28 +221,28 @@ impl PaymentProvider for WooCommerceShop {
 				return None.xok();
 			};
 			let currency = order.currency()?;
-			let found = match WireId::read(&refund) {
-				Some(id) => {
-					let request = Request::get(format!(
-						"orders/{}/refunds/{id}",
-						order.id
-					))
+			let Some(id) = WireId::read(&refund) else {
+				return None.xok();
+			};
+			let request =
+				Request::get(format!("orders/{}/refunds/{id}", order.id))
 					.with_param("_fields", "id,amount,refunded_payment")
 					.with_param("dp", WireMoney::PLACES);
-					this.find::<WireRefund>("get refund", request).await?
-				}
-				None => None,
-			};
-			match found {
-				Some(found) => found.read(currency)?,
-				None => Refund {
-					id: refund,
-					amount: Money::from_minor_units(0, currency),
-					status: RefundStatus::Failed,
-				},
-			}
-			.xsome()
-			.xok()
+			this.find::<WireRefund>("get refund", request)
+				.await?
+				.map(|found| found.read(currency))
+				.transpose()
+		})
+	}
+
+	fn held_refunds(&self, payment: PaymentId) -> Reply<Vec<SmolStr>> {
+		let this = self.clone();
+		Box::pin(async move {
+			this.order(payment.as_str())
+				.await?
+				.ok_or_else(|| Self::no_order("list refunds"))?
+				.refund_ids()
+				.xok()
 		})
 	}
 }

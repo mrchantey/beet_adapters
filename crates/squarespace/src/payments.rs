@@ -130,6 +130,7 @@ impl PaymentProvider for SquarespaceClient {
 			PaymentAbility::ListByTime | PaymentAbility::ListByOrder => None,
 			PaymentAbility::Refund
 			| PaymentAbility::ReadRefund
+			| PaymentAbility::KeepsRefunds
 			| PaymentAbility::Keyed => Some(
 				"no call gives money back: a person does in the site's orders \
 				 panel, and what they gave back is read",

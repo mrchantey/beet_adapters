@@ -47,6 +47,13 @@ pub trait PaymentProvider: ProductProvider {
 		let _ = (payment, refund);
 		Unsupported::reply(self, PaymentAbility::ReadRefund)
 	}
+	/// The ids of every refund of `payment` held now, asked of a product that
+	/// lacks [`PaymentAbility::KeepsRefunds`]. Called only by
+	/// [`Payments::refund`].
+	fn held_refunds(&self, payment: PaymentId) -> Reply<Vec<SmolStr>> {
+		let _ = payment;
+		Unsupported::reply(self, PaymentAbility::ReadRefund)
+	}
 	/// Called only by [`Payments::create_link`].
 	fn send_link(
 		&self,
@@ -68,6 +75,10 @@ pub enum PaymentAbility {
 	/// A refund is read back, so one that failed after it was taken can be asked
 	/// for again.
 	ReadRefund,
+	/// A refund stays for good, one that failed too. Without it one that has
+	/// gone may have paid the buyer or not, so nothing more is sent toward its
+	/// payment, and what was tried says where to look.
+	KeepsRefunds,
 	CreateLink,
 	/// The vendor itself honors the token of a refund. Without it a refund is a
 	/// person's alone.
@@ -174,6 +185,9 @@ contract_handle! {
 }
 
 impl Payments {
+	/// The act a refund's receipt is of.
+	const REFUND: &'static str = "payments/refund";
+
 	/// [`PaymentProvider::list`].
 	pub fn list(
 		&self,
@@ -199,7 +213,9 @@ impl Payments {
 	/// is sent anew.
 	///
 	/// # Errors
-	/// Errors with a [`CommerceError`] where the payment no longer allows it.
+	/// Errors with a [`CommerceError`] where the payment no longer allows it, and
+	/// with [`ApiFailureKind::OutcomeUnknown`], nothing being sent, where the
+	/// vendor holds one sent before no longer.
 	pub async fn refund(&self, refund: RefundRequest) -> Result<Refund> {
 		self.require(PaymentAbility::Refund)?;
 		let payment =
@@ -207,6 +223,7 @@ impl Payments {
 				bevyhow!("there is no payment `{}`", refund.payment)
 			})?;
 		refund.check(&payment)?;
+		self.check_held(&refund.payment).await?;
 		// those sent for this decision that failed, each making the next its own
 		let mut failed = Vec::<SmolStr>::new();
 		loop {
@@ -219,6 +236,43 @@ impl Payments {
 		}
 	}
 
+	/// Refuse a payment one of whose refunds has gone, where that says nothing
+	/// of what became of it.
+	async fn check_held(&self, payment: &PaymentId) -> Result {
+		let (Some(tried), Some(receipts)) = (
+			self.provider.lacks(PaymentAbility::KeepsRefunds),
+			&self.receipts,
+		) else {
+			return OK;
+		};
+		let sent = receipts.about(payment.as_str()).made(Self::REFUND).await?;
+		if sent.is_empty() {
+			return OK;
+		}
+		let held = self.provider.held_refunds(payment.clone()).await?;
+		match sent.iter().find(|sent| !held.contains(sent)) {
+			Some(gone) => {
+				Self::vanished(self.provider.id(), gone, tried).xmap(Err)
+			}
+			None => OK,
+		}
+	}
+
+	fn vanished(product: &str, refund: &str, tried: &'static str) -> BevyError {
+		ApiError {
+			product: product.into(),
+			action: Self::REFUND.into(),
+			failure: ApiFailure::new(
+				ApiFailureKind::OutcomeUnknown,
+				format!(
+					"the refund `{refund}` was sent and is gone, and nothing \
+					 more is sent toward its payment: {tried}"
+				),
+			),
+		}
+		.into()
+	}
+
 	/// The refund sent for this decision after those that `failed`, and whether
 	/// it had been sent before.
 	async fn refund_once(
@@ -228,10 +282,14 @@ impl Payments {
 	) -> Result<(Refund, bool)> {
 		let (sender, reader) = (self.provider.clone(), self.provider.clone());
 		let is_read = self.supports(PaymentAbility::ReadRefund);
+		let forgets = self.provider.lacks(PaymentAbility::KeepsRefunds);
 		let (sent, asked) = (refund.clone(), refund.clone());
 		CallReceipts::once(
-			self.receipts.as_ref(),
-			"payments/refund",
+			self.receipts
+				.as_ref()
+				.map(|receipts| receipts.about(refund.payment.as_str()))
+				.as_ref(),
+			Self::REFUND,
 			CallToken::derive(&(refund, failed))?,
 			refund.clone(),
 			move |token| {
@@ -250,6 +308,11 @@ impl Payments {
 						}
 						false => None,
 					};
+					if let (true, None, Some(tried)) =
+						(is_read, &found, forgets)
+					{
+						return Err(Self::vanished(reader.id(), id, tried));
+					}
 					// one just sent may not be listed yet
 					let held = found.unwrap_or_else(|| Refund {
 						id: id.clone(),

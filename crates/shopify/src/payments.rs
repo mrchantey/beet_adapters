@@ -461,6 +461,7 @@ impl PaymentProvider for ShopifyClient {
 			PaymentAbility::ListByOrder
 			| PaymentAbility::Refund
 			| PaymentAbility::ReadRefund
+			| PaymentAbility::KeepsRefunds
 			| PaymentAbility::Keyed => None,
 		}
 	}

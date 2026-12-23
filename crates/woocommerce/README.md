@@ -47,6 +47,7 @@ Each feed is polled every five minutes and `contacts` every hour, or as `every` 
 
 - `payments/create-link`: a shop is paid at its checkout, whose link is of an order made first.
 - A repeated `payments/refund` that is known for one. A refund is a person's alone, and one whose answer was lost is looked for at the gateway, since the shop forgets a refund its gateway did not answer.
+- What became of a refund the shop no longer holds. It lets go of one its gateway turned away, as of one a person removed, and does not say which, so its outcome is unknown and the buyer may have the money.
 - `contacts/updated`: customers are listed by id, name or the day they registered. The `contacts` feed reads every one of them instead.
 - A repeated `contacts/create` that is known for one. An address is one account's alone, so the repeat is refused as taken.
 - A customer's display name, which is refused, and one without an email, which every account needs.
@@ -57,6 +58,7 @@ Each feed is polled every five minutes and `contacts` every hour, or as `every` 
 - An order says it was paid whatever mode its gateway was in, so one bought with a test card is told from no other.
 - `payments/refund` gives the money back through the gateway the order was paid by, and is refused, with nothing sent, for one that cannot. It restocks nothing. The shop may mail the buyer, as it does for any refund.
 - A refund recorded by hand counts as given back, as the shop counts it, and one removed from the shop does not.
+- Once a refund sent from here is gone from the shop, no more is sent toward its order for a year, neither the same again nor another, and `payments/refund` says to look at the gateway. What is still owed is given back there.
 - An order in the trash is in no list, and is read by its id as canceled.
 - `contacts/list` holds those with an account of the role `customer`. Who bought as a guest is on the order alone. `contacts/find` finds an account of any role.
 - `contacts/create` makes an account, and the shop may mail its owner.

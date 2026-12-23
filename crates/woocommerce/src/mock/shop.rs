@@ -51,6 +51,8 @@ pub struct MockOrder {
 	pub lines: Vec<(String, u64, u64, u64)>,
 	/// An id, cents, and whether its gateway gave them back.
 	pub refunds: Vec<(u64, i64, bool)>,
+	/// The cents its gateway sent the buyer, whatever was removed since.
+	pub paid_back: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -479,6 +481,7 @@ impl Default for MockWooCommerce {
 						10 => vec![(9_010, 5_000, true)],
 						_ => Vec::new(),
 					},
+					paid_back: 0,
 				}
 			})
 			.collect::<Vec<_>>()
@@ -568,8 +571,9 @@ impl MockWooCommerce {
 }
 
 impl MockShop {
-	/// As a gateway does that hears a refund it took was turned away.
-	pub fn fail_refund(&mut self, id: &str) {
+	/// As a gateway does that hears a refund it took was turned away, and as a
+	/// person may once it was paid.
+	pub fn remove_refund(&mut self, id: &str) {
 		let id = id.parse::<u64>().unwrap();
 		for order in &mut self.orders {
 			order.refunds.retain(|(refund, ..)| *refund != id);
@@ -668,6 +672,9 @@ impl MockShop {
 			);
 		}
 		order.refunds.push((refund, cents, is_paid_back));
+		if is_paid_back {
+			order.paid_back += cents;
+		}
 		if order.remaining() == 0 {
 			order.status = "refunded".into();
 		}
