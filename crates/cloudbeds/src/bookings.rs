@@ -92,7 +92,8 @@ impl BookingProvider for CloudbedsProperty {
 		})
 	}
 
-	/// Every room moves together, each priced anew at its rate.
+	/// Every room moves together, each priced anew at the rate it was booked
+	/// at, which unnamed would become its type's base rate.
 	fn reschedule(&self, booking: BookingId, to: EventSpan) -> Reply<Booking> {
 		let this = self.clone();
 		Box::pin(async move {
@@ -130,8 +131,15 @@ impl BookingProvider for CloudbedsProperty {
 				}
 			}
 			// 2. each room whole, since one is sent so or not at all
+			let rates = this.room_rates(action, &booking).await?;
 			let mut fields = Vec::new();
 			for (index, room) in rooms.iter().enumerate() {
+				let Some(rate) = rates.get(&room.sub_reservation_id) else {
+					return Err(refused(
+						"Cloudbeds names no rate for a room of it, and moved \
+						 so it would be priced at the base rate",
+					));
+				};
 				for (name, value) in [
 					("subReservationID", room.sub_reservation_id.0.clone()),
 					("roomTypeID", room.room_type_id.0.clone()),
@@ -139,6 +147,7 @@ impl BookingProvider for CloudbedsProperty {
 					("checkoutDate", last.add_days(1).to_string().into()),
 					("adults", room.adults.0.clone()),
 					("children", room.children.0.clone()),
+					("rateID", rate.0.clone()),
 				] {
 					fields.push((
 						format!("rooms[{index}][{name}]"),
@@ -213,6 +222,28 @@ impl CloudbedsProperty {
 			}
 			Err(err) => Err(err),
 		}
+	}
+
+	/// The rate each room is booked at, by its sub reservation, which
+	/// `getReservation` does not tell.
+	async fn room_rates(
+		&self,
+		action: &'static str,
+		booking: &BookingId,
+	) -> Result<HashMap<WireText, WireText>> {
+		let request = Request::get("getReservationsWithRateDetails")
+			.with_param("propertyID", &self.property_id().await?)
+			.with_param("reservationID", booking.as_str());
+		self.read::<WireList<WireChangedReservation>>(action, request)
+			.await?
+			.data
+			.into_iter()
+			.filter(|held| held.reservation_id.0 == booking.as_str())
+			.flat_map(|held| held.rooms)
+			.filter_map(|room| Some((room.sub_reservation_id, room.rate_id?)))
+			.filter(|(_, rate)| !rate.0.is_empty())
+			.collect::<HashMap<_, _>>()
+			.xok()
 	}
 
 	/// The reservation an act is of, an error where there is none.

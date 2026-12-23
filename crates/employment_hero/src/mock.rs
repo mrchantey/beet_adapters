@@ -947,8 +947,9 @@ impl VendorMock for MockEmploymentHero {
 		})
 	}
 
-	/// By the errors page, which says of a limit no more than to wait for its
-	/// window to pass.
+	/// By the errors page, which answers a limit with `429` and says to wait
+	/// for its window to pass. It names no header, so `retry-after` stands in
+	/// for the window.
 	fn refuse(&self, _: &Request, refusal: MockRefusal) -> Option<Response> {
 		match refusal {
 			MockRefusal::LapsedToken => {
@@ -965,10 +966,17 @@ impl VendorMock for MockEmploymentHero {
 					StatusCode::SERVICE_UNAVAILABLE,
 				));
 			}
-			// one tells no time to wait until, and there is no quota nor cursor
-			MockRefusal::Throttled { .. }
-			| MockRefusal::QuotaSpent
-			| MockRefusal::CursorExpired => return None,
+			MockRefusal::Throttled { wait } => {
+				return Refused(429, "You have exceeded the rate limit")
+					.response()
+					.with_header(
+						"retry-after",
+						&wait.as_secs_f64().ceil().to_string(),
+					)
+					.xsome();
+			}
+			// there is no quota nor cursor
+			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => return None,
 		}
 		.response()
 		.xsome()

@@ -45,7 +45,7 @@ Reservations are polled every five minutes, or as `every` says. To hear at once,
 ## Terms worth knowing
 
 - Its [terms](https://developers.cloudbeds.com/docs/terms-and-conditions) forbid replicating or competing with a core Cloudbeds product, and storing its content for longer than the use agreed to needs.
-- A property is allowed five requests a second, and a key that goes past it often may be suspended. The adapter asks one thing at a time.
+- A property is allowed five requests a second, and a key that goes past it often may be suspended. The adapter asks one thing at a time, and no more than five a second.
 
 ## What it lacks
 
@@ -62,7 +62,8 @@ Reservations are polled every five minutes, or as `every` says. To hear at once,
 - `stays/book` needs the guest's first and last name, and their `home`, a country and postcode, which Cloudbeds' schema has as required. Guests are shared between several rooms evenly.
 - Nights are taken off sale by their rate's own `blocked`, never by a count. While another plan still sells the same rooms, that is refused, naming the plan to close first.
 - Nights are written in Cloudbeds' own time. The adapter looks for a few seconds, then answers `Pending`: read the nights to know. A price that Cloudbeds leaves as it was is named as refused.
-- `bookings/reschedule` prices the stay anew at its rate.
+- `bookings/reschedule` prices the stay anew at the rate each room was booked at. A room Cloudbeds names no rate for is not moved.
+- A night the property has set no price for is answered as not for sale, with no price. `stays/set-nights` prices it, finding its rate among those of the year ahead.
 - The reason of `bookings/cancel` is kept as a note on the reservation. The guest is written to only where the notice says so.
 - `bookings/list` gives no totals, which Cloudbeds leaves out of a list. `bookings/get` has it.
 - A feed is not told of everything: by Cloudbeds' own account some changes move no modified time.

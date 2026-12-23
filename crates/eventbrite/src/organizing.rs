@@ -205,7 +205,8 @@ impl EventbriteClient {
 	/// success.
 	///
 	/// # Errors
-	/// Errors with [`ApiFailureKind::Conflict`] for one with orders.
+	/// Errors with [`ApiFailureKind::Conflict`] for one with orders, unless it
+	/// is a paid one over and paid out.
 	pub async fn unpublish(
 		&self,
 		event: TicketedEventId,

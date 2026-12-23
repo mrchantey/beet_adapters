@@ -100,7 +100,7 @@ pub async fn EventbritePublish(
 }
 
 /// Take an event from the public, a draft again. Eventbrite refuses one that
-/// has orders.
+/// has orders, unless it is a paid one over and paid out.
 #[action(route)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]

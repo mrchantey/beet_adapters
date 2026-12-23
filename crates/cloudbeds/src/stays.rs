@@ -167,7 +167,9 @@ impl StayProvider for CloudbedsProperty {
 }
 
 impl CloudbedsProperty {
-	/// Every rate of a unit, night by night.
+	/// Every rate of a unit, night by night. A window holding no priced night
+	/// is refused or answered with none, so its rates are then found in the
+	/// year ahead, with no nights of their own.
 	async fn rates(
 		&self,
 		action: &'static str,
@@ -175,12 +177,40 @@ impl CloudbedsProperty {
 		nights: DateRange,
 	) -> Result<Vec<WireRate>> {
 		let (first, last) = nights.to_days()?;
+		// to the day they leave
+		match self.ask_rates(action, unit, first, last.add_days(1)).await {
+			Ok(rates) if !rates.is_empty() => return rates.xok(),
+			Err(err) if !Self::is_unpriced(&err) => return Err(err),
+			_ => {}
+		}
+		let today = Date::today();
+		let mut rates = self
+			.ask_rates(action, unit, today, today.add_days(365))
+			.await?;
+		for rate in &mut rates {
+			rate.nights = None;
+		}
+		rates.xok()
+	}
+
+	/// Whether `getRatePlans` refused a window for holding no priced night.
+	fn is_unpriced(err: &BevyError) -> bool {
+		err.downcast_ref::<ApiError>()
+			.is_some_and(|err| err.failure.message.contains("No rate found"))
+	}
+
+	async fn ask_rates(
+		&self,
+		action: &'static str,
+		unit: &UnitId,
+		arrival: Date,
+		departure: Date,
+	) -> Result<Vec<WireRate>> {
 		let request = Request::get("getRatePlans")
 			.with_param("propertyIDs", &self.property_id().await?)
 			.with_param("roomTypeID", unit.as_str())
-			.with_param("startDate", &first.to_string())
-			// the day they leave
-			.with_param("endDate", &last.add_days(1).to_string())
+			.with_param("startDate", &arrival.to_string())
+			.with_param("endDate", &departure.to_string())
 			.with_param("detailedRates", "true");
 		let rates = self.read::<WireList<WireRate>>(action, request).await?;
 		rates.data.xok()

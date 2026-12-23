@@ -55,8 +55,8 @@ impl EmploymentHero {
 	/// of 20 a second and 100 a minute.
 	const PACE: Pace = Pace {
 		at_once: 10,
+		per_second: 20,
 		per_minute: 100,
-		..Pace::UNLIMITED
 	};
 }
 
@@ -231,4 +231,16 @@ impl EmploymentHeroRoster {
 
 	/// Shared with a feed, which answers as its product does.
 	pub fn shared(&self) -> Arc<dyn ProductProvider> { Arc::new(self.clone()) }
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// Both published limits are kept, by the second and by the minute.
+	#[beet::test]
+	fn paces_by_both_limits() {
+		EmploymentHero::PACE.per_second.xpect_eq(20);
+		EmploymentHero::PACE.per_minute.xpect_eq(100);
+	}
 }

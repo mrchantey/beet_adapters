@@ -45,9 +45,8 @@ impl VendorAccountProvider for EmploymentHeroAccount {
 	/// whose access tokens last a quarter of an hour and whose refresh tokens
 	/// have no end.
 	///
-	/// The guide names a grant's type in the address of the token's request,
-	/// and its secrets in the form: all of it is sent in the form, as
-	/// [RFC 6749](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.3) has it.
+	/// It reads the grant in the address of a token's request, and the
+	/// application, the code and its verifier in the form.
 	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
 		SignIn::Person {
 			client: OAuthClient {
@@ -78,7 +77,10 @@ impl VendorAccountProvider for EmploymentHeroAccount {
 				json_body: false,
 				placement: KeyPlacement::Bearer,
 				facts: default(),
-				dialect: default(),
+				dialect: OAuthDialect {
+					token_params: &["grant_type", "redirect_uri", "refresh_token"],
+					..default()
+				},
 			},
 			methods: vec![SignInMethod::Loopback, SignInMethod::PastedRedirect],
 			// they are the application's own, chosen as it is registered
