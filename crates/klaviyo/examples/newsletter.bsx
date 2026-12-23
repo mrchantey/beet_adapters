@@ -1,0 +1,23 @@
+<!--
+The newsletters of one Klaviyo account as commands: who is subscribed, how the
+last campaign did, and one sent once a person allows it. Save a key as
+`STUDIO_KLAVIYO` (`crates/klaviyo/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/klaviyo/examples/newsletter.bsx newsletter/audiences
+    just cli --entry=crates/klaviyo/examples/newsletter.bsx newsletter/campaigns
+    just cli --entry=crates/klaviyo/examples/newsletter.bsx newsletter/campaign-report/<campaign id>
+    just cli --entry=crates/klaviyo/examples/newsletter.bsx klaviyo/send-campaign/<campaign id>
+
+How each person agreed is kept beneath `target/klaviyo`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<KlaviyoAccount bx:ref="klaviyo" name="studio" secret="STUDIO_KLAVIYO"/>
+	<FsStore path="target/klaviyo" {(JsonTableStore, PackageTableStore)}>
+		<Klaviyo account=$entity:klaviyo verbs=["newsletter", "newsletter/subscribe", "newsletter/unsubscribe", "klaviyo/send-campaign"]/>
+	</FsStore>
+</Router>
+</CliServer>
