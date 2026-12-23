@@ -27,7 +27,7 @@ A service is an event type, and a booking is one invitee's place at a meeting, i
 | `bookings/cancel` | `scheduled_events:write` |
 | `appointments/{services,slots}` | `event_types:read` |
 | `appointments/book` | `event_types:read` and `scheduled_events:write` |
-| `changes/register` | `webhooks:read` and `webhooks:write` |
+| `changes/register`, asked for by `watch=["bookings"]` | `webhooks:read` and `webhooks:write` |
 
 ### Webhooks
 
@@ -36,7 +36,7 @@ Bookings are polled every ten minutes, or as `every` says. To hear at once, serv
 ## Terms worth knowing
 
 - Its [developer policy](https://calendly.com/legal/developer-policy) forbids replicating or replacing the experience of Calendly itself. A personal token is for one's own use, never shared.
-- A person is allowed 500 requests a minute on a paid plan and 50 on the free one, and new bookings 100 and 5 a day.
+- A person is allowed 500 requests a minute on a paid plan and 50 on the free one. New bookings are held to 10 a minute, 50 an hour and 100 a day on a paid plan below Enterprise, 500 a minute on Enterprise, and 5 a day on the free plan and a trial.
 
 ## What it lacks
 
