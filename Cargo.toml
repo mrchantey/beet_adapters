@@ -8,7 +8,8 @@ repository = "https://github.com/mrchantey/beet_adapters"
 license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
-beet_adapter_core = { path = "crates/beet_adapter_core", version = "0.1.0" }
+beet_adapters_core = { path = "crates/core", version = "0.1.0" }
+beet_adapters_discord = { path = "crates/discord", version = "0.1.0" }
 # The local beet checkout, the facade rather than the individual crates so
 # `#[action]`/`#[template]` expansions (which emit `beet::` paths) resolve. One
 # feature set for every crate here, so beet compiles once.
@@ -18,8 +19,19 @@ beet = { path = "../beet", default-features = false, features = [
 	"libm",
 	"serde",
 	"json",
+	"rand",
 	"router",
+	"thread",
+	# a gateway's websocket and a rest api's https
+	"tungstenite",
+	"ureq",
+	"rustls-tls",
 ] }
+async-lock = "3"
+extend = "1"
+rand = { version = "0.10", features = ["std", "thread_rng"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [package]
 name = "beet_adapters"
@@ -32,22 +44,35 @@ license.workspace = true
 # An adapter is a feature named for its product, never its company.
 [features]
 default = []
+discord = ["dep:beet_adapters_discord"]
+
 # This repo's own beet binary: `BeetPlugins` + `AdaptersPlugin` + `LaunchPlugin`,
 # so `main.bsx` resolves the types defined here. Off by default so a library
 # consumer never links the runner; the `[[bin]]` below requires it, which is
 # what makes a flagless `cargo run` fail with cargo's own guidance. `launch` is
 # the entry loader (`router` + `scene`), the rest its `--help` render.
 cli = [
+	# a source entry compiles into its package record before it loads
+	"beet/compile",
 	"beet/scene",
 	"beet/serde_plain",
 	"beet/markdown",
 	"beet/style",
 	"beet/template",
+	# `<Secrets/>`: an adapter's tokens and keys
+	"beet/vault",
+	# a store in a directory, ie the thread store of
+	# `crates/discord/examples/chatbot.bsx`
+	"beet/fs",
 ]
+# An entry deploying itself as a Lightsail box, ie
+# `crates/discord/examples/chatbot_deploy.bsx`
+deploy = ["cli", "beet/deploy", "beet/lightsail_block"]
 
 [dependencies]
 beet = { workspace = true }
-beet_adapter_core = { workspace = true }
+beet_adapters_core = { workspace = true }
+beet_adapters_discord = { workspace = true, optional = true }
 
 [dev-dependencies]
 beet = { workspace = true, features = ["testing"] }

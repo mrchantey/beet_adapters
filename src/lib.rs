@@ -4,12 +4,16 @@
 #[cfg(test)]
 beet::test_main!();
 
-pub use beet_adapter_core as adapter_core;
+pub use beet_adapters_core as core;
+#[cfg(feature = "discord")]
+pub use beet_adapters_discord as discord;
 
 mod plugin;
 
 /// Exports the most commonly used items.
 pub mod prelude {
-	pub use crate::adapter_core::prelude::*;
+	pub use crate::core::prelude::*;
+	#[cfg(feature = "discord")]
+	pub use crate::discord::prelude::*;
 	pub use crate::plugin::*;
 }

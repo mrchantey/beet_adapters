@@ -10,10 +10,11 @@ default:
 	@just --list
 
 #     just cli --help
+#     just cli --entry=crates/discord/examples/command_demo.bsx
 #
-# This repo's beet cli: the stock runner plus `AdaptersPlugin`, serving `main.bsx`.
+# This repo's beet cli: the stock runner plus every adapter, serving `main.bsx`.
 cli *args:
-	cargo run --features=cli -- {{args}}
+	cargo run --all-features -- {{args}}
 
 # Format every workspace member with the pinned nightly. Never `cargo fmt`.
 fmt *args:
@@ -27,10 +28,10 @@ fmt *args:
 	members=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name | "-p " + .')
 	cargo +{{ fmt-toolchain }} fmt $members {{ args }}
 
-# The native suite of every crate (the beet harness; pass `--snap` to update snapshots).
+# The native suite of every crate, every example scene loaded among it (the beet harness; pass `--snap` to update snapshots).
 test *args:
-	cargo test --workspace {{args}}
+	cargo test --workspace --all-features {{args}}
 
-# One crate's native suite, ie `just test-crate beet_adapter_core`.
+# One crate's native suite, ie `just test-crate beet_adapters_discord`.
 test-crate name *args:
-	cargo test -p {{name}} {{args}}
+	cargo test -p {{name}} --all-features {{args}}

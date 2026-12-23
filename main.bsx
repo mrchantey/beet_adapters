@@ -1,11 +1,13 @@
 <!--
 beet_adapters's entry: `just cli` discovers it, builds it, and the root's
 `CallOnReady` calls it with the process request, dispatching down into the
-router. A route naming a type defined in this crate resolves because the binary
-links `AdaptersPlugin`; the stock `beet` cannot, hence the `<RequireCfg>`.
+router. A route naming an adapter's type resolves because the binary links
+`AdaptersPlugin`; the stock `beet` cannot, hence the `<RequireCfg>`.
 The `CliServer` is strict: a flag no command takes is refused rather than ignored.
+The adapters' examples are each an entry of its own:
 
     just cli --help
+    just cli --entry=crates/discord/examples/command_demo.bsx
 -->
 <CliServer {CallOnReady}>
 <Router {(RequestLogger, HelpHandler)}>

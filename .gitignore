@@ -9,6 +9,8 @@ target
 **/.beet/pds.lock
 # what each file last synced at, a source directory's own (`beet pull`)
 **/.beet/sync
+# the binaries a deploy entry builds into its package, `runtime/<name>/<platform>/`
+crates/*/examples/runtime
 .env
 dump.*
 out.txt

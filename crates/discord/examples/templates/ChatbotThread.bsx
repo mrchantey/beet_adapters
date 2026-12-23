@@ -1,0 +1,13 @@
+<!--
+The thread `chatbot.bsx` and `chatbot_deploy.bsx` build for each message,
+mounting one thread per channel in the table store around their route, so a
+message continues its channel's conversation. The message is the route's,
+never the template's.
+-->
+<Thread {(Sequence, MountThreadStore{path:"discord/{channel}"})}>
+	<CreateActor name="System" kind="System">
+		<CreatePost text="You are a friendly bot in a Discord channel. Each message opens with its author's name. Answer briefly, in plain markdown."/>
+	</CreateActor>
+	<CreateActor name="Channel" kind="User"/>
+	<CreateActor name="Bot" kind="Agent" {ModelStreamer{provider:OpenAi}}/>
+</Thread>

@@ -1,0 +1,40 @@
+[package]
+name = "beet_adapters_discord"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Discord as a beet server: messages and commands are requests to a router"
+
+[dependencies]
+beet = { workspace = true }
+# the wire types of the gateway and the rest api
+twilight-model = "0.17"
+serde = { workspace = true }
+serde_json = { workspace = true }
+extend = { workspace = true }
+# the rest client's rate limiter, shared between clones
+async-lock = { workspace = true }
+# a backoff's jitter and `examples/command_demo.bsx`'s `roll`
+rand = { workspace = true }
+
+[dev-dependencies]
+# the tests load every example scene, the deploy's among them, so they take
+# what the root's `cli` and `deploy` features give the binary that runs them
+beet = { workspace = true, features = [
+	"testing",
+	"compile",
+	"scene",
+	"serde_plain",
+	"markdown",
+	"style",
+	"template",
+	"vault",
+	"fs",
+	"deploy",
+	"lightsail_block",
+] }
+
+# the beet harness main is `beet::test_main!()` in `lib.rs`
+[lib]
+harness = false

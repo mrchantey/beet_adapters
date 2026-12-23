@@ -1,0 +1,88 @@
+<!--
+# The chat bot on Lightsail
+
+Deploys `chatbot.bsx`'s bot as a Lightsail instance running this repo's
+binary under systemd. The package is this `examples` folder, this file its
+entry, so the release ships the thread template beside it. `serve` is the
+command that IS the bot, the route the box dispatches on boot, and a change
+ships by re-running `sync`, which releases it as the next patch and rolls the
+box onto it.
+
+## Secrets
+
+The bot's token and the model's key are `<SecretBlock/>`s of the stack: a
+full apply writes each from the launch's environment (`DISCORD_TOKEN`,
+`OPENAI_API_KEY`, ie loaded by `<Secrets/>` from
+`crates/discord/examples/secrets.toml`) into the stack's parameter store, and
+the box, granted read on exactly those two
+(`ReadsSecrets`), reads them there at every start. The bot and its model
+read each by name, which finds its `<SecretBlock/>`, so a local `serve` of
+this file reads the launch's environment and the box the parameter.
+
+## Usage
+
+    just cli --entry=crates/discord/examples/chatbot_deploy.bsx validate
+    just cli --entry=crates/discord/examples/chatbot_deploy.bsx deploy
+    just cli --entry=crates/discord/examples/chatbot_deploy.bsx sync
+    just cli --entry=crates/discord/examples/chatbot_deploy.bsx watch
+    just cli --entry=crates/discord/examples/chatbot_deploy.bsx ssh
+    just cli --entry=crates/discord/examples/chatbot_deploy.bsx destroy --force
+
+A live deploy needs AWS credentials in the environment, plus `tofu` and
+`cargo-zigbuild`.
+-->
+<Package name="beet-discord-chatbot" version="0.1.0">
+	<!-- the box's server, this repo's binary with the deploy machinery the
+	     stack's secret store reads through -->
+	<Runtime name="beet-discord-server" platform="linux-x64" features=["deploy", "discord"]/>
+</Package>
+<CliServer always=true {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<RequireCfg cfg="feature:deploy && feature:discord"/>
+	<Secrets/>
+	<Stack name="beet-discord-chatbot" {AwsRegion("us-west-2")}>
+		<SecretBlock bx:ref="discord_token" label="DISCORD_TOKEN" env="DISCORD_TOKEN" note="the bot's Discord token"/>
+		<SecretBlock bx:ref="openai_api_key" label="OPENAI_API_KEY" env="OPENAI_API_KEY" note="the chat model's api key"/>
+		<!-- the bot, the box's boot route -->
+		<Route path="serve" {DiscordServer}>
+			<Router>
+				<FsStore path="target/chatbot" {JsonTableStore}>
+					<Route path="channels/:channel" {ThreadRoute{source:Document("templates/ChatbotThread.bsx"), message:"{author}: {content}"}}/>
+				</FsStore>
+			</Router>
+		</Route>
+		<Group bx:ref="deploy_up">
+			<!-- the bot alone booted: a box boots http unless its bootstrap
+			     names its servers -->
+			<LightsailBlock exec_route="serve" bootstrap={server:ServerFilter(["discord"])} {ReadsSecrets([$entity:discord_token, $entity:openai_api_key])}/>
+			<!-- the public repo every release is published into -->
+			<S3BucketBlock label="package" {PackageStoreBlock}/>
+			<!-- the ssh authority the box trusts, before the apply that boots it -->
+			<EnsureSshAuthority/>
+			<TofuApply layer="storage"/>
+			<NativeRuntime package="crates/discord/examples" entry="chatbot_deploy.bsx" cargo_package="beet_adapters" bin="beet-adapters"/>
+			<PackagePush package="crates/discord/examples" entry="chatbot_deploy.bsx"/>
+			<TofuApply/>
+			<!-- the box pointed at the release and rolled onto it -->
+			<LightsailRelease/>
+			<LightsailWatch timeout="30s"/>
+		</Group>
+		<Group bx:ref="deploy_down">
+			<StackTeardown/>
+			<TofuDestroy/>
+		</Group>
+		<DeployRoutes deploy=$entity:deploy_up destroy=$entity:deploy_down/>
+		<!-- a shell on the box, logged in through the stack's ssh authority -->
+		<Route path="ssh" {SshShell}/>
+		<!-- a release of what changed, the deploy without its storage layer -->
+		<Route path="sync" {ExchangeSequence}>
+			<NativeRuntime package="crates/discord/examples" entry="chatbot_deploy.bsx" cargo_package="beet_adapters" bin="beet-adapters"/>
+			<PackagePush package="crates/discord/examples" entry="chatbot_deploy.bsx"/>
+			<LightsailRelease/>
+		</Route>
+		<Route path="watch" {ExchangeSequence}>
+			<LightsailWatch/>
+		</Route>
+	</Stack>
+</Router>
+</CliServer>

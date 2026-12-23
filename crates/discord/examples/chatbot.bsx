@@ -1,0 +1,27 @@
+<!--
+A chat bot: every message the bot is addressed by, in a direct message, a
+mention or a channel named after it, is a conversation the router answers.
+Run it through this repo's binary:
+
+    just cli --entry=crates/discord/examples/chatbot.bsx
+
+`{DiscordServer}` turns each such message into `POST channels/<channel id>`
+with its `content` and `author` as params. The route is a `{ThreadRoute}`: it
+builds `templates/ChatbotThread.bsx` for the request, enters the thread its
+store path names (one per channel), posts the message and answers the agent's
+reply back into the channel. The threads are rows under `discord/` in the json
+file `{JsonTableStore}` keeps under `target/chatbot`, so a channel's
+conversation survives a restart.
+
+The bot's token is `DISCORD_TOKEN`, the model's `OPENAI_API_KEY`, each read
+from the launch's environment or the secrets document `<Secrets/>` loads
+(`crates/discord/examples/secrets.toml`, beside this entry).
+-->
+<DiscordServer {CallOnReady}>
+<Router>
+	<Secrets/>
+	<FsStore path="target/chatbot" {JsonTableStore}>
+		<Route path="channels/:channel" {ThreadRoute{source:Document("templates/ChatbotThread.bsx"), message:"{author}: {content}"}}/>
+	</FsStore>
+</Router>
+</DiscordServer>

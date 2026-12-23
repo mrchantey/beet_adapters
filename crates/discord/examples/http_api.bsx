@@ -1,0 +1,15 @@
+<!--
+Discord's rest api as cli commands, no gateway: each route a call of the
+bot's `{DiscordHttpClient}`. Run it through this repo's binary:
+
+    just cli --entry=crates/discord/examples/http_api.bsx guild-info --id=<guild id>
+
+The token is `DISCORD_TOKEN`, read from the launch's environment or the secrets
+document `<Secrets/>` loads.
+-->
+<CliServer {(CallOnReady, DiscordHttpClient)}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<GuildInfo/>
+</Router>
+</CliServer>

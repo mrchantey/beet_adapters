@@ -7,5 +7,25 @@ use beet::prelude::*;
 pub struct AdaptersPlugin;
 
 impl Plugin for AdaptersPlugin {
-	fn build(&self, _app: &mut App) {}
+	// unread where no adapter is enabled
+	#[allow(unused_variables)]
+	fn build(&self, app: &mut App) {
+		#[cfg(feature = "discord")]
+		app.add_plugins(crate::discord::prelude::DiscordPlugin);
+	}
+}
+
+#[cfg(all(test, feature = "cli"))]
+mod test {
+	use crate::prelude::*;
+	use beet::prelude::*;
+
+	/// `main.bsx` loads as an entry does, every tag and spread registered.
+	#[beet::test]
+	fn main_loads() {
+		let mut app = App::new();
+		app.add_plugins((BeetPlugins, AdaptersPlugin));
+		BsxParser::spawn_checked(app.world_mut(), include_str!("../main.bsx"))
+			.unwrap();
+	}
 }

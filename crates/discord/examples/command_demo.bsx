@@ -1,0 +1,32 @@
+<!--
+A bot of commands: each route of the router is a slash command and a `!`
+command, the route's params its options. Run it through this repo's binary:
+
+    just cli --entry=crates/discord/examples/command_demo.bsx
+
+On connecting, `{DiscordServer}` registers every static single-segment route as
+a global slash command, so `/roll sides:20` and `!roll --sides=20` are both the
+request `roll --sides=20`, answered as the interaction's reply or a reply to the
+message. Chatter is ignored, since no route answers `channels/<id>`.
+
+- `/uptime`: how long the bot has been connected
+- `/roll [sides]`: a die roll, six sides by default
+- `/whoami`: the caller's name and id
+- `/count`: the number of messages in this channel
+- `/first`: a link to this channel's first message
+- `/guild-info [id]`: this server's, or the given one's, name and counts
+
+The token is `DISCORD_TOKEN`, read from the launch's environment or the secrets
+document `<Secrets/>` loads.
+-->
+<DiscordServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<Uptime/>
+	<Roll/>
+	<WhoAmI/>
+	<MessageCount/>
+	<FirstMessage/>
+	<GuildInfo/>
+</Router>
+</DiscordServer>

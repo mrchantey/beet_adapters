@@ -14,14 +14,21 @@ What differs from Beet's conventions:
 
 ## Adapters
 
-- The root crate is a facade over `crates/*`. A crate is a vendor's where its products share a sign-in (`beet_google`), else the product's own (`beet_slack`), and depends on `beet_adapter_core`, never on the root.
+- The root crate is a facade over `crates/*`. A crate is a vendor's where its products share a sign-in (`google`), else the product's own (`discord`), and depends on `beet_adapters_core` for what adapters share, never on the root.
+- A crate's directory is its short name, `crates/<name>`, its package `beet_adapters_<name>`, and the root re-exports it as `<name>`.
 - A feature is a product, never a company (`gmail`, `google_drive`), under the same name in the root and in the vendor's crate. `default` stays empty, and there is no `all`: that is cargo's `--all-features`.
 - Repository, crate and feature names are snake case.
-- Every crate takes `beet` from the workspace with no features of its own, so beet compiles once.
+- Every crate takes `beet` from the workspace with no features of its own, so beet compiles once: a library's need joins the workspace set, what only the binary needs the root's `cli` or `deploy`. A crate's dev-dependency adds `testing` and what its example scenes load with.
+- Every example is a scene in its crate's `examples/`, loaded by that crate's tests; a route only an example uses lives in the crate's `src/extra`.
 - This repository is public: a fixture is invented or taken from a vendor's published examples, and holds no real person, account or token.
+
+### Discord
+
+- The wire types are `twilight-model`'s, imported from it directly. Only the gateway and rest client live here (`crates/discord/src/discord_io`), never a twilight client crate, which would bring tokio.
 
 ## Commands
 
-- `just cli <args>`: this repo's beet binary, the stock runner plus `AdaptersPlugin`, serving `main.bsx`
-- `just test`: every crate's native suite, `just test-crate <name>` for one
+- `just cli <args>`: this repo's beet binary, the stock runner plus `AdaptersPlugin` with every feature on, serving `main.bsx`
+- `just cli --entry=crates/<name>/examples/<example>.bsx`: run an example
+- `just test`: every crate's native suite, `just test-crate <package>` for one
 - `just fmt`: the pinned nightly format, never `cargo fmt`

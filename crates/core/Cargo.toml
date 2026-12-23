@@ -1,5 +1,5 @@
 [package]
-name = "beet_adapter_core"
+name = "beet_adapters_core"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true

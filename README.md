@@ -13,11 +13,21 @@ git clone https://github.com/mrchantey/beet_adapters
 ## Layout
 
 - `beet_adapters`: the root crate, re-exporting each adapter behind a feature named for its product. Nothing is on by default, and `AdaptersPlugin` registers whatever is enabled.
-- `crates/beet_adapter_core`: what every adapter shares.
+- `crates/core`: what every adapter shares.
+- `crates/<name>`: an adapter, its README holding its setup and examples.
 
-This repository's own beet binary (`just cli`) is the stock runner plus `AdaptersPlugin`, serving `main.bsx`.
+## Adapters
+
+| feature | what it is |
+| --- | --- |
+| [`discord`](https://github.com/mrchantey/beet_adapters/tree/main/crates/discord) | Discord as a beet server, each message and slash command a request to a router |
+
+## Running
+
+This repository's own beet binary (`just cli`) is the stock runner plus every adapter, serving `main.bsx`. An adapter's examples are scenes, each an entry of its own:
 
 ```sh
 just cli --help
+just cli --entry=crates/discord/examples/command_demo.bsx
 just test
 ```
