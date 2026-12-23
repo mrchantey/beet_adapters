@@ -1,0 +1,19 @@
+<!--
+What has changed in one Asana project. Give your own project below and save a
+personal access token as `WORKSHOP_ASANA` (`crates/asana/README.md`), then run
+it through this repo's binary, once to begin and again after a task has changed:
+
+    just cli --entry=crates/asana/examples/watch.bsx changes/poll
+    just cli --entry=crates/asana/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<AsanaAccount bx:ref="asana" name="workshop" secret="WORKSHOP_ASANA"/>
+	<FsStore path="target/asana" {(JsonTableStore, PackageTableStore)}>
+		<Asana account=$entity:asana projects=["1331"] verbs=["tasks"] watch=["tasks"]/>
+	</FsStore>
+</Router>
+</CliServer>
