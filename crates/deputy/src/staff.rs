@@ -59,25 +59,29 @@ impl StaffProvider for DeputyBusiness {
 					active("management/v2/locations"),
 				)
 				.await?;
-			this.all::<WireArea>("list areas", active("management/v2/areas"))
-				.await?
-				.into_iter()
-				// one of a location put away is no place to work
-				.filter_map(|area| {
-					let location = locations.iter().find(|location| {
-						area.location_id.as_ref() == Some(&location.id)
-					})?;
-					Some((area, location.name.clone()))
-				})
-				.map(|(area, workplace)| {
-					RosterArea {
-						id: AreaId::parse(area.id.as_str())?,
-						name: area.name,
-						workplace,
-					}
-					.xok()
-				})
-				.collect()
+			// those removed are listed too, unless left out
+			let areas = active("management/v2/areas");
+			this.all::<WireArea>("list areas", move || {
+				areas().with_param("excludeSoft", "1")
+			})
+			.await?
+			.into_iter()
+			// one of a location put away is no place to work
+			.filter_map(|area| {
+				let location = locations.iter().find(|location| {
+					area.location_id.as_ref() == Some(&location.id)
+				})?;
+				Some((area, location.name.clone()))
+			})
+			.map(|(area, workplace)| {
+				RosterArea {
+					id: AreaId::parse(area.id.as_str())?,
+					name: area.name,
+					workplace,
+				}
+				.xok()
+			})
+			.collect()
 		})
 	}
 
