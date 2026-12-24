@@ -20,13 +20,29 @@ git clone https://github.com/mrchantey/beet_adapters
 
 | feature | what it is |
 | --- | --- |
+| [`airtable`](https://github.com/mrchantey/beet_adapters/tree/main/crates/airtable) | the tables of an Airtable base on the `table` contract, mocked |
 | [`asana`](https://github.com/mrchantey/beet_adapters/tree/main/crates/asana) | the projects of an Asana account on the `tasks` contract, mocked |
+| [`caldav`](https://github.com/mrchantey/beet_adapters/tree/main/crates/caldav) | any calendar that speaks CalDAV on the `calendars` contract, mocked |
+| [`calendly`](https://github.com/mrchantey/beet_adapters/tree/main/crates/calendly) | the meetings one person holds by Calendly on the `bookings` and `appointments` contracts, mocked |
 | [`campaign_monitor`](https://github.com/mrchantey/beet_adapters/tree/main/crates/campaign_monitor) | the lists and campaigns of a Campaign Monitor client on the `newsletter` contract, mocked |
+| [`cliniko`](https://github.com/mrchantey/beet_adapters/tree/main/crates/cliniko) | the appointments of a practice by Cliniko on the `bookings` and `appointments` contracts, mocked |
+| [`cloudbeds`](https://github.com/mrchantey/beet_adapters/tree/main/crates/cloudbeds) | the reservations and nights of a Cloudbeds property on the `bookings` and `stays` contracts, mocked |
+| [`deputy`](https://github.com/mrchantey/beet_adapters/tree/main/crates/deputy) | the roster of a business by Deputy on the `staff` contract, mocked |
 | [`discord`](https://github.com/mrchantey/beet_adapters/tree/main/crates/discord) | a Discord bot on the `vendor-threads` contract, its commands requests to a router, mocked |
 | [`dropbox`](https://github.com/mrchantey/beet_adapters/tree/main/crates/dropbox) | the files of a Dropbox on the `files` contract, mocked |
+| [`employment_hero`](https://github.com/mrchantey/beet_adapters/tree/main/crates/employment_hero) | the roster of an organization by Employment Hero on the `staff` contract, mocked |
+| [`eventbrite`](https://github.com/mrchantey/beet_adapters/tree/main/crates/eventbrite) | an organization's events on Eventbrite on the `ticketing` and `orders` contracts, and making one, mocked |
+| [`excel`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the tables of an Excel workbook on the `table` contract, mocked |
 | [`facebook_pages`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | a Facebook Page's posts on the `social` contract, mocked |
 | [`gmail`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a Gmail mailbox on the `mail` contract, mocked |
+| [`google_calendar`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a person's Google calendars on the `calendars` contract, mocked |
+| [`google_chat`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the spaces and chats of a person in Google Chat on the `vendor-threads` contract, mocked |
+| [`google_drive`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the files of a person's Google Drive on the `files` contract, mocked |
+| [`google_forms`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the Google forms of a person and their answers on the `forms` contract, mocked |
+| [`google_sheets`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the tables of a Google spreadsheet on the `table` contract, mocked |
 | [`hubspot`](https://github.com/mrchantey/beet_adapters/tree/main/crates/hubspot) | the people of a HubSpot account and its marketing emails on the `contacts` and `newsletter` contracts, mocked |
+| [`humanitix`](https://github.com/mrchantey/beet_adapters/tree/main/crates/humanitix) | a host's events on Humanitix on the `ticketing` and `orders` contracts, and the door, mocked |
+| [`imap`](https://github.com/mrchantey/beet_adapters/tree/main/crates/imap) | any mailbox that speaks IMAP on the `mail` contract, sending by SMTP, mocked |
 | [`instagram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | an Instagram professional account's posts on the `social` contract, and what people write to it on `vendor-threads`, mocked |
 | [`jira`](https://github.com/mrchantey/beet_adapters/tree/main/crates/jira) | the projects of a Jira Cloud site on the `tasks` contract, mocked |
 | [`jotform`](https://github.com/mrchantey/beet_adapters/tree/main/crates/jotform) | the forms of a Jotform account and their answers on the `forms` contract, mocked |
@@ -34,17 +50,36 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`linkedin`](https://github.com/mrchantey/beet_adapters/tree/main/crates/linkedin) | the posts of a LinkedIn page or person on the `social` contract, mocked |
 | [`mailchimp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mailchimp) | the audiences, campaigns and contacts of a Mailchimp account on the `newsletter` and `contacts` contracts, mocked |
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |
+| [`microsoft_teams`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the chats and channels of a person in Microsoft Teams on the `vendor-threads` contract, mocked |
+| [`mindbody`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mindbody) | the appointments and classes of a business by Mindbody on the `bookings` and `appointments` contracts, mocked |
 | [`monday`](https://github.com/mrchantey/beet_adapters/tree/main/crates/monday) | the boards of a monday.com account on the `tasks` contract, mocked |
+| [`myob`](https://github.com/mrchantey/beet_adapters/tree/main/crates/myob) | the books and contacts of a MYOB company file on the `accounting` and `contacts` contracts, mocked |
+| [`notion`](https://github.com/mrchantey/beet_adapters/tree/main/crates/notion) | the databases of a Notion workspace on the `table` and `tasks` contracts, mocked |
+| [`onedrive`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the files of a person's OneDrive or of a SharePoint site on the `files` contract, mocked |
+| [`outlook`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the mail of a Microsoft account on the `mail` contract, mocked |
+| [`outlook_calendar`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | a person's Outlook calendars on the `calendars` contract, mocked |
+| [`paypal`](https://github.com/mrchantey/beet_adapters/tree/main/crates/paypal) | the payments of a PayPal business account on the `payments` contract, mocked |
+| [`quickbooks`](https://github.com/mrchantey/beet_adapters/tree/main/crates/quickbooks) | the books and contacts of a QuickBooks Online company on the `accounting` and `contacts` contracts, mocked |
+| [`raisely`](https://github.com/mrchantey/beet_adapters/tree/main/crates/raisely) | the donations of a Raisely campaign on the `payments` contract, mocked |
 | [`salesforce`](https://github.com/mrchantey/beet_adapters/tree/main/crates/salesforce) | the contacts of a Salesforce org on the `contacts` contract, mocked |
+| [`shopify`](https://github.com/mrchantey/beet_adapters/tree/main/crates/shopify) | a Shopify shop on the `catalog`, `orders`, `payments`, `contacts` and `newsletter` contracts, mocked |
 | [`slack`](https://github.com/mrchantey/beet_adapters/tree/main/crates/slack) | a Slack app's channels, threads and direct messages on the `vendor-threads` contract, mocked |
+| [`square`](https://github.com/mrchantey/beet_adapters/tree/main/crates/square) | a location of a Square seller on the `catalog`, `orders`, `payments`, `contacts`, `bookings`, `appointments` and `staff` contracts, mocked |
+| [`squarespace`](https://github.com/mrchantey/beet_adapters/tree/main/crates/squarespace) | the store and people of a Squarespace site on the `catalog`, `orders`, `payments`, `contacts` and `newsletter` contracts, mocked |
+| [`stripe`](https://github.com/mrchantey/beet_adapters/tree/main/crates/stripe) | the payments, products and customers of a Stripe account on the `payments`, `catalog` and `contacts` contracts, mocked |
 | [`surveymonkey`](https://github.com/mrchantey/beet_adapters/tree/main/crates/surveymonkey) | the surveys of a SurveyMonkey account and their answers on the `forms` contract, mocked |
 | [`telegram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/telegram) | a Telegram bot's chats, groups and channels on the `vendor-threads` contract, mocked |
 | [`tiktok`](https://github.com/mrchantey/beet_adapters/tree/main/crates/tiktok) | the posts of a TikTok account on the `social` contract, mocked |
 | [`trello`](https://github.com/mrchantey/beet_adapters/tree/main/crates/trello) | the boards of a Trello account on the `tasks` contract, mocked |
 | [`twilio`](https://github.com/mrchantey/beet_adapters/tree/main/crates/twilio) | what people text to a number, write to it on WhatsApp or say in an account's own chat on the `vendor-threads` contract, mocked |
 | [`typeform`](https://github.com/mrchantey/beet_adapters/tree/main/crates/typeform) | the forms of a Typeform account and their answers on the `forms` contract, mocked |
+| [`webflow`](https://github.com/mrchantey/beet_adapters/tree/main/crates/webflow) | the articles and forms of a Webflow site on the `articles` and `forms` contracts, mocked |
 | [`whatsapp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a business's WhatsApp number on the `vendor-threads` contract, by webhook alone, mocked |
+| [`wix`](https://github.com/mrchantey/beet_adapters/tree/main/crates/wix) | a Wix site on the `articles`, `forms`, `catalog`, `orders`, `payments` and `contacts` contracts, mocked |
+| [`woocommerce`](https://github.com/mrchantey/beet_adapters/tree/main/crates/woocommerce) | a WooCommerce shop on the `catalog`, `orders`, `payments` and `contacts` contracts, mocked |
+| [`wordpress`](https://github.com/mrchantey/beet_adapters/tree/main/crates/wordpress) | the posts of a WordPress site on the `articles` contract, mocked |
 | [`xero`](https://github.com/mrchantey/beet_adapters/tree/main/crates/xero) | a Xero organization's invoices, payments and contacts on the `accounting` and `contacts` contracts, mocked |
+| [`youtube`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the videos of a YouTube channel on the `social` contract, mocked |
 | [`zoom`](https://github.com/mrchantey/beet_adapters/tree/main/crates/zoom) | a Zoom user's calendars on the `calendars` contract, and their meetings, mocked |
 
 ## Running
