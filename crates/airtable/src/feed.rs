@@ -219,7 +219,7 @@ impl ChangeFeedProvider for AirtableChanges {
 			else {
 				return ChangePoll::Expired.xok();
 			};
-			// 2. what came after, a webhook that lapsed holding nothing
+			// 2. what came after, a webhook removed or long lapsed being gone
 			let path =
 				Self::path(&this.base, &format!("/{webhook}/payloads")).await?;
 			let request = Request::get(path)

@@ -21,6 +21,37 @@ impl AirtableBase {
 			.collect()
 	}
 
+	fn no_row(action: &str, table: &AirtableTable, row: &RowRef) -> BevyError {
+		Self::failure(
+			action,
+			ApiFailureKind::NotFound,
+			format!("`{}` has no row `{row}`", table.name),
+		)
+	}
+
+	/// The row by a listing of `table` alone,
+	/// [Get record](https://airtable.com/developers/web/api/get-record)
+	/// answering a row of any table of the base.
+	async fn read_row(
+		&self,
+		action: &'static str,
+		table: &AirtableTable,
+		row: &RowRef,
+	) -> Result<SharedRow> {
+		let formula = format!(r#"RECORD_ID()="{row}""#);
+		let record = self
+			.records(action, &table.id, RowQuery {
+				formula: Some(&formula),
+				..default()
+			})
+			.await?
+			.records
+			.into_iter()
+			.next()
+			.ok_or_else(|| Self::no_row(action, table, row))?;
+		table.row(record)
+	}
+
 	/// The address of a row, one of another product's being no row here.
 	async fn row_path(
 		&self,
@@ -30,11 +61,7 @@ impl AirtableBase {
 	) -> Result<String> {
 		match WireId::is_of(WireId::RECORD, row.as_str()) {
 			true => self.path(&table.id, &format!("/{row}")).await,
-			false => Err(Self::failure(
-				action,
-				ApiFailureKind::NotFound,
-				format!("`{}` has no row `{row}`", table.name),
-			)),
+			false => Err(Self::no_row(action, table, row)),
 		}
 	}
 }
@@ -232,25 +259,20 @@ impl SharedTablesProvider for AirtableBase {
 			let table = this.table(ACTION, &table).await?;
 			let path = this.row_path(ACTION, &table, &row).await?;
 			let fields = table.write(&cells)?;
-			let answer = match fields.is_empty() {
-				true => {
-					let request = Request::get(path)
-						.with_param("returnFieldsByFieldId", "true");
-					this.api.send(ACTION, request, Resend::Safe).await?
-				}
-				false => {
-					let request =
-						Request::patch(path).with_json_body(&json!({
-							"fields": fields,
-							"returnFieldsByFieldId": true,
-						}))?;
-					this.api
-						.send(ACTION, request, Resend::Once {
-							look: "read the row, or write it again",
-						})
-						.await?
-				}
-			};
+			// nothing to write is a read
+			if fields.is_empty() {
+				return this.read_row(ACTION, &table, &row).await;
+			}
+			let request = Request::patch(path).with_json_body(&json!({
+				"fields": fields,
+				"returnFieldsByFieldId": true,
+			}))?;
+			let answer = this
+				.api
+				.send(ACTION, request, Resend::Once {
+					look: "read the row, or write it again",
+				})
+				.await?;
 			table.row(answer.json::<WireRecord>()?)
 		})
 	}

@@ -65,7 +65,8 @@ pub(crate) struct WireTable {
 pub(crate) struct WireField {
 	pub id: SmolStr,
 	pub name: SmolStr,
-	#[serde(rename = "type")]
+	/// Empty where Airtable names none.
+	#[serde(rename = "type", default)]
 	pub kind: SmolStr,
 	/// Another shape for each type.
 	#[serde(default)]
@@ -176,6 +177,19 @@ pub(crate) struct WireNewTable {
 #[cfg(test)]
 mod test {
 	use super::*;
+
+	/// A field's type is optional in the
+	/// [table model](https://airtable.com/developers/web/api/model/table-model).
+	#[beet::test]
+	fn reads_a_field_of_no_type() {
+		let tables = serde_json::from_str::<WireTables>(
+			r#"{"tables": [{"id": "tbl1", "name": "Orders",
+			"primaryFieldId": "fld1",
+			"fields": [{"id": "fld1", "name": "Name"}]}]}"#,
+		)
+		.unwrap();
+		tables.tables[0].fields[0].kind.as_str().xpect_eq("");
+	}
 
 	#[beet::test]
 	fn an_id_stays_in_its_path() {

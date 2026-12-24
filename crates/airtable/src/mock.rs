@@ -167,8 +167,8 @@ impl MockTable {
 		fields.clone().xok()
 	}
 
-	/// Whether `formula` is true of `row`, the two this adapter writes:
-	/// `{Name}="text"` and `{Name}=5`.
+	/// Whether `formula` is true of `row`, the three this adapter writes:
+	/// `{Name}="text"`, `{Name}=5` and `RECORD_ID()="rec1"`.
 	fn matches(&self, formula: &str, row: &MockRow) -> Answered<bool> {
 		let refuse = || {
 			AirtableRefusal::invalid(
@@ -176,6 +176,14 @@ impl MockTable {
 				"The formula for filtering records is invalid",
 			)
 		};
+		// one row by its id, by the formula functions reference:
+		// https://support.airtable.com/docs/formula-field-reference
+		if let Some(id) = formula
+			.strip_prefix("RECORD_ID()=\"")
+			.and_then(|rest| rest.strip_suffix('"'))
+		{
+			return (row.id == id).xok();
+		}
 		let (name, value) = formula
 			.strip_prefix('{')
 			.and_then(|rest| rest.split_once("}="))
@@ -588,12 +596,20 @@ impl MockBase {
 				self.write(table, row, &body["fields"])
 			}
 			(HttpMethod::Get, [BASE, table, row]) => {
-				let table = self.table(table)?;
-				table
-					.rows
-					.iter()
-					.find(|held| held.id == *row)
-					.map(|held| table.record(held))
+				// one the table lacks is looked for over the whole base:
+				// https://airtable.com/developers/web/api/get-record
+				let named = self.table(table)?.id;
+				let mut tables = self.tables.iter().collect::<Vec<_>>();
+				tables.sort_by_key(|table| table.id != named);
+				tables
+					.into_iter()
+					.find_map(|table| {
+						table
+							.rows
+							.iter()
+							.find(|held| held.id == *row)
+							.map(|held| table.record(held))
+					})
 					.ok_or_else(AirtableRefusal::model)
 			}
 			(HttpMethod::Delete, [BASE, table, row]) => {
@@ -803,7 +819,7 @@ impl VendorMock for MockAirtable {
 			}
 			MockRefusal::CursorExpired => {
 				match request.path().last().map(SmolStr::as_str) {
-					// one that lapsed is gone
+					// one long lapsed is gone
 					Some("payloads") => AirtableRefusal::not_found(),
 					_ => AirtableRefusal::invalid(
 						"LIST_RECORDS_ITERATOR_NOT_AVAILABLE",
@@ -811,10 +827,16 @@ impl VendorMock for MockAirtable {
 					),
 				}
 			}
+			// a month's calls spent, its code by
+			// https://support.airtable.com/docs/airtable-api-common-troubleshooting
+			// and its body shaped as the other 429
+			MockRefusal::QuotaSpent => AirtableRefusal::new(
+				429,
+				"PUBLIC_API_BILLING_LIMIT_EXCEEDED",
+				"The monthly API call limit is exceeded",
+			),
 			// it says no time, and waiting its half minute is the reader's
-			MockRefusal::Throttled { .. } | MockRefusal::QuotaSpent => {
-				return None;
-			}
+			MockRefusal::Throttled { .. } => return None,
 		};
 		refused.respond().xsome()
 	}
@@ -986,6 +1008,44 @@ async fn reads_an_error_as_nothing() {
 		let cells = Map::new([("Cups", Value::Float(1e308))]);
 		let row = tables.update(table(ORDERS), row, cells).await?;
 		row.cells.get("Double")?.clone().xpect_eq(Value::Null);
+		OK
+	})
+	.await;
+}
+
+/// An update of nothing reads the row, one of another table being no row here.
+#[beet::test(timeout_ms = 60_000)]
+async fn reads_a_row_of_its_own_table() {
+	with_tables(&MockAirtable::new(), async |_, tables| {
+		let row = RowRef::parse("recOrder000000003")?;
+		let read = tables
+			.update(table(ORDERS), row.clone(), Map::default())
+			.await?;
+		read.cells.get("Name")?.as_str()?.xpect_eq("Order 3");
+		let err = tables
+			.update(table(TWINS), row, Map::default())
+			.await
+			.unwrap_err();
+		err.downcast_ref::<ApiError>()
+			.map(|err| err.failure.kind)
+			.xpect_eq(Some(ApiFailureKind::NotFound));
+		OK
+	})
+	.await;
+}
+
+/// A month's calls spent are no throttle to wait out.
+#[beet::test(timeout_ms = 60_000)]
+async fn tells_of_a_spent_month() {
+	with_tables(&MockAirtable::new(), async |scene, tables| {
+		tables.tables().await?;
+		scene
+			.mock
+			.fail_next(MockFault::Refuse(MockRefusal::QuotaSpent));
+		let err = tables.tables().await.unwrap_err();
+		err.downcast_ref::<ApiError>()
+			.map(|err| err.failure.kind)
+			.xpect_eq(Some(ApiFailureKind::QuotaSpent));
 		OK
 	})
 	.await;

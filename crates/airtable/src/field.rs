@@ -53,7 +53,12 @@ impl FieldKind {
 			| "autoNumber" | "count" => Self::Number,
 			"checkbox" => Self::Bool,
 			"date" => Self::Day,
-			"dateTime" | "createdTime" => Self::Instant,
+			"dateTime" => Self::Instant,
+			// an instant, or a day where its result says so
+			"createdTime" => match options["result"]["type"].as_str() {
+				Some("date") => Self::Day,
+				_ => Self::Instant,
+			},
 			"singleSelect" | "externalSyncSource" => Self::Choice(choices()),
 			"multipleSelects" => Self::Choices(choices()),
 			"multipleRecordLinks" => Self::Links,
@@ -328,6 +333,15 @@ mod test {
 		);
 		formula.kind.xpect_eq(FieldKind::Number);
 		formula.writable.xpect_false();
+	}
+
+	#[beet::test]
+	fn a_time_of_creation_may_be_a_day() {
+		let kind = |result: &str| {
+			field("createdTime", json!({ "result": { "type": result } })).kind
+		};
+		kind("date").xpect_eq(FieldKind::Day);
+		kind("dateTime").xpect_eq(FieldKind::Instant);
 	}
 
 	#[beet::test]

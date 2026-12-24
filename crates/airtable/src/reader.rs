@@ -42,6 +42,11 @@ impl ReplyReader for AirtableReader {
 			Some("LIST_RECORDS_ITERATOR_NOT_AVAILABLE") => {
 				ApiFailureKind::CursorExpired
 			}
+			// a month's calls are spent, by
+			// https://support.airtable.com/docs/airtable-api-common-troubleshooting
+			Some("PUBLIC_API_BILLING_LIMIT_EXCEEDED") => {
+				ApiFailureKind::QuotaSpent
+			}
 			_ => failure.kind,
 		};
 		ApiFailure {
@@ -95,6 +100,16 @@ mod test {
 		)
 		.kind
 		.xpect_eq(ApiFailureKind::CursorExpired);
+	}
+
+	#[beet::test]
+	fn a_spent_month_is_not_waited_out() {
+		let spent = read(
+			429,
+			r#"{"error": {"type": "PUBLIC_API_BILLING_LIMIT_EXCEEDED"}}"#,
+		);
+		spent.kind.xpect_eq(ApiFailureKind::QuotaSpent);
+		spent.retry_at.xpect_none();
 	}
 
 	/// One request too many is half a minute of refusals, which nothing says.
