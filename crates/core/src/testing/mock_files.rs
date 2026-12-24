@@ -45,6 +45,20 @@ impl BlobProvider for MockFiles {
 	fn get(&self, path: &FwdPath) -> SendBoxedFuture<Result<Bytes>> {
 		self.0.get(path)
 	}
+	fn insert_from(
+		&self,
+		path: &FwdPath,
+		source: BlobSource,
+	) -> SendBoxedFuture<Result> {
+		self.0.insert_from(path, source)
+	}
+	fn get_range(
+		&self,
+		path: &FwdPath,
+		range: core::ops::Range<u64>,
+	) -> SendBoxedFuture<Result<Bytes>> {
+		self.0.get_range(path, range)
+	}
 	fn exists(&self, path: &FwdPath) -> SendBoxedFuture<Result<bool>> {
 		self.0.exists(path)
 	}
