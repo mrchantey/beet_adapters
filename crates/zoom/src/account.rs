@@ -41,8 +41,8 @@ impl VendorAccountProvider for ZoomAccount {
 	/// ([PKCE](https://developers.zoom.us/docs/integrations/pkce/)), whose
 	/// loopback address is matched but for its port. A device code needs the
 	/// client's secret.
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Public,

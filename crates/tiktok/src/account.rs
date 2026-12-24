@@ -48,8 +48,8 @@ impl VendorAccountProvider for TikTokAccount {
 	/// By [Login Kit for desktop](https://developers.tiktok.com/doc/login-kit-desktop),
 	/// whose challenge is written in hex, and
 	/// [its tokens](https://developers.tiktok.com/doc/oauth-user-access-token-management).
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Body(StoredSecret::new(

@@ -105,8 +105,8 @@ impl VendorAccountProvider for MicrosoftAccount {
 	/// ([Device authorization grant](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code)).
 	/// The redirect is `http://localhost`, whose port is not compared
 	/// ([Redirect URI](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url#localhost-exceptions)).
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: match &self.client_secret {
@@ -212,7 +212,7 @@ mod test {
 	fn signs_in_a_person() {
 		let store = SecretStore::new(MemorySecretStore::default());
 		let client = |account: MicrosoftAccount| {
-			let SignIn::Person { client, .. } =
+			let VendorSignIn::Person { client, .. } =
 				account.sign_in(&store).unwrap()
 			else {
 				panic!("a person signs in");

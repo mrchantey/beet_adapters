@@ -89,7 +89,7 @@ impl VendorAccountProvider for WordPressAccount {
 
 	/// By
 	/// [its authentication](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
 		if self.user.is_empty()
 			|| self
 				.user
@@ -97,7 +97,7 @@ impl VendorAccountProvider for WordPressAccount {
 		{
 			bevybail!("`{}` is no username of WordPress's", self.user);
 		}
-		SignIn::Key(KeyPlacement::BasicPassword {
+		VendorSignIn::Key(KeyPlacement::BasicPassword {
 			username: self.user.clone(),
 		})
 		.xok()

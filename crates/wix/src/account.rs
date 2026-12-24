@@ -45,8 +45,8 @@ impl VendorAccountProvider for WixAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 
 	/// The key alone, with no `Bearer` before it.
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Header {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Header {
 			name: "authorization".into(),
 			before: default(),
 			after: default(),

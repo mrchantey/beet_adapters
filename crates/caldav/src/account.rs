@@ -72,7 +72,7 @@ impl VendorAccountProvider for CalDavAccount {
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
 
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
 		if self.user.is_empty()
 			|| self
 				.user
@@ -81,7 +81,7 @@ impl VendorAccountProvider for CalDavAccount {
 			bevybail!("`{}` is no name to sign in by", self.user);
 		}
 		self.server()?;
-		SignIn::Key(KeyPlacement::BasicPassword {
+		VendorSignIn::Key(KeyPlacement::BasicPassword {
 			username: self.user.clone(),
 		})
 		.xok()

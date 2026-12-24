@@ -88,13 +88,13 @@ impl VendorAccountProvider for JiraAccount {
 
 	/// By
 	/// [basic auth](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
 		let is_email = self.email.contains('@')
 			&& !self
 				.email
 				.contains(|char: char| char == ':' || char.is_control());
 		match is_email {
-			true => SignIn::Key(KeyPlacement::BasicPassword {
+			true => VendorSignIn::Key(KeyPlacement::BasicPassword {
 				username: self.email.clone(),
 			})
 			.xok(),

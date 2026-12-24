@@ -33,8 +33,8 @@ impl VendorAccountProvider for TicketTailorAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 	fn hook_secret(&self) -> Option<&SmolStr> { self.hook_secret.as_ref() }
 
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::BasicUsername).xok()
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::BasicUsername).xok()
 	}
 
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {

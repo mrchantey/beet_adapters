@@ -1695,7 +1695,7 @@ mod test {
 			.sign_in(&SecretStore::new(MemorySecretStore::default()))
 			.unwrap();
 		match sign_in {
-			SignIn::Person { scopes, .. } => {
+			VendorSignIn::Person { scopes, .. } => {
 				scopes.xpect_eq(ScopeSet::parse("openid profile"));
 			}
 			_ => panic!("a person signs in"),
@@ -1704,7 +1704,7 @@ mod test {
 			let sign_in = account(redirect)
 				.sign_in(&SecretStore::new(MemorySecretStore::default()))?;
 			match sign_in {
-				SignIn::Person {
+				VendorSignIn::Person {
 					client, methods, ..
 				} => {
 					let port = client

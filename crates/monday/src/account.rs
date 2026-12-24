@@ -41,8 +41,8 @@ impl VendorAccountProvider for MondayAccount {
 
 	/// The token alone, by
 	/// [authentication](https://developer.monday.com/api-reference/docs/authentication).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Header {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Header {
 			name: "authorization".into(),
 			before: default(),
 			after: default(),

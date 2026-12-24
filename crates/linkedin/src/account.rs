@@ -56,8 +56,8 @@ impl VendorAccountProvider for LinkedInAccount {
 	/// A scope the app was not given fails the whole sign in, and an app for a
 	/// page may not have those that name a person, so each product asks for its
 	/// own and nothing is asked for beside them.
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Body(StoredSecret::new(

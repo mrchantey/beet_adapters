@@ -41,8 +41,8 @@ impl VendorAccountProvider for KlaviyoAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 
 	/// By [its authentication](https://developers.klaviyo.com/en/docs/authenticate_).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Header {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Header {
 			name: "authorization".into(),
 			before: "Klaviyo-API-Key ".into(),
 			after: default(),

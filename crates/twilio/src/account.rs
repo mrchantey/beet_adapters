@@ -29,7 +29,7 @@ impl VendorAccountProvider for TwilioAccount {
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
 
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
 		if !Twilio::is_sid("SK", &self.key) {
 			bevybail!(
 				"`key` is no API key's SID, which begins `SK`: make a key \
@@ -37,7 +37,7 @@ impl VendorAccountProvider for TwilioAccount {
 				 anything and is not revoked alone"
 			);
 		}
-		SignIn::Key(KeyPlacement::BasicPassword {
+		VendorSignIn::Key(KeyPlacement::BasicPassword {
 			username: self.key.clone(),
 		})
 		.xok()

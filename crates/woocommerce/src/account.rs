@@ -73,7 +73,7 @@ impl VendorAccountProvider for WooCommerceAccount {
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
 
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
 		let is_key = self.key.starts_with("ck_")
 			&& self
 				.key
@@ -85,7 +85,7 @@ impl VendorAccountProvider for WooCommerceAccount {
 				 secret, which begins `cs_`, is kept as a secret"
 			);
 		}
-		SignIn::Key(KeyPlacement::BasicPassword {
+		VendorSignIn::Key(KeyPlacement::BasicPassword {
 			username: self.key.clone(),
 		})
 		.xok()

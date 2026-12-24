@@ -29,8 +29,8 @@ impl VendorAccountProvider for SlackAccount {
 	fn vendor(&self) -> &'static str { Slack::ID }
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Bearer).xok()
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Bearer).xok()
 	}
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {
 		ApiClient::new(Slack::ID, SlackClient::base()?, auth, SlackReader).xok()

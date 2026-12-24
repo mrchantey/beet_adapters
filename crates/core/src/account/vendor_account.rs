@@ -44,7 +44,7 @@ pub enum VendorAccountState {
 
 /// What signing out did.
 #[derive(Debug, Clone, PartialEq)]
-pub enum SignOut {
+pub enum VendorSignOut {
 	/// The vendor ended the grant.
 	Revoked,
 	/// Forgotten here, still open there: end it at this page.
@@ -277,7 +277,7 @@ impl VendorAccount {
 	///
 	/// # Errors
 	/// Errors for a key or a client's own secret, which is its user's to remove.
-	pub async fn sign_out(&self) -> Result<SignOut> {
+	pub async fn sign_out(&self) -> Result<VendorSignOut> {
 		let Credential::Person { session, .. } = &self.credential else {
 			bevybail!(
 				"`{}` holds no session: remove {} to end its use here",
@@ -286,8 +286,8 @@ impl VendorAccount {
 			);
 		};
 		match session.sign_out().await? {
-			true => SignOut::Revoked,
-			false => SignOut::ForgottenOnly {
+			true => VendorSignOut::Revoked,
+			false => VendorSignOut::ForgottenOnly {
 				page: self.provider.grants_page(),
 			},
 		}
@@ -357,14 +357,14 @@ impl VendorAccount {
 			}
 		};
 		let credential = match tag.sign_in(&secrets)? {
-			SignIn::Key(placement) => Credential::Key(KeyAuth {
+			VendorSignIn::Key(placement) => Credential::Key(KeyAuth {
 				secret: secret.clone(),
 				placement,
 			}),
-			SignIn::Client { client, scopes } => {
+			VendorSignIn::Client { client, scopes } => {
 				Credential::Client(TradedSession::new(flow(client), scopes))
 			}
-			SignIn::Person {
+			VendorSignIn::Person {
 				client,
 				methods,
 				scopes,
@@ -377,7 +377,7 @@ impl VendorAccount {
 					scopes,
 				}
 			}
-			SignIn::Traded(trade) => {
+			VendorSignIn::Traded(trade) => {
 				let api = tag.api(Arc::new(NoAuth))?;
 				let api = match &transport {
 					Some(transport) => api.with_transport(transport.clone()),
@@ -385,7 +385,7 @@ impl VendorAccount {
 				};
 				Credential::Custom(Arc::new(TradedAuth::new(trade, api)))
 			}
-			SignIn::Custom(auth) => Credential::Custom(auth),
+			VendorSignIn::Custom(auth) => Credential::Custom(auth),
 		};
 		let tag = Arc::new(tag);
 		Self {
@@ -579,10 +579,10 @@ mod test {
 		fn vendor(&self) -> &'static str { "beetmania" }
 		fn name(&self) -> &SmolStr { &self.name }
 		fn secret(&self) -> &SmolStr { &self.secret }
-		fn sign_in(&self, _secrets: &SecretStore) -> Result<SignIn> {
+		fn sign_in(&self, _secrets: &SecretStore) -> Result<VendorSignIn> {
 			match &self.client_id {
-				None => SignIn::Key(KeyPlacement::Bearer),
-				Some(client_id) => SignIn::Person {
+				None => VendorSignIn::Key(KeyPlacement::Bearer),
+				Some(client_id) => VendorSignIn::Person {
 					client: Self::client(client_id),
 					methods: vec![SignInMethod::PastedRedirect],
 					scopes: ScopeSet::parse("offline"),
@@ -791,7 +791,7 @@ mod test {
 			.sign_out()
 			.await
 			.unwrap()
-			.xpect_eq(SignOut::ForgottenOnly { page: None });
+			.xpect_eq(VendorSignOut::ForgottenOnly { page: None });
 		account
 			.state()
 			.await

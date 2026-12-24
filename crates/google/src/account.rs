@@ -77,8 +77,8 @@ impl VendorAccountProvider for GoogleAccount {
 	/// By the installed app's flow
 	/// ([Desktop apps](https://developers.google.com/identity/protocols/oauth2/native-app)).
 	/// There is no device grant, which few of Google's scopes allow.
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: match &self.client_secret {
@@ -166,7 +166,7 @@ mod test {
 	fn signs_in_a_person() {
 		let store = SecretStore::new(MemorySecretStore::default());
 		let auth = |client_secret| {
-			let SignIn::Person { client, scopes, .. } =
+			let VendorSignIn::Person { client, scopes, .. } =
 				account(client_secret).sign_in(&store).unwrap()
 			else {
 				panic!("a person signs in");

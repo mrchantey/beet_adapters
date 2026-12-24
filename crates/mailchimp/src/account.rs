@@ -61,8 +61,8 @@ impl VendorAccountProvider for MailchimpAccount {
 
 	/// By
 	/// [its authentication](https://mailchimp.com/developer/marketing/api-concepts/authentication/).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Bearer).xok()
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Bearer).xok()
 	}
 
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {

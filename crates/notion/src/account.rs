@@ -38,8 +38,8 @@ impl VendorAccountProvider for NotionAccount {
 
 	/// By
 	/// [authentication](https://developers.notion.com/reference/authentication).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Header {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Header {
 			name: "authorization".into(),
 			before: "Bearer ".into(),
 			after: default(),

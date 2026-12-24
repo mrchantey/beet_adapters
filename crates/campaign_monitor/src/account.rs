@@ -52,8 +52,8 @@ impl VendorAccountProvider for CampaignMonitorAccount {
 
 	/// The key as a user name, by
 	/// [its guide](https://www.campaignmonitor.com/api/v3-3/getting-started/).
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::BasicUsername).xok()
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::BasicUsername).xok()
 	}
 
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {

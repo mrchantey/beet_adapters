@@ -26,8 +26,8 @@ impl VendorAccountProvider for DiscordAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 	/// `Authorization: Bot <token>`, as
 	/// <https://docs.discord.com/developers/reference#authentication> has it.
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Header {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Header {
 			name: "authorization".into(),
 			before: "Bot ".into(),
 			after: SmolStr::default(),

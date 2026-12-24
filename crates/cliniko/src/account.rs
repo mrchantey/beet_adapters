@@ -79,8 +79,8 @@ impl VendorAccountProvider for ClinikoAccount {
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
 
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::BasicUsername).xok()
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::BasicUsername).xok()
 	}
 
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {

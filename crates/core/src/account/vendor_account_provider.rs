@@ -18,7 +18,7 @@ pub trait VendorAccountProvider: 'static + Send + Sync {
 	fn hook_secret(&self) -> Option<&SmolStr> { None }
 	/// How this account signs in, `secrets` being the store nearest its tag, ie
 	/// for the client's own secret.
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn>;
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn>;
 	/// The client `identity` and `tenants` are handed: the vendor's own base for
 	/// them, and its reader.
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient>;
@@ -52,7 +52,7 @@ pub trait VendorAccountProvider: 'static + Send + Sync {
 }
 
 /// How an account proves itself.
-pub enum SignIn {
+pub enum VendorSignIn {
 	/// A pasted key or bot token. A pair is one secret where both halves are
 	/// secret, and a field of the tag beside the secret where one is not.
 	Key(KeyPlacement),

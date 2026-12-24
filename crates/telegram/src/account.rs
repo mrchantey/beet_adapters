@@ -25,8 +25,8 @@ impl VendorAccountProvider for TelegramAccount {
 	fn vendor(&self) -> &'static str { Telegram::ID }
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Path {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Path {
 			before: "bot".into(),
 		})
 		.xok()

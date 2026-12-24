@@ -917,7 +917,8 @@ async fn signs_in_as_tiktok_has_it() {
 		redirect_port: None,
 	};
 	let store = SecretStore::new(MemorySecretStore::default());
-	let SignIn::Person { client, .. } = account.sign_in(&store).unwrap() else {
+	let VendorSignIn::Person { client, .. } = account.sign_in(&store).unwrap()
+	else {
 		panic!("a person signs in");
 	};
 	client.dialect.xpect_eq(OAuthDialect {

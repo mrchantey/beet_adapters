@@ -63,7 +63,7 @@ impl VendorAccountProvider for ImapAccount {
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
 
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
 		if self.user.is_empty()
 			|| self
 				.user
@@ -72,7 +72,7 @@ impl VendorAccountProvider for ImapAccount {
 			bevybail!("`{}` is no name to sign in to a mailbox by", self.user);
 		}
 		self.smtp()?;
-		SignIn::Key(KeyPlacement::BasicPassword {
+		VendorSignIn::Key(KeyPlacement::BasicPassword {
 			username: self.user.clone(),
 		})
 		.xok()

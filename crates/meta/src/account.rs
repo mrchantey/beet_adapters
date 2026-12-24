@@ -42,14 +42,14 @@ impl VendorAccountProvider for MetaAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 	fn hook_secret(&self) -> Option<&SmolStr> { self.app_secret.as_ref() }
 
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
 		let Some(app_secret) = &self.app_secret else {
-			return SignIn::Key(KeyPlacement::Bearer).xok();
+			return VendorSignIn::Key(KeyPlacement::Bearer).xok();
 		};
 		let stored = |name: &SmolStr| {
 			StoredSecret::new(secrets.clone(), SecretRef::new(name.clone()))
 		};
-		SignIn::Custom(Arc::new(ProvenKey {
+		VendorSignIn::Custom(Arc::new(ProvenKey {
 			key: KeyAuth {
 				secret: stored(&self.secret),
 				placement: KeyPlacement::Bearer,
@@ -194,10 +194,10 @@ mod test {
 	async fn proves_a_token() {
 		matches!(
 			account(None).sign_in(&store()).unwrap(),
-			SignIn::Key(KeyPlacement::Bearer)
+			VendorSignIn::Key(KeyPlacement::Bearer)
 		)
 		.xpect_true();
-		let SignIn::Custom(auth) =
+		let VendorSignIn::Custom(auth) =
 			account(Some("APP")).sign_in(&store()).unwrap()
 		else {
 			panic!("a token is proven with its app's secret");
@@ -222,7 +222,7 @@ mod test {
 
 	#[beet::test]
 	async fn says_which_secret_is_missing() {
-		let SignIn::Custom(auth) =
+		let VendorSignIn::Custom(auth) =
 			account(Some("ABSENT")).sign_in(&store()).unwrap()
 		else {
 			panic!("a token is proven with its app's secret");

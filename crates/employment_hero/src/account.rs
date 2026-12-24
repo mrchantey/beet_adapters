@@ -47,8 +47,8 @@ impl VendorAccountProvider for EmploymentHeroAccount {
 	///
 	/// It reads the grant in the address of a token's request, and the
 	/// application, the code and its verifier in the form.
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Body(StoredSecret::new(

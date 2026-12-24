@@ -103,10 +103,10 @@ impl VendorAccountProvider for QuickBooksAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 	fn hook_secret(&self) -> Option<&SmolStr> { self.hook_secret.as_ref() }
 
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
 		const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 		let (redirect, methods) = self.redirect()?;
-		SignIn::Person {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Basic(StoredSecret::new(

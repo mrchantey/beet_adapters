@@ -43,8 +43,8 @@ impl VendorAccountProvider for DropboxAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 
 	/// By its [code flow with PKCE](https://docs.dropboxapi.com/dropbox-api/docs/oauth).
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Person {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: match &self.client_secret {

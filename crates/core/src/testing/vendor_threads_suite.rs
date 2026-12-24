@@ -613,8 +613,8 @@ mod test {
 		fn vendor(&self) -> &'static str { "burrow" }
 		fn name(&self) -> &SmolStr { &self.name }
 		fn secret(&self) -> &SmolStr { &self.secret }
-		fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-			SignIn::Key(KeyPlacement::Bearer).xok()
+		fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+			VendorSignIn::Key(KeyPlacement::Bearer).xok()
 		}
 		fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {
 			ApiClient::new("burrow", base()?, auth, StatusReader).xok()

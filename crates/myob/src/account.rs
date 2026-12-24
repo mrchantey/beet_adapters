@@ -89,10 +89,10 @@ impl VendorAccountProvider for MyobAccount {
 	fn secret(&self) -> &SmolStr { &self.secret }
 
 	/// By [authentication](https://developer.myob.com/apis/business/api-overview/authentication/).
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
 		// one address for the code and for every refresh
 		let token = Url::parse("https://secure.myob.com/oauth2/v1/authorize")?;
-		SignIn::Person {
+		VendorSignIn::Person {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Body(StoredSecret::new(

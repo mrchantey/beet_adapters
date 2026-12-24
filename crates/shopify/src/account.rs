@@ -71,8 +71,8 @@ impl VendorAccountProvider for ShopifyAccount {
 
 	/// The app trades its own secret for a token of a day, granted every scope
 	/// its released version asks for.
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Client {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Client {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Body(StoredSecret::new(

@@ -50,11 +50,11 @@ impl VendorAccountProvider for MindbodyAccount {
 	fn name(&self) -> &SmolStr { &self.name }
 	fn secret(&self) -> &SmolStr { &self.secret }
 
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
 		let stored = |name: &SmolStr| {
 			StoredSecret::new(secrets.clone(), SecretRef::new(name.clone()))
 		};
-		SignIn::Traded(Arc::new(StaffLogin {
+		VendorSignIn::Traded(Arc::new(StaffLogin {
 			key: stored(&self.secret),
 			login: stored(&self.login),
 			site: self.site,

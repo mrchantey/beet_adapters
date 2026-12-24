@@ -55,8 +55,8 @@ impl VendorAccountProvider for DeputyAccount {
 
 	/// By [the guide](https://developer.deputy.com/docs/using-oauth-20), which
 	/// has one header for every request.
-	fn sign_in(&self, _: &SecretStore) -> Result<SignIn> {
-		SignIn::Key(KeyPlacement::Bearer).xok()
+	fn sign_in(&self, _: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Key(KeyPlacement::Bearer).xok()
 	}
 
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {

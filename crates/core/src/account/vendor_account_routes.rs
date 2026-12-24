@@ -130,13 +130,13 @@ pub async fn AccountsLogout(
 ) -> Result<MediaBytes> {
 	let (account, _) = declared(&cx.caller, name).await?;
 	match account.sign_out().await? {
-		SignOut::Revoked => {
+		VendorSignOut::Revoked => {
 			"signed out, and the vendor ended the grant".to_string()
 		}
-		SignOut::ForgottenOnly { page: Some(page) } => {
+		VendorSignOut::ForgottenOnly { page: Some(page) } => {
 			format!("signed out here, the grant still open: end it at {page}")
 		}
-		SignOut::ForgottenOnly { page: None } => {
+		VendorSignOut::ForgottenOnly { page: None } => {
 			"signed out here, the grant still open: end it in the vendor's own \
 			 settings"
 				.to_string()

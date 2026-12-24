@@ -454,11 +454,11 @@ mod test {
 		fn vendor(&self) -> &'static str { "garden" }
 		fn name(&self) -> &SmolStr { &self.name }
 		fn secret(&self) -> &SmolStr { &self.secret }
-		fn sign_in(&self, _secrets: &SecretStore) -> Result<SignIn> {
+		fn sign_in(&self, _secrets: &SecretStore) -> Result<VendorSignIn> {
 			let Some(client_id) = &self.client_id else {
-				return SignIn::Key(KeyPlacement::Bearer).xok();
+				return VendorSignIn::Key(KeyPlacement::Bearer).xok();
 			};
-			SignIn::Person {
+			VendorSignIn::Person {
 				client: OAuthClient {
 					client_id: client_id.clone(),
 					client_auth: ClientAuth::Public,

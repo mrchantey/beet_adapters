@@ -1363,7 +1363,7 @@ async fn is_named_by_its_address() {
 		secret: "OFFICE_ZOOM".into(),
 	};
 	let store = SecretStore::new(MemorySecretStore::default());
-	let SignIn::Person { client, scopes, .. } =
+	let VendorSignIn::Person { client, scopes, .. } =
 		account.sign_in(&store).unwrap()
 	else {
 		panic!("a person signs in");

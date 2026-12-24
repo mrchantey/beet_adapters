@@ -43,8 +43,8 @@ impl VendorAccountProvider for PayPalAccount {
 
 	/// The app trades its own secret for a token of some hours, granted what
 	/// the app's features allow.
-	fn sign_in(&self, secrets: &SecretStore) -> Result<SignIn> {
-		SignIn::Client {
+	fn sign_in(&self, secrets: &SecretStore) -> Result<VendorSignIn> {
+		VendorSignIn::Client {
 			client: OAuthClient {
 				client_id: self.client_id.clone(),
 				client_auth: ClientAuth::Basic(StoredSecret::new(
