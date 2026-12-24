@@ -1,0 +1,25 @@
+<!--
+The door of an event on Ticket Tailor as commands: who is expected, how many
+have come, and one of them let in. Store the box office's key
+(`crates/ticket_tailor/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/ticket_tailor/examples/door.bsx accounts/login gardens
+    just cli --entry=crates/ticket_tailor/examples/door.bsx ticketing/attendees/<event id>
+    just cli --entry=crates/ticket_tailor/examples/door.bsx ticketing/attendance/<event id>/<event id>
+    just cli --entry=crates/ticket_tailor/examples/door.bsx ticket_tailor/check-in/<attendee id>
+
+The key is kept as `GARDENS_TICKET_TAILOR` in the secrets document beside this
+file. A ticket is given by `ticket_tailor/issue-ticket` and voided by
+`ticket_tailor/void-ticket`, which are left out, one costing a credit and the
+other not being taken back.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TicketTailorAccount bx:ref="gardens" name="gardens" secret="GARDENS_TICKET_TAILOR"/>
+	<FsStore path="target/ticket_tailor" {(JsonTableStore, PackageTableStore)}>
+		<TicketTailor account=$entity:gardens verbs=["ticketing", "ticket_tailor/check-in", "ticket_tailor/check-out"]/>
+	</FsStore>
+</Router>
+</CliServer>

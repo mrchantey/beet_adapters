@@ -1,0 +1,24 @@
+<!--
+The events of one box office on Ticket Tailor as commands: what is on, what each
+sells, who bought and who is coming. Store its key
+(`crates/ticket_tailor/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/ticket_tailor/examples/events.bsx accounts/login gardens
+    just cli --entry=crates/ticket_tailor/examples/events.bsx ticketing/events
+    just cli --entry=crates/ticket_tailor/examples/events.bsx ticketing/attendees/<event id>
+    just cli --entry=crates/ticket_tailor/examples/events.bsx changes/poll
+
+The key is kept as `GARDENS_TICKET_TAILOR` in the secrets document beside this
+file.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<TicketTailorAccount bx:ref="gardens" name="gardens" secret="GARDENS_TICKET_TAILOR"/>
+	<FsStore path="target/ticket_tailor" {(JsonTableStore, PackageTableStore)}>
+		<TicketTailor account=$entity:gardens verbs=["ticketing"] watch=["attendees", "orders"]/>
+	</FsStore>
+</Router>
+</CliServer>

@@ -69,6 +69,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`stripe`](https://github.com/mrchantey/beet_adapters/tree/main/crates/stripe) | the payments, products and customers of a Stripe account on the `payments`, `catalog` and `contacts` contracts, mocked |
 | [`surveymonkey`](https://github.com/mrchantey/beet_adapters/tree/main/crates/surveymonkey) | the surveys of a SurveyMonkey account and their answers on the `forms` contract, mocked |
 | [`telegram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/telegram) | a Telegram bot's chats, groups and channels on the `vendor-threads` contract, mocked |
+| [`ticket_tailor`](https://github.com/mrchantey/beet_adapters/tree/main/crates/ticket_tailor) | a box office's events on Ticket Tailor on the `ticketing` contract, the door, and giving or voiding a ticket, mocked |
 | [`tiktok`](https://github.com/mrchantey/beet_adapters/tree/main/crates/tiktok) | the posts of a TikTok account on the `social` contract, mocked |
 | [`trello`](https://github.com/mrchantey/beet_adapters/tree/main/crates/trello) | the boards of a Trello account on the `tasks` contract, mocked |
 | [`twilio`](https://github.com/mrchantey/beet_adapters/tree/main/crates/twilio) | what people text to a number, write to it on WhatsApp or say in an account's own chat on the `vendor-threads` contract, mocked |

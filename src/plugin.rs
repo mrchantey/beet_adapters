@@ -107,6 +107,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::surveymonkey::prelude::SurveyMonkeyPlugin);
 		#[cfg(feature = "telegram")]
 		app.add_plugins(crate::telegram::prelude::TelegramPlugin);
+		#[cfg(feature = "ticket_tailor")]
+		app.add_plugins(crate::ticket_tailor::prelude::TicketTailorPlugin);
 		#[cfg(feature = "tiktok")]
 		app.add_plugins(crate::tiktok::prelude::TikTokPlugin);
 		#[cfg(feature = "trello")]

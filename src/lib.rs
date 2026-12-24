@@ -100,6 +100,8 @@ pub use beet_adapters_stripe as stripe;
 pub use beet_adapters_surveymonkey as surveymonkey;
 #[cfg(feature = "telegram")]
 pub use beet_adapters_telegram as telegram;
+#[cfg(feature = "ticket_tailor")]
+pub use beet_adapters_ticket_tailor as ticket_tailor;
 #[cfg(feature = "tiktok")]
 pub use beet_adapters_tiktok as tiktok;
 #[cfg(feature = "trello")]
@@ -222,6 +224,8 @@ pub mod prelude {
 	pub use crate::surveymonkey::prelude::*;
 	#[cfg(feature = "telegram")]
 	pub use crate::telegram::prelude::*;
+	#[cfg(feature = "ticket_tailor")]
+	pub use crate::ticket_tailor::prelude::*;
 	#[cfg(feature = "tiktok")]
 	pub use crate::tiktok::prelude::*;
 	#[cfg(feature = "trello")]
