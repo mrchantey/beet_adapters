@@ -56,12 +56,6 @@ pub enum SignIn {
 	/// A pasted key or bot token. A pair is one secret where both halves are
 	/// secret, and a field of the tag beside the secret where one is not.
 	Key(KeyPlacement),
-	/// A pasted key that lapses unless its vendor renews it, the new one kept in
-	/// its place.
-	Renewed {
-		placement: KeyPlacement,
-		renewal: Arc<dyn KeyRenewal>,
-	},
 	/// A client trading its own id and secret for tokens, no person asked.
 	Client {
 		client: OAuthClient,

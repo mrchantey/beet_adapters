@@ -364,7 +364,6 @@ impl VendorAccount {
 			SignIn::Client { client, scopes } => {
 				Credential::Client(TradedSession::new(flow(client), scopes))
 			}
-
 			SignIn::Person {
 				client,
 				methods,
@@ -377,14 +376,6 @@ impl VendorAccount {
 					methods,
 					scopes,
 				}
-			}
-			SignIn::Renewed { placement, renewal } => {
-				Credential::Custom(Arc::new(RenewedKey::new(
-					secret.clone(),
-					placement,
-					renewal,
-					transport.clone(),
-				)))
 			}
 			SignIn::Traded(trade) => {
 				let api = tag.api(Arc::new(NoAuth))?;
