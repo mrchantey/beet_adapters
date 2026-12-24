@@ -29,7 +29,7 @@ A key without `customer_data` is answered the names and emails of buyers and hol
 
 ### Webhooks
 
-Both feeds are polled every half hour, or as `every` says. To hear at once, serve `changes/hook/ticket_tailor` at a public address and add it by hand in the box office, under Settings, API, Webhooks: once for each of the order and issued ticket events, since a webhook there is of one event. Then keep the shared secret the dashboard shows as the secret `hook_secret` names on the account's tag. Where each webhook shows its own, keep them all in that one secret with spaces between.
+Both feeds are polled every half hour, or as `every` says. To hear at once, serve `changes/hook/ticket_tailor` at a public address and add it by hand in the box office, under Settings, API, Webhooks: once for each of the order and issued ticket events, since a webhook there is of one event. Ticket Tailor lets only a key with `customer_data` subscribe to those that hold a customer's details. Then keep the shared secret the dashboard shows as the secret `hook_secret` names on the account's tag. Where each webhook shows its own, keep them all in that one secret with spaces between.
 
 Ticket Tailor sends a delivery again for 72 hours, gives up at once on one that is redirected or cannot connect, and turns off a webhook that has failed for 10 days, which is then turned on again by hand.
 
@@ -55,7 +55,7 @@ Ticket Tailor sends a delivery again for 72 hours, gives up at once on one that 
 - Every change to an order. `ticketing/orders` since a moment goes by when each was placed, paid or refunded, so one canceled, or whose buyer was corrected, is not among them. `watch=["orders"]` is told of those, for events not over by more than thirty days.
 - When an order was paid. `placed` is when it was made, an order paid for later saying no other time.
 - That a canceled order was once complete. It is listed where a ticket or a payment came of it, which is assumed to be what tells one from an order never paid for.
-- That a completed order is paid for in full. One on a payment plan may be completed while some of it is owed, and its total is all of it.
+- That an order is paid for. One to be paid offline is among them as soon as its tickets are issued, and one on a payment plan may be while some of it is owed. The total is all of it.
 - That every change to an attendee is to somebody coming. A product's voucher scanned is told too, and then reads as no attendee.
 - That a delivery sent again is taken. Ticket Tailor does not say whether it signs each try afresh, and one signed over five minutes ago is refused, its change then told by the next poll.
 - That a change is told once. A ticket scanned may be told by its scan and by its own time, and two changes to one ticket within a second may be told as one.

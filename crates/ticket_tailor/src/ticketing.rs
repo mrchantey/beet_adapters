@@ -17,8 +17,10 @@ pub(crate) struct StatusWalk {
 }
 
 impl StatusWalk {
-	/// An order that was ever a purchase, one `pending` never having been.
-	pub const ORDERS: &'static [&'static str] = &["completed", "cancelled"];
+	/// Every order, one `pending` being a purchase where it is
+	/// [paid for offline](https://help.tickettailor.com/en/articles/3011516-how-to-set-up-offline-payments).
+	pub const ORDERS: &'static [&'static str] =
+		&["pending", "completed", "cancelled"];
 	/// Every ticket.
 	pub const TICKETS: &'static [&'static str] = &["valid", "voided"];
 
@@ -325,12 +327,13 @@ mod test {
 				.next(after.map(SmolStr::new))
 				.map(|next| next.as_str().to_string())
 		};
-		next(None, Some("or_1")).xpect_eq(Some("completed:or_1".into()));
+		next(None, Some("or_1")).xpect_eq(Some("pending:or_1".into()));
+		next(Some("pending:or_1"), None).xpect_eq(Some("completed:".into()));
 		next(Some("completed:or_1"), None).xpect_eq(Some("cancelled:".into()));
 		next(Some("cancelled:"), Some("or_2"))
 			.xpect_eq(Some("cancelled:or_2".into()));
 		next(Some("cancelled:or_2"), None).xpect_none();
-		for cursor in ["", "or_1", "pending:", "completed:or_1&limit=1"] {
+		for cursor in ["", "or_1", "valid:", "completed:or_1&limit=1"] {
 			parse(Some(cursor)).xpect_err();
 		}
 	}

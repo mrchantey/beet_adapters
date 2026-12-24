@@ -46,6 +46,10 @@ const VOUCHER: u64 = 10;
 /// Of neither an order, a type nor a product.
 const UNTYPED: u64 = 11;
 
+/// Bought to be paid for offline, so issued its ticket while its order
+/// [waits as pending](https://help.tickettailor.com/en/articles/3011516-how-to-set-up-offline-payments).
+const OFFLINE: u64 = 12;
+
 /// Orders of no completed purchase of tickets.
 const UNPAID: u64 = 20;
 const BASKET: u64 = 21;
@@ -865,6 +869,13 @@ impl Default for MockTicketTailor {
 		for name in ["ticket_type_id", "order_id", "add_on_id", "description"] {
 			untyped[name] = json!(null);
 		}
+		ticket(&mut office, OFFLINE);
+		let mut offline =
+			MockBoxOffice::order(OFFLINE, FAIR, MockBoxOffice::ago(15));
+		offline["status"] = json!("pending");
+		offline["transactions"][0]["payment_method"] = json!("OFFLINE");
+		offline["transactions"][0]["pending"] = json!(true);
+		office.orders.push(offline);
 		let elsewhere =
 			MockBoxOffice::ticket(30, CLOSED, MockBoxOffice::ago(9));
 		office.tickets.push(elsewhere);
@@ -1101,7 +1112,7 @@ mod test {
 		let is_untyped = index == UNTYPED;
 		TicketAttendee {
 			id: attendee(index),
-			order: (index < GIVEN).then(|| order(index)),
+			order: (index < GIVEN || index == OFFLINE).then(|| order(index)),
 			event: event(FAIR),
 			session: session(FAIR),
 			ticket_type: (!is_untyped).then(|| kind(3)),
@@ -1138,7 +1149,7 @@ mod test {
 				ticket_type(2, "Child", TicketPrice::Free),
 				ticket_type(3, "Presale", TicketPrice::Fixed(gbp("6.00"))),
 			],
-			orders: (1..=MANY).map(order).collect(),
+			orders: (1..=MANY).chain([OFFLINE]).map(order).collect(),
 			order: TicketOrder {
 				id: order(1),
 				event: event(FAIR),
@@ -1152,12 +1163,15 @@ mod test {
 					.unwrap(),
 			},
 			unfinished: Some(order(UNPAID)),
-			attendees: (1..=GIVEN).chain([UNTYPED]).map(attendee).collect(),
-			holders: [ARRIVED, CANCELED, NAMELESS, GIVEN, UNTYPED]
+			attendees: (1..=GIVEN)
+				.chain([UNTYPED, OFFLINE])
+				.map(attendee)
+				.collect(),
+			holders: [ARRIVED, CANCELED, NAMELESS, GIVEN, UNTYPED, OFFLINE]
 				.map(holder)
 				.to_vec(),
 			attendance: (session(FAIR), Attendance {
-				expected: 9,
+				expected: 10,
 				arrived: 1,
 			}),
 		};
@@ -1291,8 +1305,16 @@ mod test {
 					let mut basket =
 						MockBoxOffice::order(90, FAIR, MockBoxOffice::now());
 					basket["status"] = json!("pending");
+					basket["line_items"][0]["fulfilments"] = json!([]);
 					mock.office().orders.push(basket);
 					landed().await?.1.xpect_eq(1);
+					// 5. an offline payment confirmed
+					mock.office()
+						.orders
+						.iter_mut()
+						.find(|held| held["id"] == format!("or_{OFFLINE}"))
+						.unwrap()["status"] = json!("completed");
+					landed().await?.1.xpect_eq(2);
 					OK
 				}
 			})

@@ -445,17 +445,21 @@ impl WireCurrency {
 }
 
 impl WireOrder {
-	/// Whether it was ever completed. One since canceled was where anything
-	/// came of it, while one not paid for yet, and a basket left behind, are
-	/// `pending`.
+	/// Whether it was ever completed. One canceled since was where anything came
+	/// of it. One `pending` is where its tickets were issued, as they are to a
+	/// buyer who is to
+	/// [pay offline](https://help.tickettailor.com/en/articles/3011516-how-to-set-up-offline-payments),
+	/// and else is a basket or a payment not finished.
 	pub fn is_purchase(&self) -> Result<bool> {
+		let is_issued = self
+			.line_items
+			.iter()
+			.any(|line| !line.fulfilments.is_empty());
 		match self.status.as_str() {
 			"completed" => true,
-			"pending" => false,
+			"pending" => is_issued,
 			"cancelled" | "canceled" => {
-				self.line_items
-					.iter()
-					.any(|line| !line.fulfilments.is_empty())
+				is_issued
 					|| self
 						.transactions
 						.iter()
