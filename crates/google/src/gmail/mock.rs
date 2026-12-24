@@ -951,8 +951,9 @@ async fn tells_what_arrives_and_leaves() {
 }
 
 /// A mail read costs 20 of a minute's 6,000 units, so what a page of history
-/// names has to be readable within one, or the feed never gets past it.
-#[beet::test(timeout_ms = 30_000)]
+/// names has to be readable within one, or the feed never gets past it. The
+/// client first outlasts the quota for its minute.
+#[beet::test(timeout_ms = 120_000)]
 async fn gets_through_a_burst() {
 	let mock = GmailMock::new(false);
 	let quota = mock.clone();
