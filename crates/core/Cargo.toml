@@ -7,8 +7,8 @@ license.workspace = true
 description = "What every Beet adapter shares"
 
 [features]
-# The contracts' suites and the mock they run over, for an adapter's tests.
-testing = ["beet/testing", "beet/compile"]
+# The contracts' suites and the mocks they run over, for an adapter's tests.
+testing = ["beet/testing", "beet/compile", "beet/webdriver"]
 
 [dependencies]
 beet = { workspace = true }
@@ -22,7 +22,7 @@ thiserror = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-beet = { workspace = true, features = ["testing", "compile"] }
+beet = { workspace = true, features = ["testing", "compile", "webdriver"] }
 
 # the beet harness main is `beet::test_main!()` in `lib.rs`
 [lib]

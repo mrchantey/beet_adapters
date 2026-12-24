@@ -69,6 +69,8 @@ beet = { path = "../beet", default-features = false, features = [
 	"json",
 	"rand",
 	"router",
+	# a site worked through its user's browser
+	"page",
 	# a vendor account's sign-in
 	"oauth",
 	# an article written in markdown

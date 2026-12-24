@@ -35,3 +35,7 @@ test *args:
 # One crate's native suite, ie `just test-crate beet_adapters_discord`.
 test-crate name *args:
 	cargo test -p {{name}} --all-features {{args}}
+
+# The suites that drive a real browser over pages of their own, wanting `chromedriver` on the path.
+test-browser *args:
+	cargo test -p beet_adapters_core --all-features {{args}} -- --include-ignored --include '*site_pages*'
