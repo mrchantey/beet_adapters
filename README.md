@@ -83,6 +83,8 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`youtube`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the videos of a YouTube channel on the `social` contract, mocked |
 | [`zoom`](https://github.com/mrchantey/beet_adapters/tree/main/crates/zoom) | a Zoom user's calendars on the `calendars` contract, and their meetings, mocked |
 
+A place offering no more than the address of a calendar, as most letting sites do, is read by `<IcsFeed/>` and told which nights are taken by `<ServeBusyFeed/>`, both of [`crates/core`](https://github.com/mrchantey/beet_adapters/tree/main/crates/core).
+
 ## Running
 
 This repository's own beet binary (`just cli`) is the stock runner plus every adapter, serving `main.bsx`. An adapter's examples are scenes, each an entry of its own:

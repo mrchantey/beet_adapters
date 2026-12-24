@@ -38,4 +38,7 @@ pub enum ProductSource {
 	Account(Entity),
 	/// A signed-in browser, for a site adapter.
 	Browser(Entity),
+	/// An address kept as a secret, which is all it asks for, ie an
+	/// [`IcsFeed`]'s.
+	Address,
 }

@@ -1,11 +1,12 @@
 //! iCalendar as a tree of components
 //! ([RFC 5545](https://www.rfc-editor.org/rfc/rfc5545)), which writes back
 //! whatever it does not know as it read it.
+use crate::prelude::*;
 use beet::prelude::*;
 
 /// A component, ie a `VCALENDAR` and the `VEVENT` within it.
 #[derive(Debug, Default, Clone, PartialEq)]
-pub(crate) struct IcalComponent {
+pub struct IcalComponent {
 	pub name: SmolStr,
 	pub properties: Vec<IcalProperty>,
 	pub components: Vec<IcalComponent>,
@@ -13,7 +14,7 @@ pub(crate) struct IcalComponent {
 
 /// One line of a component, ie `DTSTART;TZID=Australia/Sydney:20270301T090000`.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct IcalProperty {
+pub struct IcalProperty {
 	/// In capitals.
 	pub name: SmolStr,
 	/// Each parameter's name in capitals, and its value as written, quotes and
@@ -24,11 +25,24 @@ pub(crate) struct IcalProperty {
 }
 
 impl IcalComponent {
+	/// What of a series sets when it occurs.
+	pub const RULES: [&str; 3] = ["RRULE", "RDATE", "EXRULE"];
+	/// What a calendar written here says wrote it.
+	const PROGRAM: &'static str = "-//beet//beet_adapters//EN";
+
 	pub fn new(name: &'static str) -> Self {
 		Self {
 			name: SmolStr::new_static(name),
 			..default()
 		}
+	}
+
+	/// A `VCALENDAR` with nothing in it yet.
+	pub fn calendar() -> Self {
+		let mut calendar = Self::new("VCALENDAR");
+		calendar.push(IcalProperty::new("VERSION", "2.0"));
+		calendar.push(IcalProperty::new("PRODID", Self::PROGRAM));
+		calendar
 	}
 
 	/// The `VCALENDAR` of `text`.
@@ -152,6 +166,26 @@ impl IcalComponent {
 	}
 
 	pub fn has(&self, name: &str) -> bool { self.get(name).is_some() }
+
+	/// Whether an event happens more than once, by what it says itself.
+	pub fn repeats(&self) -> bool {
+		Self::RULES.iter().any(|rule| self.has(rule))
+	}
+
+	/// Whether an event takes up its time.
+	pub fn is_busy(&self) -> bool {
+		!self.text("TRANSP").eq_ignore_ascii_case("TRANSPARENT")
+	}
+
+	/// What an event says of itself.
+	pub fn status(&self) -> EventStatus {
+		match self.text("STATUS").to_ascii_uppercase().as_str() {
+			"" | "CONFIRMED" => EventStatus::Confirmed,
+			"TENTATIVE" => EventStatus::Tentative,
+			"CANCELLED" => EventStatus::Canceled,
+			status => EventStatus::Unknown(status.into()),
+		}
+	}
 
 	pub fn push(&mut self, property: IcalProperty) {
 		self.properties.push(property);

@@ -1,8 +1,6 @@
 //! [`CalDavObject`], a file of a calendar: one event, or a series with
 //! whichever of its occurrences differ
 //! ([RFC 4791 §4.1](https://www.rfc-editor.org/rfc/rfc4791#section-4.1)).
-use crate::ical::*;
-use crate::ical_time::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
@@ -60,13 +58,7 @@ impl EventRef {
 	}
 }
 
-/// What of a series sets when it occurs.
-const RULES: [&str; 3] = ["RRULE", "RDATE", "EXRULE"];
-
 impl CalDavObject {
-	/// What wrote it, as its `PRODID`.
-	pub const PROGRAM: &'static str = "-//beet//beet_adapters//EN";
-
 	/// The file `event` is written in, `organizer` being who invites.
 	pub fn write(
 		uid: &str,
@@ -95,9 +87,7 @@ impl CalDavObject {
 			},
 			organizer,
 		);
-		let mut calendar = IcalComponent::new("VCALENDAR");
-		calendar.push(IcalProperty::new("VERSION", "2.0"));
-		calendar.push(IcalProperty::new("PRODID", Self::PROGRAM));
+		let mut calendar = IcalComponent::calendar();
 		calendar.components.push(written);
 		ZoneWriter::add(&mut calendar, &event.span, event.repeats.is_some())?;
 		calendar.xok()
@@ -115,10 +105,8 @@ impl CalDavObject {
 		self.events().find(|event| !event.has("RECURRENCE-ID"))
 	}
 
-	pub fn is_series(&self) -> bool { self.master().is_none_or(Self::repeats) }
-
-	fn repeats(component: &IcalComponent) -> bool {
-		RULES.iter().any(|rule| component.has(rule))
+	pub fn is_series(&self) -> bool {
+		self.master().is_none_or(IcalComponent::repeats)
 	}
 
 	/// Each time an event of it holds.
@@ -135,7 +123,8 @@ impl CalDavObject {
 	/// Whether its server is to be asked when it is: a series, or an event in a
 	/// zone nothing here knows.
 	pub fn needs_expanding(&self, floating: &TimeZoneId) -> bool {
-		self.master().is_some_and(Self::repeats) || !self.says_when(floating)
+		self.master().is_some_and(IcalComponent::repeats)
+			|| !self.says_when(floating)
 	}
 
 	/// Whether each time in it is one that can be told here.
@@ -307,7 +296,7 @@ impl CalDavObject {
 		let is_series = self.is_series();
 		let mut events = Vec::new();
 		for component in expanded.children("VEVENT") {
-			if Self::repeats(component) {
+			if component.repeats() {
 				let uid = SmolStr::new(component.text("UID"));
 				return Err(CalendarError::Unexpanded { uid }.into());
 			}
@@ -361,8 +350,6 @@ impl CalDavObject {
 		span: EventSpan,
 		occurrence: Option<&IcalTime>,
 	) -> Result<CalendarEvent> {
-		let status = component.text("STATUS").to_ascii_uppercase();
-		let transparency = component.text("TRANSP");
 		CalendarEvent {
 			id: EventRef {
 				file: self.file.clone(),
@@ -379,13 +366,8 @@ impl CalDavObject {
 			title: component.text("SUMMARY"),
 			description: component.text("DESCRIPTION"),
 			location: component.text("LOCATION"),
-			status: match status.as_str() {
-				"" | "CONFIRMED" => EventStatus::Confirmed,
-				"TENTATIVE" => EventStatus::Tentative,
-				"CANCELLED" => EventStatus::Canceled,
-				status => EventStatus::Unknown(status.into()),
-			},
-			is_busy: !transparency.eq_ignore_ascii_case("TRANSPARENT"),
+			status: component.status(),
+			is_busy: component.is_busy(),
 			attendees: component
 				.all("ATTENDEE")
 				.map(IcalAttendee::read)
@@ -414,7 +396,9 @@ impl CalDavObject {
 		let rules = component
 			.properties
 			.iter()
-			.filter(|property| RULES.contains(&property.name.as_str()))
+			.filter(|property| {
+				IcalComponent::RULES.contains(&property.name.as_str())
+			})
 			.collect::<Vec<_>>();
 		let known = match rules.as_slice() {
 			[] => return None,
@@ -789,7 +773,7 @@ impl CalDavObject {
 			to: span,
 		};
 		let mut one = master.clone();
-		for name in RULES.iter().chain(&["EXDATE"]) {
+		for name in IcalComponent::RULES.iter().chain(&["EXDATE"]) {
 			one.remove(name);
 		}
 		Self::write_span(&mut one, &still.new_at(&zones, &which)?)?;

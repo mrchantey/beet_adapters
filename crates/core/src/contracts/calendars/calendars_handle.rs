@@ -31,6 +31,9 @@ contract_handle! {
 }
 
 impl Calendars {
+	/// The product keeping them, ie `google_calendar`.
+	pub fn product(&self) -> &'static str { self.provider.id() }
+
 	/// Whether nothing busy touches `during`, and when that was true.
 	pub async fn is_free(
 		&self,

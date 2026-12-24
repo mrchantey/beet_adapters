@@ -1,8 +1,6 @@
 //! [`CalDavMock`], a CalDAV server as the RFCs have it, and the suites run over
 //! it.
 use crate::dav::*;
-use crate::ical::*;
-use crate::ical_time::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;

@@ -9,8 +9,6 @@ mod api;
 mod calendars;
 mod dav;
 mod feed;
-mod ical;
-mod ical_time;
 #[cfg(test)]
 mod mock;
 mod object;

@@ -1,8 +1,6 @@
 //! [`CalDavCalendars`], a person's calendars on the contract.
 use crate::api::*;
 use crate::dav::*;
-use crate::ical::*;
-use crate::ical_time::*;
 use crate::object::*;
 use crate::prelude::*;
 use crate::reader::*;
@@ -919,14 +917,8 @@ impl CalendarProvider for CalDavCalendars {
 				let address = format!("mailto:{address}");
 				asked.push(IcalProperty::new("ATTENDEE", address));
 			}
-			let mut calendar = IcalComponent::new("VCALENDAR");
-			for (name, value) in [
-				("VERSION", "2.0"),
-				("PRODID", CalDavObject::PROGRAM),
-				("METHOD", "REQUEST"),
-			] {
-				calendar.push(IcalProperty::new(name, value));
-			}
+			let mut calendar = IcalComponent::calendar();
+			calendar.push(IcalProperty::new("METHOD", "REQUEST"));
 			calendar.components.push(asked);
 			let as_of = Timestamp::now();
 			let url = CalDavApi::collection(outbox);

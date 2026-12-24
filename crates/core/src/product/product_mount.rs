@@ -30,6 +30,7 @@ pub struct ProductMount {
 enum MountSource {
 	Account(VendorAccount),
 	Browser(Entity),
+	Address,
 }
 
 /// What a product offered, in the order it did.
@@ -68,6 +69,9 @@ impl ProductMount {
 				"`{}` signs in with a browser and no account",
 				self.product
 			),
+			MountSource::Address => {
+				bevybail!("`{}` signs in with no account", self.product)
+			}
 		}
 	}
 
@@ -118,6 +122,9 @@ impl ProductMount {
 				"`{}` signs in with an account and no browser",
 				self.product
 			),
+			MountSource::Address => {
+				bevybail!("`{}` is worked through no browser", self.product)
+			}
 		}
 	}
 
@@ -170,7 +177,10 @@ impl ProductMount {
 	pub fn transported(&self, client: ApiClient) -> Result<ApiClient> {
 		match &self.transport {
 			Some(transport) => client.with_transport(transport.clone()),
-			None => self.account()?.transported(client),
+			None => match &self.source {
+				MountSource::Address => client,
+				_ => self.account()?.transported(client),
+			},
 		}
 		.xok()
 	}
@@ -285,6 +295,7 @@ impl ProductMount {
 		};
 		let source = match tag.source() {
 			ProductSource::Browser(browser) => MountSource::Browser(browser),
+			ProductSource::Address => MountSource::Address,
 			ProductSource::Account(account) => world
 				.get::<VendorAccount>(account)
 				.cloned()
@@ -493,6 +504,7 @@ impl ProductMount {
 		match &self.source {
 			MountSource::Account(account) => account.name().into(),
 			MountSource::Browser(_) => "browser".into(),
+			MountSource::Address => "address".into(),
 		}
 	}
 }

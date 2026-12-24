@@ -1,12 +1,11 @@
 //! iCalendar's times, and the zones they are in.
-use crate::ical::*;
+use crate::prelude::*;
 use beet::prelude::*;
-use beet_adapters_core::prelude::*;
 
 /// A `DATE` or a `DATE-TIME`
 /// ([RFC 5545 §3.3.5](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.5)).
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) enum IcalTime {
+pub enum IcalTime {
 	Day(Date),
 	Utc(Timestamp),
 	Local {
@@ -18,7 +17,7 @@ pub(crate) enum IcalTime {
 }
 
 /// The zones of one calendar object.
-pub(crate) struct IcalZones<'a> {
+pub struct IcalZones<'a> {
 	pub calendar: &'a IcalComponent,
 	/// The calendar's own, which a time naming none is in.
 	pub floating: &'a TimeZoneId,
@@ -27,7 +26,7 @@ pub(crate) struct IcalZones<'a> {
 /// How long something lasts, its days being the clock's and not 24 hours
 /// ([RFC 5545 §3.3.6](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.6)).
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct IcalDuration {
+pub struct IcalDuration {
 	pub days: i64,
 	pub secs: i64,
 }
@@ -431,7 +430,7 @@ impl ZoneRules<'_> {
 }
 
 /// Writes the `VTIMEZONE` iCalendar asks for beside a time in a zone.
-pub(crate) struct ZoneWriter;
+pub struct ZoneWriter;
 
 impl ZoneWriter {
 	/// How long after its start a series with no end is told of its zone's

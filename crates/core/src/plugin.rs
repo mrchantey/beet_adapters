@@ -32,6 +32,9 @@ impl Plugin for AdaptersCorePlugin {
 			.register_type::<ChangeServer>()
 			.register_type::<ChangesHook>()
 			// contracts
+			.register_type::<IcsFeed>()
+			.register_type::<ServeBusyFeed>()
+			.register_type::<BusyFeed>()
 			.install_types::<VendorThreadPlugin>();
 	}
 }

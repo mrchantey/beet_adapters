@@ -1,10 +1,10 @@
 //! [`CalDavApi`], finding a person's calendars and asking of them.
 use crate::dav::*;
-use crate::ical::*;
 use crate::object::*;
 use crate::prelude::*;
 use crate::reader::*;
 use beet::prelude::*;
+use beet_adapters_core::prelude::*;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::PoisonError;

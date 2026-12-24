@@ -52,7 +52,9 @@ impl ProductLanding {
 					false => OK,
 				}
 			}
-			ProductSource::Browser(_) => Self::land(world, product),
+			ProductSource::Browser(_) | ProductSource::Address => {
+				Self::land(world, product)
+			}
 		}
 	}
 
