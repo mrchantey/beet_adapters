@@ -187,9 +187,15 @@ impl WireQuestion {
 				..blank.clone()
 			}]
 		};
+		// a contact's parts are made as choices
+		let lines = match self.family == "demographic"
+			&& self.answers.rows.is_empty()
+		{
+			true => &self.answers.choices,
+			false => &self.answers.rows,
+		};
 		let rows = |kind: &dyn Fn(&WireOption) -> AskedKind| {
-			self.answers
-				.rows
+			lines
 				.iter()
 				.filter(|row| row.visible)
 				.map(|row| AskedPart {
@@ -223,7 +229,7 @@ impl WireQuestion {
 			("open_ended", "numerical") => rows(&|_| self.number()),
 			("open_ended", subtype) => one(self.typed(subtype == "essay")),
 			("demographic", _) => rows(&|row| match row.r#type.as_str() {
-				"email" => AskedKind::Email,
+				"email" | "email_address" => AskedKind::Email,
 				_ => AskedKind::Text { is_long: false },
 			}),
 			("datetime", subtype) => {
@@ -488,5 +494,28 @@ impl AskedPart {
 		ValueSchema::F64(F64Schema {
 			constraints: min.into_iter().chain(max).collect(),
 		})
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// By [how one is made](https://api.surveymonkey.com/v3/docs#api-endpoints--formatting-question-types).
+	#[beet::test]
+	fn asks_each_part_of_a_contact() {
+		let parts = serde_json::from_value::<WireQuestion>(serde_json::json!({
+			"id": "31", "family": "demographic", "subtype": "email",
+			"headings": [{ "heading": "Email address" }],
+			"answers": { "choices": [{
+				"id": "3101", "type": "email_address", "visible": true,
+				"text": "Please provide your email address",
+			}]},
+		}))
+		.unwrap()
+		.parts();
+		parts.len().xpect_eq(1);
+		parts[0].key.as_str().xpect_eq("31:3101");
+		parts[0].kind.xpect_eq(AskedKind::Email);
 	}
 }

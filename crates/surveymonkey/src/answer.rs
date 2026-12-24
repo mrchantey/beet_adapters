@@ -26,7 +26,9 @@ impl AskedSurvey {
 				};
 				answered.answers.iter().filter_map(WireAnswer::of).all(
 					|answer| {
-						is_among(&answer.row_id, &options.rows)
+						// a contact's part may be among the choices
+						(is_among(&answer.row_id, &options.rows)
+							|| is_among(&answer.row_id, &options.choices))
 							&& is_among(&answer.other_id, &options.other)
 							&& (is_among(&answer.choice_id, &options.choices)
 								|| options.cols.iter().any(|col| {
@@ -93,7 +95,11 @@ impl AskedPart {
 			.iter()
 			.filter_map(WireAnswer::of)
 			.filter(|answer| {
-				(self.row.is_empty() || self.row == answer.row_id)
+				(self.row.is_empty()
+					|| self.row == answer.row_id
+					// a contact's part, named as a choice
+					|| (answer.row_id.is_empty()
+						&& self.row == answer.choice_id))
 					&& (self.col.is_empty() || self.col == answer.col_id)
 					&& match self.comment.is_empty() {
 						true => {

@@ -41,7 +41,7 @@ impl ProductTag for SurveyMonkey {
 	fn every(&self) -> Option<Duration> { self.every }
 
 	/// By [its scopes](https://api.surveymonkey.com/v3/docs#scopes). Answers
-	/// are read beside the survey they are of, and by an account that pays.
+	/// are read beside the survey they are of.
 	fn scopes() -> Vec<ScopeNeed> {
 		const ANSWERS: &str = "surveys_read responses_read_detail";
 		[

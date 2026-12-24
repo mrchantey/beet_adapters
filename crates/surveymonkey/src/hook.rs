@@ -97,9 +97,12 @@ impl ChangeHook for SurveyMonkeyHook {
 			let Some(survey) = survey else {
 				return HookDelivery::Changes(default()).xok();
 			};
+			// without `details` it takes `responses_read`, which nothing
+			// else here does
 			let path = SurveyMonkeyClient::path(survey, &[
 				"responses",
 				&delivery.object_id,
+				"details",
 			]);
 			let response = client
 				.api

@@ -20,9 +20,11 @@ State: `mocked`. Every verb is tested against a mock written from [SurveyMonkey'
 |---|---|
 | `accounts/check` | View Users |
 | `forms/list`, `forms/get` | View Surveys |
-| `forms/responses`, `forms/response` | View Surveys and View Response Details, the second for a paid account |
+| `forms/responses`, `forms/response` | View Surveys and View Response Details |
 | `watch=["form-responses"]` | View Response Details |
 | `changes/register` | View Webhooks and Create/Modify Webhooks |
+
+**A Basic account reads the answers of no more than 25 responses of each survey**, and is refused past them. A paid one reads them all.
 
 An account kept in the EU or in Canada names where, `host="api.eu.surveymonkey.com"` or `host="api.surveymonkey.ca"`.
 
@@ -34,7 +36,7 @@ A form is a survey, its id the number `forms/list` gives.
 - An answer is told in the words of the choice picked, and a ranking is the rows in order.
 - A rating of stars is a number. One whose choices have words is answered with them, and its description says what each counts for.
 - A date is `2027-03-01`, one with a time `2027-03-01T14:30` in no zone, and a time `14:30`.
-- An uploaded file is given by its address, SurveyMonkey telling no name.
+- An uploaded file is given by its address, SurveyMonkey telling no name. The address lapses after about 12 hours.
 - A custom variable `member` is kept under `variable:member`.
 - **No question is said to be `required`**, since a survey may skip any of them and the API tells of no such logic.
 

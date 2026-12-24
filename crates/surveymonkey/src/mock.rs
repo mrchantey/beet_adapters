@@ -212,8 +212,10 @@ impl MockAccount {
 				"answers": { "rows": options(1701, &["At home", "At the studio"]) },
 				"validation": { "type": "integer", "text": "No.", "min": null, "max": null, "sum": 10, "sum_text": "" },
 			})),
+			// its parts are choices, by
+			// https://api.surveymonkey.com/v3/docs#api-endpoints--formatting-question-types
 			("18", "demographic", "international", "Your address", json!({
-				"answers": { "rows": [
+				"answers": { "choices": [
 					contact("1801", "name", true), contact("1802", "company", false),
 					contact("1803", "city", true), contact("1804", "email", true),
 				]},
@@ -308,7 +310,8 @@ impl MockAccount {
 				"18",
 				json!([
 					{ "row_id": "1801", "text": "Sarah Okafor" },
-					{ "row_id": "1803", "text": "Exampleton" },
+					// nothing says whether a part is named as a row or a choice
+					{ "choice_id": "1803", "text": "Exampleton" },
 					{ "row_id": "1804", "text": "sarah@example.com" },
 				]),
 			),
@@ -434,22 +437,12 @@ impl MockAccount {
 		Self::page(held, params, 100)
 	}
 
-	fn response(
-		&self,
-		survey: &str,
-		id: &str,
-		has_answers: bool,
-	) -> MockAnswer {
+	fn response(&self, survey: &str, id: &str) -> MockAnswer {
 		self.responses
 			.iter()
 			.find(|held| held["id"] == *id && held["survey_id"] == *survey)
 			.cloned()
-			.map_or_else(not_found, |mut held| {
-				if !has_answers {
-					held.as_object_mut().unwrap().remove("pages");
-				}
-				ok(held)
-			})
+			.map_or_else(not_found, ok)
 	}
 
 	fn answer(
@@ -491,13 +484,18 @@ impl MockAccount {
 			(HttpMethod::Get, ["surveys", survey, "responses", "bulk"]) => {
 				self.bulk(survey, params)
 			}
-			(HttpMethod::Get, ["surveys", survey, "responses", id]) => {
-				self.response(survey, id, false)
-			}
+			// without `details` it takes View Responses, which the app was not
+			// given: https://api.surveymonkey.com/v3/docs#scopes
+			(HttpMethod::Get, ["surveys", _, "responses", _]) => refused(
+				403,
+				"1014",
+				"Permission Error",
+				"Permission has not been granted by the user to make this request.",
+			),
 			(
 				HttpMethod::Get,
 				["surveys", survey, "responses", id, "details"],
-			) => self.response(survey, id, true),
+			) => self.response(survey, id),
 			(HttpMethod::Get, ["webhooks"]) => {
 				let listed = self.webhooks.iter().map(
 					|held| json!({ "id": held["id"], "name": held["name"], "href": "" }),
