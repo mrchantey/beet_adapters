@@ -15,7 +15,7 @@ This crate is not Meta's, nor endorsed by it. Meta's names say what it works wit
 
 ## Signing in
 
-A `<MetaAccount/>` holds an access token of an app you make, one account for each Page. Instagram signs in as itself, by an [`<InstagramAccount/>`](src/instagram/README.md#signing-in), and WhatsApp's token is a [system user's](src/whatsapp/README.md#signing-in).
+A `<MetaAccount/>` holds an access token of an app you make, one account for each Page. The token of [Instagram](src/instagram/README.md#signing-in) and of [WhatsApp](src/whatsapp/README.md#signing-in) is a system user's, and each says how to have one. A Page's own is had this way:
 
 1. In [Meta's app dashboard](https://developers.facebook.com/apps), make an app, and add the use case of each product you use.
 2. In the [Graph API Explorer](https://developers.facebook.com/tools/explorer/), choose the app and the permissions the product's README lists, and generate a token as a person who runs the Page.

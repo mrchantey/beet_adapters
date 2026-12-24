@@ -30,6 +30,8 @@ struct State {
 	past_window: Vec<String>,
 	/// What was shown to whom.
 	shown: Vec<(String, String)>,
+	/// What the app hears of it.
+	subscribed: Vec<String>,
 }
 
 /// One message, `person` being whose conversation it is in.
@@ -101,6 +103,15 @@ impl State {
 	}
 
 	fn is_instagram(&self) -> bool { self.platform.product == "instagram" }
+
+	/// What its edges are beneath: "Always use the Instagram account ID", by
+	/// <https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started>.
+	fn root(&self) -> &'static str {
+		match self.is_instagram() {
+			true => self.owner.0,
+			false => "me",
+		}
+	}
 
 	fn say(
 		&mut self,
@@ -370,6 +381,7 @@ impl InboxMock {
 			files: default(),
 			past_window: default(),
 			shown: default(),
+			subscribed: default(),
 		};
 		for person in [Self::LEE, Self::ROBIN] {
 			state.say(
@@ -420,6 +432,69 @@ impl InboxMock {
 	}
 
 	pub fn shown(&self) -> Vec<(String, String)> { self.state().shown.clone() }
+
+	/// What the app hears of it.
+	pub fn subscribed(&self) -> Vec<String> { self.state().subscribed.clone() }
+
+	/// The app hears of `field` alone, by another's asking.
+	#[cfg(feature = "messenger")]
+	pub fn subscribe(&self, field: &str) {
+		self.state().subscribed = vec![field.into()];
+	}
+
+	/// A message to `id` as Meta posts it, by
+	/// <https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks#validate-payloads>
+	/// and
+	/// <https://developers.facebook.com/documentation/instagram-platform/webhooks/examples>.
+	fn delivery(&self, id: &str) -> Request {
+		let platform = self.state().platform;
+		let body = json!({
+			"object": platform.object,
+			"entry": [{
+				"id": id,
+				"time": 1458692752478_u64,
+				"messaging": [{
+					"sender": { "id": Self::PETER },
+					"recipient": { "id": id },
+					"timestamp": 1458692752478_u64,
+					"message": {
+						"mid": "mid.1457764197618:41d102a3e1ae206a38",
+						"text": "hello, world!",
+					},
+				}],
+			}],
+		})
+		.to_string();
+		MetaAppMock::delivery(platform.product, body)
+	}
+
+	/// `hook` wakes for what it is sent of this inbox and of no other, proven
+	/// either way, and says whose the address is.
+	pub async fn check_hook(
+		&self,
+		scene: &MockScene,
+		hook: &ProductHook,
+	) -> Result {
+		let owner = self.state().owner.0;
+		ChangeChecks::new(&scene.mock)
+			.hook(hook, MockDeliveries {
+				good: self.delivery(owner),
+				old: None,
+			})
+			.await?;
+		let read = async |request: Request| {
+			let (parts, body) = request.into_parts();
+			hook.hook.read(parts, body.into_bytes().await?).await
+		};
+		matches!(read(self.delivery(owner)).await?, HookDelivery::Wake)
+			.xpect_true();
+		matches!(
+			read(self.delivery("another")).await?,
+			HookDelivery::Changes(changes) if changes.is_empty()
+		)
+		.xpect_true();
+		MetaAppMock::check_handshake(hook).await
+	}
 
 	/// The one with Peter.
 	pub fn thread() -> VendorThreadId {
@@ -484,9 +559,10 @@ impl InboxMock {
 			.map(|limit| limit.parse::<usize>().unwrap())
 			.unwrap_or(25);
 		let prefix = state.conversation_prefix();
+		let root = state.root();
 		match (*parts.method(), path) {
 			// https://developers.facebook.com/documentation/business-messaging/messenger-platform/conversations
-			(HttpMethod::Get, ["me", "conversations"]) => {
+			(HttpMethod::Get, [id, "conversations"]) if *id == root => {
 				if param("platform") != Some(state.platform.product) {
 					return Some(Err(MetaRefusal::INVALID));
 				}
@@ -524,7 +600,36 @@ impl InboxMock {
 				let said = state.messages.iter().find(|said| said.id == *id)?;
 				Ok(state.message(said, param("fields").unwrap()))
 			}
-			(HttpMethod::Post, ["me", "messages"]) => state.send(parts, body),
+			(HttpMethod::Post, [id, "messages"]) if *id == root => {
+				state.send(parts, body)
+			}
+			// https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
+			// and https://developers.facebook.com/docs/graph-api/reference/shadow-ig-user/subscribed_apps,
+			// which does not say what it lists, assumed to be an id
+			(HttpMethod::Get, [id, "subscribed_apps"]) if *id == root => {
+				let app = match state.is_instagram() {
+					true => json!({ "id": MetaAppMock::ID }),
+					false => json!({
+						"category": "Business",
+						"name": "My Sample App",
+						"id": MetaAppMock::ID,
+						"subscribed_fields": state.subscribed,
+					}),
+				};
+				json!({ "data": match state.subscribed.is_empty() {
+					true => vec![],
+					false => vec![app],
+				}})
+				.xok()
+			}
+			(HttpMethod::Post, [id, "subscribed_apps"]) if *id == root => {
+				state.subscribed = param("subscribed_fields")
+					.unwrap()
+					.split(',')
+					.map(str::to_string)
+					.collect();
+				json!({ "success": true }).xok()
+			}
 			_ => return None,
 		}
 		.xsome()

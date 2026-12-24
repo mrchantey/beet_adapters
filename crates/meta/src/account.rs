@@ -1,11 +1,14 @@
 //! [`MetaAccount`], the sign in every Meta product shares.
+#[cfg(feature = "instagram")]
+use crate::graph::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use std::sync::Arc;
 
 /// An access token of the Graph API, from an app its user made: a Page's own
-/// token, or a system user's for WhatsApp. A Page each has an account each.
+/// token, or a system user's for Instagram and WhatsApp. A Page each has an
+/// account each.
 ///
 /// ```bsx
 /// <MetaAccount bx:ref="garden" name="garden" secret="GARDEN_PAGE"/>
@@ -60,7 +63,7 @@ impl VendorAccountProvider for MetaAccount {
 		ApiClient::new("meta", Url::parse(Self::BASE)?, auth, MetaReader).xok()
 	}
 
-	/// `/me` is whatever the token is of, a Page or a user
+	/// `/me` is whatever the token is of, a Page or a system user
 	/// ([Overview](https://developers.facebook.com/docs/graph-api/overview#me)).
 	fn identity(&self, api: ApiClient) -> Reply<VendorAccountIdentity> {
 		#[derive(Deserialize)]
@@ -79,6 +82,49 @@ impl VendorAccountProvider for MetaAccount {
 				name: me.name,
 			}
 			.xok()
+		})
+	}
+
+	/// The Instagram accounts shared with a system user, which an
+	/// [`Instagram`] chooses among
+	/// ([Assigned Instagram accounts](https://developers.facebook.com/docs/graph-api/reference/user/assigned_instagram_accounts)).
+	#[cfg(feature = "instagram")]
+	fn has_tenants(&self) -> bool { true }
+	#[cfg(feature = "instagram")]
+	fn tenants(
+		&self,
+		api: ApiClient,
+		_: BTreeMap<SmolStr, SmolStr>,
+	) -> Reply<Vec<Tenant>> {
+		#[derive(Deserialize)]
+		struct Assigned {
+			id: SmolStr,
+			username: Option<SmolStr>,
+		}
+		Box::pin(async move {
+			let mut tenants = Vec::new();
+			let mut cursor = None::<PageCursor>;
+			loop {
+				let mut request =
+					Request::get("me/assigned_instagram_accounts")
+						.with_param("fields", "id,username");
+				if let Some(cursor) = &cursor {
+					request = request.with_param("after", cursor.as_str());
+				}
+				let page = api
+					.send("list instagram accounts", request, Resend::Safe)
+					.await?
+					.json::<GraphPage<Assigned>>()?
+					.paged(Ok)?;
+				tenants.extend(page.items.into_iter().map(|held| Tenant {
+					name: held.username.unwrap_or_else(|| held.id.clone()),
+					id: held.id,
+				}));
+				cursor = page.next;
+				if cursor.is_none() {
+					return tenants.xok();
+				}
+			}
 		})
 	}
 }

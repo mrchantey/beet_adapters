@@ -74,15 +74,15 @@ impl InboxPlatform {
 		}
 	}
 
-	/// The request making one message
+	/// The request to `path` making one message
 	/// ([Send a message](https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages)).
 	fn request(
 		&self,
+		path: Url,
 		person: &str,
 		message: InboxSend,
 		reply_to: Option<&VendorPostId>,
 	) -> Result<Request> {
-		const PATH: &str = "me/messages";
 		let recipient = json!({ "id": person });
 		let reply_to = reply_to.map(|post| json!({ "mid": post.as_str() }));
 		match message {
@@ -97,7 +97,7 @@ impl InboxPlatform {
 				if let Some(reply_to) = reply_to {
 					body["reply_to"] = reply_to;
 				}
-				Request::post(PATH).with_json_body(&body)
+				Request::post(path).with_json_body(&body)
 			}
 			InboxSend::File { name, media } => {
 				let kind = match media.media_type() {
@@ -132,7 +132,7 @@ impl InboxPlatform {
 						.with_filename(name),
 				);
 				let (content_type, body) = form.encode_form();
-				Request::post(PATH)
+				Request::post(path)
 					.with_header_raw("content-type", &content_type)
 					.with_body(body)
 					.xok()
@@ -181,10 +181,11 @@ impl InboxThreads {
 		action: &'static str,
 	) -> Result {
 		let person = MetaInbox::person_of(&thread)?;
-		let request = Request::post("me/messages").with_json_body(&json!({
-			"recipient": { "id": person },
-			"sender_action": action,
-		}))?;
+		let request = Request::post(self.inbox.edge("messages").await?)
+			.with_json_body(&json!({
+				"recipient": { "id": person },
+				"sender_action": action,
+			}))?;
 		self.inbox
 			.graph()
 			.send(action, request, Resend::Safe)
@@ -248,12 +249,18 @@ impl VendorThreadProvider for InboxThreads {
 		let this = self.clone();
 		Box::pin(async move {
 			let person = MetaInbox::person_of(&thread)?;
+			let path = this.inbox.edge("messages").await?;
 			let mut sent = Vec::new();
 			let platform = this.inbox.platform();
 			for message in platform.messages(posts)? {
 				// the first of them answers, and the rest follow it
 				let reply_to = reply_to.as_ref().filter(|_| sent.is_empty());
-				let request = platform.request(&person, message, reply_to)?;
+				let request = platform.request(
+					path.clone(),
+					&person,
+					message,
+					reply_to,
+				)?;
 				match this.say(request).await {
 					Ok(id) => sent.push(id),
 					Err(err) if sent.is_empty() => return Err(err),
@@ -370,7 +377,8 @@ mod test {
 	const PLATFORM: InboxPlatform = InboxPlatform {
 		product: "messenger",
 		name: "Messenger",
-		owner_fields: "id,name",
+		object: "page",
+		dashboard: None,
 		text_limit: TextLimit {
 			chars: 100,
 			..TextLimit::UNLIMITED

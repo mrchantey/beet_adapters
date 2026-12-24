@@ -83,7 +83,7 @@ impl MetaHook {
 		.xok()
 	}
 
-	#[cfg(feature = "messenger")]
+	#[cfg(any(feature = "instagram", feature = "messenger"))]
 	pub fn app_id(&self) -> &SmolStr { &self.app_id }
 
 	fn path(&self) -> String { format!("{}/subscriptions", self.app_id) }
@@ -129,31 +129,69 @@ impl MetaHook {
 			.xok()
 	}
 
-	/// Have the app told at `url`, which Meta asks after before it answers.
+	/// What the app hears of already at `url`, `None` where it hears nothing of
+	/// this kind.
 	///
 	/// # Errors
 	/// Errors where the app is told somewhere else already, there being one
 	/// address and another machine's not ours to take.
+	async fn told_at(&self, url: &str) -> Result<Option<Vec<SmolStr>>> {
+		let Some(held) = self.held().await? else {
+			return None.xok();
+		};
+		if held.callback_url != url {
+			bevybail!(
+				"the app has Meta post to {} already, and an app has one \
+				 address: remove it in the dashboard, beneath Webhooks, or \
+				 unregister it where it was registered",
+				held.callback_url
+			);
+		}
+		held.fields
+			.into_iter()
+			.map(SubscribedField::into_name)
+			.collect::<Vec<_>>()
+			.xsome()
+			.xok()
+	}
+
+	/// Whether the app hears of the field at `url`, given in the dashboard.
+	///
+	/// # Errors
+	/// Errors as [`register`](Self::register) does.
+	#[cfg(any(feature = "instagram", feature = "messenger"))]
+	pub async fn is_told_at(&self, url: &Url) -> Result<bool> {
+		self.told_at(&url.to_string())
+			.await?
+			.is_some_and(|fields| {
+				fields.iter().any(|field| field == self.field)
+			})
+			.xok()
+	}
+
+	/// Whether `url` is the app's address for this kind of thing.
+	pub async fn is_held_at(&self, url: &Url) -> Result<bool> {
+		self.held()
+			.await?
+			.is_some_and(|held| held.callback_url == url.to_string())
+			.xok()
+	}
+
+	/// Have the app told at `url`, which Meta asks after before it answers.
+	///
+	/// # Errors
+	/// Errors where the app is told somewhere else already.
 	pub async fn register(&self, url: &Url, minted: StoredSecret) -> Result {
 		let url = url.to_string();
 		let mut fields = vec![SmolStr::new(self.field)];
-		if let Some(held) = self.held().await? {
-			if held.callback_url != url {
-				bevybail!(
-					"the app has Meta post to {} already, and an app has one \
-					 address: remove it in the dashboard, beneath Webhooks, or \
-					 unregister it where it was registered",
-					held.callback_url
-				);
-			}
-			// those asked for otherwise go on
-			fields.extend(
-				held.fields
-					.into_iter()
-					.map(SubscribedField::into_name)
-					.filter(|name| name != self.field),
-			);
-		}
+		// those asked for otherwise go on
+		fields.extend(
+			self.told_at(&url)
+				.await?
+				.unwrap_or_default()
+				.into_iter()
+				.filter(|name| name != self.field),
+		);
 		let token = minted.get().await?.ok_or_else(|| {
 			bevyhow!(
 				"no secret at {}, so no address can be proven",
@@ -176,11 +214,7 @@ impl MetaHook {
 
 	/// Have the app told no more at `url`, wherever else it is told going on.
 	pub async fn unregister(&self, url: &Url) -> Result {
-		let is_held = self
-			.held()
-			.await?
-			.is_some_and(|held| held.callback_url == url.to_string());
-		if is_held {
+		if self.is_held_at(url).await? {
 			let request =
 				Request::delete(self.path()).with_param("object", self.object);
 			self.app.send("unsubscribe", request, Resend::Safe).await?;

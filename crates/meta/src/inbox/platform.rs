@@ -8,8 +8,11 @@ pub(crate) struct InboxPlatform {
 	pub product: &'static str,
 	/// As a person says it.
 	pub name: &'static str,
-	/// What is asked of whoever the token is of.
-	pub owner_fields: &'static str,
+	/// What an app hears of it by, ie `page`.
+	pub object: &'static str,
+	/// Where in the app's dashboard the address it is told at is given, `None`
+	/// where a call gives it.
+	pub dashboard: Option<&'static str>,
 	pub text_limit: TextLimit,
 	/// The largest file sent as bytes, `None` where none may be.
 	pub largest_file: Option<usize>,

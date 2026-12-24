@@ -13,11 +13,14 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::MutexGuard;
 
-/// One account in memory.
+/// One account in memory, shared with a system user.
 #[derive(Clone)]
 struct InstagramMock {
 	inbox: InboxMock,
+	app: MetaAppMock,
 	posts: Arc<Mutex<PostState>>,
+	/// Every account shared, by id and username.
+	shared: Vec<(&'static str, &'static str)>,
 }
 
 #[derive(Default)]
@@ -26,10 +29,6 @@ struct PostState {
 	media: Vec<Json>,
 	/// Each container by its id, less the prefix.
 	containers: Vec<ContainerHeld>,
-	/// How often the token was renewed.
-	renewed: usize,
-	/// Whether a renewal is refused, the token being a day old at most.
-	is_new: bool,
 }
 
 struct ContainerHeld {
@@ -194,7 +193,9 @@ impl InstagramMock {
 				&Instagram::INBOX,
 				(Self::ACCOUNT_ID, Self::USERNAME),
 			),
+			app: default(),
 			posts: Arc::new(Mutex::new(posts)),
+			shared: vec![(Self::ACCOUNT_ID, Self::USERNAME)],
 		}
 	}
 
@@ -233,33 +234,15 @@ impl InstagramMock {
 			.map(SmolStr::as_str)
 			.collect::<Vec<_>>();
 		let param = |name| parts.get_param(name);
-		// a token of this login is taken at this host alone
-		assert_eq!(parts.url().host(), Some("graph.instagram.com"));
-		let path = match path.as_slice() {
-			// https://developers.facebook.com/documentation/instagram-platform/reference/refresh_access_token
-			["refresh_access_token"] => {
-				let token = param("access_token")
-					.filter(|token| {
-						token.starts_with(MockTransport::CREDENTIAL)
-					})
-					.filter(|_| param("grant_type") == Some("ig_refresh_token"))
-					.ok_or(MetaRefusal::INVALID)?;
-				let mut posts = self.posts();
-				if posts.is_new {
-					// its code is on no page, assumed
-					return Err(MetaRefusal::INVALID);
-				}
-				posts.renewed += 1;
-				return json!({
-					"access_token": format!("{token}-renewed"),
-					"token_type": "bearer",
-					"expires_in": 5183944,
-				})
-				.xok();
-			}
-			["v27.0", path @ ..] => path,
-			_ => return Err(MetaRefusal::INVALID),
+		// "graph.instagram.com don't work with the Instagram API with Unified
+		// Login"
+		assert_eq!(parts.url().host(), Some("graph.facebook.com"));
+		let ["v27.0", path @ ..] = path.as_slice() else {
+			return Err(MetaRefusal::INVALID);
 		};
+		if let Some(reply) = self.app.reply(parts, path, body) {
+			return reply;
+		}
 		MetaRefusal::check_token(parts)?;
 		if let Some(reply) = self.inbox.reply(parts, path, body) {
 			return reply;
@@ -270,11 +253,24 @@ impl InstagramMock {
 				.map_err(|_| MetaRefusal::INVALID)
 		};
 		match (*parts.method(), path) {
-			// https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started
-			(HttpMethod::Get, ["me"]) => json!({ "data": [{
-				"user_id": Self::ACCOUNT_ID, "username": Self::USERNAME,
-			}]})
+			// the system user, and not the account:
+			// https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
+			(HttpMethod::Get, ["me"]) => json!({
+				"id": "122093456789012345", "name": "Garden helper",
+			})
 			.xok(),
+			// https://developers.facebook.com/docs/graph-api/reference/user/assigned_instagram_accounts
+			(HttpMethod::Get, ["me", "assigned_instagram_accounts"]) => {
+				assert_eq!(param("fields"), Some("id,username"));
+				let held = self
+					.shared
+					.iter()
+					.map(
+						|(id, username)| json!({ "id": id, "username": username }),
+					)
+					.collect();
+				InboxMock::page(held, param("after"), 1).xok()
+			}
 			(HttpMethod::Post, [Self::ACCOUNT_ID, "media"]) => {
 				posts.make(sent()?)
 			}
@@ -360,9 +356,10 @@ impl VendorMock for InstagramMock {
 	}
 }
 
-/// An account whose messages are watched.
+/// An account whose messages are watched, its app named.
 const SCENE: &str = r#"
-<InstagramAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
+<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"
+	app_id="188559381496048" app_secret="GARDEN_APP"/>
 <Router>
 	<Instagram account=$entity:garden watch=["posts"] {PostArrivals{hourly: 1000}}/>
 </Router>
@@ -373,6 +370,7 @@ async fn run(
 	test: impl 'static + AsyncFnOnce(MockScene) -> Result,
 ) {
 	MockTransport::new(mock)
+		.with_secret("GARDEN_APP", MetaAppMock::SECRET)
 		.run(SCENE, |scene| async move { test(scene).await })
 		.await
 		.unwrap();
@@ -581,28 +579,96 @@ async fn answers_who_wrote() {
 	.await;
 }
 
-/// A token is renewed as it is first used and kept in its secret, and one too
-/// new for it is used as it is.
+/// Where several accounts are shared with the token, the tag says which it
+/// acts as.
 #[beet::test]
-async fn renews_its_token() {
-	for is_new in [false, true] {
-		let mock = InstagramMock::new();
-		mock.posts().is_new = is_new;
-		let account = mock.clone();
-		run(mock, async move |scene| {
-			let social = scene.handle::<SocialClient>().await?;
-			social.list(None).await?;
-			social.list(None).await?;
-			account.posts().renewed.xpect_eq(usize::from(!is_new));
-			scene
-				.mock
-				.calls()
-				.iter()
-				.filter(|call| call.path.contains("refresh_access_token"))
-				.count()
-				.xpect_eq(1);
-			OK
-		})
-		.await;
+async fn acts_as_the_account_it_names() {
+	const OTHER: (&str, &str) = ("17841405822304915", "town.garden");
+	for (tenant, is_named) in [("", false), ("tenant=\"town.garden\"", true)] {
+		let mut mock = InstagramMock::new();
+		mock.shared.push(OTHER);
+		let scene = format!(
+			r#"
+<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
+<Router><Instagram account=$entity:garden {tenant} verbs=["vendor-threads"]/></Router>
+"#
+		);
+		MockTransport::new(mock)
+			.run(&scene, async move |scene| {
+				let threads = scene.handle::<VendorThreads>().await?;
+				match threads.me().await {
+					Ok(actor) if is_named => {
+						actor.name().xpect_eq(OTHER.1);
+					}
+					Err(err) if !is_named => {
+						err.to_string()
+							.xpect_contains(InstagramMock::USERNAME)
+							.xpect_contains(OTHER.1);
+					}
+					_ => bevybail!("an account is named or it is asked for"),
+				}
+				OK
+			})
+			.await
+			.unwrap();
 	}
+}
+
+/// The address is given in the dashboard, which registering says how to and
+/// then finds there.
+#[beet::test]
+async fn is_told_at_the_address_of_its_dashboard() {
+	let mock = InstagramMock::new();
+	let account = mock.clone();
+	run(mock, async move |scene| {
+		const URL: &str = "https://us.example.com/changes/hook/instagram";
+		let hook = scene.hook().await?;
+		let base = || Url::parse("https://us.example.com");
+		let give = |url: &str, field: &str| {
+			*account.app.subscriptions() = vec![json!({
+				"object": "instagram",
+				"callback_url": url,
+				"active": true,
+				"fields": [{ "name": field, "version": "v27.0" }],
+			})];
+		};
+		// 1. told elsewhere already
+		give("https://them.example.com/webhooks", "messages");
+		hook.register(base()?)
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("https://them.example.com/webhooks");
+		account.inbox.subscribed().len().xpect_eq(0);
+		// 2. not yet, or of something else alone
+		account.app.subscriptions().clear();
+		for _ in 0..2 {
+			hook.register(base()?)
+				.await
+				.unwrap_err()
+				.to_string()
+				.xpect_contains(URL)
+				.xpect_contains(&hook.minted.secret().to_string())
+				.xpect_contains("Configure webhooks");
+			give(URL, "comments");
+		}
+		// 3. once it was given
+		give(URL, "messages");
+		hook.register(base()?).await?;
+		account
+			.inbox
+			.subscribed()
+			.xpect_eq(vec!["messages".to_string()]);
+		account.inbox.check_hook(&scene, &hook).await?;
+		// 4. ended where it was given
+		hook.unregister()
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("Configure webhooks");
+		account.app.subscriptions().clear();
+		hook.unregister().await?.xpect_true();
+		OK
+	})
+	.await;
 }

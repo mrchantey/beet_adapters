@@ -37,7 +37,7 @@ impl Conversation {
 
 /// A person, a Page or an Instagram account. Its `email` is never read.
 #[derive(Debug, Clone, Deserialize)]
-#[serde(try_from = "PersonFields")]
+#[serde(from = "PersonFields")]
 pub(crate) struct InboxPerson {
 	/// The business's own id, or a person's for this business alone.
 	pub id: SmolStr,
@@ -47,42 +47,16 @@ pub(crate) struct InboxPerson {
 
 #[derive(Deserialize)]
 struct PersonFields {
-	id: Option<SmolStr>,
-	/// What the owner of an Instagram token is known by in its conversations,
-	/// its `id` being for the app alone
-	/// ([Get started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started#fields)).
-	user_id: Option<SmolStr>,
+	id: SmolStr,
 	name: Option<SmolStr>,
 	username: Option<SmolStr>,
 }
 
-impl TryFrom<PersonFields> for InboxPerson {
-	type Error = &'static str;
-	fn try_from(fields: PersonFields) -> Result<Self, Self::Error> {
-		Ok(Self {
-			id: fields.user_id.or(fields.id).ok_or("a person has no id")?,
+impl From<PersonFields> for InboxPerson {
+	fn from(fields: PersonFields) -> Self {
+		Self {
+			id: fields.id,
 			name: fields.username.or(fields.name),
-		})
-	}
-}
-
-/// Who a token is of, in a list of one where the documentation of Instagram's
-/// has it so.
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(crate) enum InboxOwner {
-	Listed { data: Vec<InboxPerson> },
-	Alone(InboxPerson),
-}
-
-impl InboxOwner {
-	pub fn into_person(self) -> Result<InboxPerson> {
-		match self {
-			Self::Alone(person) => person.xok(),
-			Self::Listed { data } => data
-				.into_iter()
-				.next()
-				.ok_or_else(|| bevyhow!("the token is of nobody")),
 		}
 	}
 }

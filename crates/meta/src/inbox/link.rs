@@ -21,6 +21,10 @@ pub(crate) struct MetaInbox {
 	conversations: ApiClient,
 	/// The account's name.
 	account: SmolStr,
+	/// Which of the accounts shared with the token it is, `None` for a token
+	/// that is the inbox's own.
+	tenant: Option<TenantRef>,
+	/// Whose own the token is.
 	owner: Arc<Mutex<Option<InboxPerson>>>,
 }
 
@@ -37,17 +41,20 @@ impl MetaInbox {
 	/// Conversations on a page of them.
 	const PAGE: &'static str = "50";
 
-	/// The inbox of the token `graph` is authorized by.
+	/// The inbox of `tenant`, or of the token `graph` is authorized by where
+	/// that is its own.
 	pub fn new(
 		platform: &'static InboxPlatform,
 		mount: &ProductMount,
 		graph: ApiClient,
+		tenant: Option<TenantRef>,
 	) -> Result<Self> {
 		Self {
 			platform,
 			conversations: mount.paced(graph.clone(), Self::PACE)?,
 			graph,
 			account: mount.account()?.name().into(),
+			tenant,
 			owner: default(),
 		}
 		.xok()
@@ -61,20 +68,37 @@ impl MetaInbox {
 
 	/// The Page or the account itself, asked for once a run.
 	pub async fn owner(&self) -> Result<InboxPerson> {
+		if let Some(tenant) = &self.tenant {
+			let Tenant { id, name } = tenant.get().await?;
+			return InboxPerson {
+				id,
+				name: Some(name),
+			}
+			.xok();
+		}
 		let held = || self.owner.lock().unwrap_or_else(PoisonError::into_inner);
 		if let Some(owner) = held().clone() {
 			return owner.xok();
 		}
-		let request =
-			Request::get("me").with_param("fields", self.platform.owner_fields);
+		let request = Request::get("me").with_param("fields", "id,name");
 		let owner = self
 			.graph
 			.send("get me", request, Resend::Safe)
 			.await?
-			.json::<InboxOwner>()?
-			.into_person()?;
+			.json::<InboxPerson>()?;
 		*held() = Some(owner.clone());
 		owner.xok()
+	}
+
+	/// An edge of the Page or the account. `me` is a Page by its own token, and
+	/// a system user by the one an Instagram account is shared with
+	/// ([Get started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started)).
+	pub async fn edge(&self, name: &str) -> Result<Url> {
+		let owner = match &self.tenant {
+			Some(tenant) => tenant.get().await?.id,
+			None => "me".into(),
+		};
+		Url::default().push(owner).push(name).xok()
 	}
 
 	// ---- conversations ----
@@ -86,6 +110,7 @@ impl MetaInbox {
 	) -> Result<Paged<Conversation>> {
 		let mut request = self
 			.listing()
+			.await?
 			.with_param("fields", Conversation::FIELDS)
 			.with_param("limit", Self::PAGE);
 		if let Some(page) = page {
@@ -110,6 +135,7 @@ impl MetaInbox {
 		const ACTION: &str = "find conversation";
 		let request = self
 			.listing()
+			.await?
 			.with_param("user_id", person)
 			.with_param("fields", fields);
 		self.conversations
@@ -133,9 +159,10 @@ impl MetaInbox {
 			})
 	}
 
-	fn listing(&self) -> Request {
-		Request::get("me/conversations")
+	async fn listing(&self) -> Result<Request> {
+		Request::get(self.edge("conversations").await?)
 			.with_param("platform", self.platform.product)
+			.xok()
 	}
 
 	/// A conversation with what was last said in it.

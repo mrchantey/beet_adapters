@@ -6,7 +6,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
-/// The posts of the account whose token is held.
+/// The posts of one account.
 ///
 /// A post is a *container* Instagram makes of files it fetches by their public
 /// addresses, which is then published
@@ -70,14 +70,6 @@ impl InstagramSocial {
 		Self::refused(reason, failure.message.as_str())
 	}
 
-	/// An edge of the account itself.
-	async fn edge(&self, name: &str) -> Result<Url> {
-		Url::default()
-			.push(self.0.owner().await?.id)
-			.push(name)
-			.xok()
-	}
-
 	// ---- containers ----
 
 	/// The address Instagram fetches `blob` from.
@@ -98,7 +90,7 @@ impl InstagramSocial {
 	/// nobody, and lapses in a day.
 	async fn make(&self, new: NewContainer) -> Result<SmolStr> {
 		let request =
-			Request::post(self.edge("media").await?).with_json_body(&new)?;
+			Request::post(self.0.edge("media").await?).with_json_body(&new)?;
 		let id = self
 			.graph()
 			.send("make container", request, Resend::Safe)
@@ -239,7 +231,7 @@ impl InstagramSocial {
 				)
 			});
 		}
-		let request = Request::post(self.edge("media_publish").await?)
+		let request = Request::post(self.0.edge("media_publish").await?)
 			.with_json_body(&serde_json::json!({ "creation_id": container }))?;
 		let sent = self
 			.graph()
@@ -286,7 +278,7 @@ impl InstagramSocial {
 	}
 
 	async fn media(&self, page: Option<PageCursor>) -> Result<Paged<Media>> {
-		let mut request = Request::get(self.edge("media").await?)
+		let mut request = Request::get(self.0.edge("media").await?)
 			.with_param("fields", Media::FIELDS)
 			.with_param("limit", Self::PAGE);
 		if let Some(page) = page {
@@ -322,8 +314,7 @@ impl SocialProvider for InstagramSocial {
 				"no call schedules a post, and a prepared one lapses in a day",
 			),
 			SocialAbility::Remove => Some(
-				"a post is removed by a sign in with Facebook alone: remove it \
-				 in Instagram",
+				"no call of this sign in removes a post: remove it in Instagram",
 			),
 			SocialAbility::Images | SocialAbility::Video => None,
 		}

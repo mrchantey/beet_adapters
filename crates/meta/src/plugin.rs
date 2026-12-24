@@ -15,8 +15,7 @@ impl Plugin for MetaPlugin {
 		#[cfg(feature = "facebook_pages")]
 		app.register_type::<FacebookPages>();
 		#[cfg(feature = "instagram")]
-		app.register_type::<InstagramAccount>()
-			.register_type::<Instagram>();
+		app.register_type::<Instagram>();
 		#[cfg(feature = "messenger")]
 		app.register_type::<Messenger>();
 		#[cfg(feature = "whatsapp")]

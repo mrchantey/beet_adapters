@@ -10,17 +10,12 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;
 use serde_json::json;
-use std::sync::Arc;
-use std::sync::Mutex;
-use std::sync::MutexGuard;
 
 /// One Page in memory.
 #[derive(Clone)]
 struct MessengerMock {
 	inbox: InboxMock,
 	app: MetaAppMock,
-	/// What the app hears of the Page.
-	installed: Arc<Mutex<Vec<String>>>,
 }
 
 impl MessengerMock {
@@ -33,12 +28,7 @@ impl MessengerMock {
 				(Self::PAGE_ID, "Community Garden"),
 			),
 			app: default(),
-			installed: default(),
 		}
-	}
-
-	fn installed(&self) -> MutexGuard<'_, Vec<String>> {
-		self.installed.lock().unwrap()
 	}
 
 	fn reply(
@@ -67,29 +57,6 @@ impl MessengerMock {
 				"id": Self::PAGE_ID, "name": "Community Garden",
 			})
 			.xok(),
-			// https://developers.facebook.com/docs/graph-api/reference/page/subscribed_apps
-			(HttpMethod::Get, ["me", "subscribed_apps"]) => {
-				let installed = self.installed().clone();
-				json!({ "data": match installed.is_empty() {
-					true => vec![],
-					false => vec![json!({
-						"category": "Business",
-						"name": "My Sample App",
-						"id": MetaAppMock::ID,
-						"subscribed_fields": installed,
-					})],
-				}})
-				.xok()
-			}
-			(HttpMethod::Post, ["me", "subscribed_apps"]) => {
-				*self.installed() = parts
-					.get_param("subscribed_fields")
-					.unwrap()
-					.split(',')
-					.map(str::to_string)
-					.collect();
-				json!({ "success": true }).xok()
-			}
 			_ => Err(MetaRefusal::INVALID),
 		}
 	}
@@ -263,29 +230,6 @@ async fn says_that_some_were_lost() {
 	.await;
 }
 
-/// `body` as Meta posts it, by
-/// <https://developers.facebook.com/documentation/business-messaging/messenger-platform/webhooks#validate-payloads>.
-fn delivery(page: &str) -> Request {
-	let body = json!({
-		"object": "page",
-		"entry": [{
-			"id": page,
-			"time": 1458692752478_u64,
-			"messaging": [{
-				"sender": { "id": InboxMock::PETER },
-				"recipient": { "id": page },
-				"timestamp": 1458692752478_u64,
-				"message": {
-					"mid": "mid.1457764197618:41d102a3e1ae206a38",
-					"text": "hello, world!",
-				},
-			}],
-		}],
-	})
-	.to_string();
-	MetaAppMock::delivery("messenger", body)
-}
-
 /// The app is told at one address, proven as it is given and never taken from
 /// whoever has it.
 #[beet::test]
@@ -311,39 +255,18 @@ async fn is_told_at_one_address() {
 		page.app.subscriptions().len().xpect_eq(1);
 		// 2. told here, with what the app heard of the Page before
 		page.app.subscriptions().clear();
-		*page.installed() = vec!["feed".into()];
+		page.inbox.subscribe("feed");
 		hook.register(base()?).await?;
-		page.installed()
-			.clone()
+		page.inbox
+			.subscribed()
 			.xpect_eq(vec!["feed".to_string(), "messages".to_string()]);
 		page.app.subscriptions()[0]["callback_url"]
 			.as_str()
 			.unwrap()
 			.xpect_eq("https://us.example.com/changes/hook/messenger");
-		// 3. what it is sent
-		ChangeChecks::new(&scene.mock)
-			.hook(&hook, MockDeliveries {
-				good: delivery(MessengerMock::PAGE_ID),
-				old: None,
-			})
-			.await?;
-		let read = async |request: Request| {
-			let (parts, body) = request.into_parts();
-			hook.hook.read(parts, body.into_bytes().await?).await
-		};
-		matches!(
-			read(delivery(MessengerMock::PAGE_ID)).await?,
-			HookDelivery::Wake
-		)
-		.xpect_true();
-		matches!(
-			read(delivery("another page")).await?,
-			HookDelivery::Changes(changes) if changes.is_empty()
-		)
-		.xpect_true();
-		// 4. the address asked after, by who was given its secret alone
-		MetaAppMock::check_handshake(&hook).await?;
-		// 5. told no more
+		// 3. what it is sent, and the address asked after
+		page.inbox.check_hook(&scene, &hook).await?;
+		// 4. told no more
 		hook.unregister().await?.xpect_true();
 		page.app.subscriptions().len().xpect_eq(0);
 		OK

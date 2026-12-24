@@ -3,7 +3,7 @@
 An Instagram professional account: its posts on the `social` contract, and what people write to it on the `vendor-threads` contract. Status: mocked.
 
 ```html
-<InstagramAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
+<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
 <Instagram account=$entity:garden verbs=["social", "social/publish"]/>
 ```
 
@@ -14,24 +14,26 @@ An Instagram professional account: its posts on the `social` contract, and what 
 
 ## Signing in
 
-An `<InstagramAccount/>` holds an access token of [Instagram's own login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started), which needs no Facebook Page. It is taken by Instagram's own host alone, so it is an account apart from the crate's `<MetaAccount/>`.
+By [Instagram API with Unified Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login), which needs no Facebook Page. A [`<MetaAccount/>`](../../README.md#signing-in) holds the token of a system user, which the Instagram accounts you choose are shared with.
 
-Meta offers this login to apps that already have it: [a newly created app cannot set it up](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/migration-guide), and this account signs in by no other.
+1. Make the Instagram account a professional one, a business's or a creator's, in Instagram's settings. There too turn on *Allow access to messages*, or none can be read or answered.
+2. In [Meta's app dashboard](https://developers.facebook.com/apps), make an app that a business portfolio owns, and add the use case *Manage messaging & content on Instagram*.
+3. Under *Use cases*, customize that one, open *API setup with Unified login*, and create a configuration whose token never expires, with an HTTPS redirect address of yours. One that lasts 60 days is not renewed here, and has to be pasted again.
+4. Under *Generate access tokens* add the Instagram account, and accept the invitation as that account on Instagram's website, under *Settings > Website permissions > Apps and websites > Tester Invites*.
+5. Choose *Generate token*, share the account, and copy the token, which is shown once.
+6. Put it in the secret the tag names. `accounts/check garden` says which system user it is of, and `accounts/tenants garden` which Instagram accounts are shared with it.
 
-1. Make the Instagram account a professional one, a business's or a creator's, in Instagram's settings.
-2. In [Meta's app dashboard](https://developers.facebook.com/apps), open your app, and then *Instagram > API setup with Instagram business login*.
-3. Beside the account, choose *Generate token*, sign in and copy the token.
-4. Put it in the secret the tag names, and run `accounts/check garden`.
+Where several are shared, name one, by its username or its id: `<Instagram account=$entity:garden tenant="community.garden" .../>`.
 
-A token lasts 60 days. It is renewed as it is first used and once a week after that, each new one kept in the same secret with when it was made, so use the account at least every two months. The secret has to be in a store that can be written, ie the document `<Secrets/>` loads: a token renewed anywhere else lasts as long as the process does, which the log says. A token less than a day old is not renewed yet, and is used as it is.
+The token ends where the business removes the app from its portfolio, or moves the Instagram account to another.
 
 ## Permissions
 
 | Used by | Needs |
 |---|---|
-| `social/list`, `status` | `instagram_business_basic` |
-| `social/publish` | `instagram_business_basic`, `instagram_business_content_publish` |
-| `vendor-threads`, and `watch=["posts"]` | `instagram_business_basic`, `instagram_business_manage_messages` |
+| `social/list`, `status` | `instagram_basic` |
+| `social/publish` | `instagram_basic`, `instagram_content_publish` |
+| `vendor-threads`, and `watch=["posts"]` | `instagram_basic`, `instagram_manage_messages` |
 
 An account you own, or have a role on, needs no review of the app.
 
@@ -65,11 +67,21 @@ A sticker, a reaction and a mention in a story are left out. A post or a reel so
 
 The conversations are asked for once a minute, or as often as `every` says.
 
-There is no webhook here. Instagram tells an app of messages only once the app is live and Meta has reviewed it, at an address set by hand in the dashboard.
+To hear at once, name the app in the account and serve the entry at a public address:
+
+```html
+<MetaAccount bx:ref="garden" name="garden"
+	secret="GARDEN_INSTAGRAM" app_id="188559381496048" app_secret="GARDEN_APP"/>
+```
+
+1. Run `changes/register instagram <address>`. It has the app told of the account, and answers with what to give in the dashboard, Meta taking an address for Instagram nowhere else: the address, the verify token and the field `messages`, under *Configure webhooks* beside the token above.
+2. Give them there, then register again, which finds it.
+
+An app has one address for all of its Instagram accounts. Where it has another already, `changes/register` says which and changes nothing. Meta tells an app of messages once the app is published, and of any but those of its own people once *Advanced Access* is reviewed. A webhook only has the account asked sooner, and is never the one way a message comes.
 
 ## What is not promised
 
-- No call removes or schedules a post by this sign in.
+- No call of this sign in removes or schedules a post.
 - Stories are neither listed nor published.
 - A post whose answer was lost is asked after, and found where it was published. Where Instagram does not say, it is reported as unknown and never sent again.
 - A person writes first, and is answered within the window that opens, [for most of what they do 24 hours](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api), and up to 7 days from a first message sent after a Click-to-Direct ad. After that a send says that the time to answer is over.

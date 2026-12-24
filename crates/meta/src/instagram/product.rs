@@ -15,9 +15,14 @@ use beet_adapters_core::prelude::*;
 #[reflect(Component)]
 #[component(on_insert = ProductMount::on_insert::<Instagram>)]
 pub struct Instagram {
-	/// The [`InstagramAccount`] to act as.
+	/// The [`MetaAccount`] holding a system user's token, which the Instagram
+	/// account is shared with.
 	#[entities]
 	pub account: Entity,
+	/// The Instagram account by username or id, needed where several are shared
+	/// with the token.
+	#[reflect(default)]
+	pub tenant: Option<SmolStr>,
 	/// As [`ProductTag::verbs`].
 	#[reflect(default)]
 	pub verbs: Vec<SmolStr>,
@@ -25,7 +30,8 @@ pub struct Instagram {
 	/// write to the account.
 	#[reflect(default)]
 	pub watch: Vec<SmolStr>,
-	/// How often to ask, a minute where it is not said.
+	/// How often to ask, a minute where it is not said. A webhook has it asked
+	/// at once.
 	#[reflect(default)]
 	pub every: Option<Duration>,
 }
@@ -34,7 +40,14 @@ impl Instagram {
 	pub(super) const INBOX: InboxPlatform = InboxPlatform {
 		product: Self::ID,
 		name: "Instagram",
-		owner_fields: InstagramAccount::OWNER_FIELDS,
+		object: "instagram",
+		// "Webhooks for Instagram is not supported. Instagram webhooks must be
+		// configured using the App Dashboard"
+		// (https://developers.facebook.com/docs/graph-api/reference/v27.0/app/subscriptions)
+		dashboard: Some(
+			"Use cases, Manage messaging & content on Instagram, Customize, \
+			 API setup with Unified login, Configure webhooks",
+		),
 		// "Message text must be UTF-8 and be a 1000 bytes or less"
 		// (https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api)
 		text_limit: TextLimit {
@@ -54,19 +67,14 @@ impl ProductTag for Instagram {
 	fn verbs(&self) -> &[SmolStr] { &self.verbs }
 	fn watch(&self) -> &[SmolStr] { &self.watch }
 	fn every(&self) -> Option<Duration> { self.every }
+	fn tenant(&self) -> Option<&str> { self.tenant.as_deref() }
 
-	/// By the requirements of
-	/// [Content publishing](https://developers.facebook.com/documentation/instagram-platform/content-publishing#requirements),
-	/// the
-	/// [Conversations API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/conversations-api)
-	/// and the
-	/// [Messaging API](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api).
+	/// By the [permissions](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/permissions)
+	/// of Unified Login.
 	fn scopes() -> Vec<ScopeNeed> {
-		const READ: &str = "instagram_business_basic";
-		const PUBLISH: &str =
-			"instagram_business_basic instagram_business_content_publish";
-		const MESSAGES: &str =
-			"instagram_business_basic instagram_business_manage_messages";
+		const READ: &str = "instagram_basic";
+		const PUBLISH: &str = "instagram_basic instagram_content_publish";
+		const MESSAGES: &str = "instagram_basic instagram_manage_messages";
 		[
 			("social/list", READ),
 			("social/status", READ),
@@ -88,15 +96,19 @@ impl ProductTag for Instagram {
 	}
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
-		mount.vendor::<InstagramAccount>()?;
+		mount.vendor::<MetaAccount>()?;
 		let graph = mount.api(
-			Url::parse(InstagramAccount::BASE)?,
+			Url::parse(MetaAccount::BASE)?,
 			Audience::Account,
 			MetaReader,
 		)?;
-		let inbox = MetaInbox::new(&Self::INBOX, mount, graph)?;
+		let tenant = mount.tenant()?;
+		let inbox = MetaInbox::new(&Self::INBOX, mount, graph, Some(tenant))?;
 		let files = LinkedFiles::signed(mount)?;
 		mount.feed(InboxPosts(inbox.clone()));
+		if let Some(hook) = InboxHook::new(mount, &inbox)? {
+			mount.hook(hook);
+		}
 		mount.contract(SocialClient::new(InstagramSocial(inbox.clone())))?;
 		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))
 	}

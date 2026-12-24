@@ -1,6 +1,4 @@
 //! [`Messenger`], the tag.
-use super::hook::*;
-use crate::hook::*;
 use crate::inbox::*;
 use crate::prelude::*;
 use beet::prelude::*;
@@ -35,7 +33,8 @@ impl Messenger {
 	pub(super) const INBOX: InboxPlatform = InboxPlatform {
 		product: Self::ID,
 		name: "Messenger",
-		owner_fields: "id,name",
+		object: "page",
+		dashboard: None,
 		// "Message text (UTF-8, max 2000 characters)"
 		// (https://developers.facebook.com/documentation/business-messaging/messenger-platform/reference/messenger-platform-send-api)
 		text_limit: TextLimit {
@@ -101,15 +100,10 @@ impl ProductTag for Messenger {
 			Audience::Account,
 			MetaReader,
 		)?;
-		let inbox = MetaInbox::new(&Self::INBOX, mount, graph)?;
+		let inbox = MetaInbox::new(&Self::INBOX, mount, graph, None)?;
 		mount.feed(InboxPosts(inbox.clone()));
-		let hook =
-			MetaHook::new(mount, MessengerHook::OBJECT, MessengerHook::FIELD)?;
-		if let Some(hook) = hook {
-			mount.hook(MessengerHook {
-				inbox: inbox.clone(),
-				hook,
-			});
+		if let Some(hook) = InboxHook::new(mount, &inbox)? {
+			mount.hook(hook);
 		}
 		let files = LinkedFiles::signed(mount)?;
 		mount.contract(VendorThreads::new(InboxThreads { inbox, files }))

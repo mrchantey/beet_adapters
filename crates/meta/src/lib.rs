@@ -13,7 +13,7 @@ pub mod facebook_pages;
 	feature = "messenger"
 ))]
 mod graph;
-#[cfg(any(feature = "messenger", feature = "whatsapp"))]
+#[cfg(any(feature = "instagram", feature = "messenger", feature = "whatsapp"))]
 mod hook;
 #[cfg(any(feature = "instagram", feature = "messenger"))]
 mod inbox;

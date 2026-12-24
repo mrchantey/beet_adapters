@@ -180,11 +180,11 @@ impl MetaForm {
 
 /// The app a [`MetaAccount`](crate::prelude::MetaAccount) names, and the
 /// addresses it is told at.
-#[cfg(any(feature = "messenger", feature = "whatsapp"))]
+#[cfg(any(feature = "instagram", feature = "messenger", feature = "whatsapp"))]
 #[derive(Default, Clone)]
 pub(crate) struct MetaAppMock(Arc<Mutex<Vec<Json>>>);
 
-#[cfg(any(feature = "messenger", feature = "whatsapp"))]
+#[cfg(any(feature = "instagram", feature = "messenger", feature = "whatsapp"))]
 impl MetaAppMock {
 	pub const ID: &'static str = "188559381496048";
 	pub const SECRET: &'static str = "mock-credential-app";
@@ -230,6 +230,10 @@ impl MetaAppMock {
 				let text = |name| form.text(name).ok_or(MetaRefusal::INVALID);
 				text("verify_token")?;
 				let object = text("object")?;
+				// "Webhooks for Instagram is not supported"
+				if object == "instagram" {
+					return Err(MetaRefusal::INVALID);
+				}
 				let fields = text("fields")?
 					.split(',')
 					.map(Json::from)

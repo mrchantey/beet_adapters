@@ -2,8 +2,7 @@
 What people wrote to an Instagram account as commands: who wrote, what was said,
 and an answer. Put its access token, which
 `crates/meta/src/instagram/README.md` says how to get, in the secrets document
-beside this file as `GARDEN_INSTAGRAM`, where its renewals are kept, then run it
-through this repo's binary:
+beside this file as `GARDEN_INSTAGRAM`, then run it through this repo's binary:
 
     just cli --entry=crates/meta/examples/instagram_threads.bsx accounts/check garden
     just cli --entry=crates/meta/examples/instagram_threads.bsx vendor-threads/list
@@ -14,7 +13,7 @@ through this repo's binary:
 <Router {HelpHandler}>
 	<Secrets/>
 	<VendorAccountRoutes/>
-	<InstagramAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
+	<MetaAccount bx:ref="garden" name="garden" secret="GARDEN_INSTAGRAM"/>
 	<FsStore path="target/instagram" {(JsonTableStore, PackageTableStore)}>
 		<Instagram account=$entity:garden verbs=["vendor-threads", "vendor-threads/send"]/>
 	</FsStore>
