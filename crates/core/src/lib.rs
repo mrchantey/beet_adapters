@@ -10,6 +10,22 @@
 //! account, a draft or a document written bare is Beet's own, and `Vendor`
 //! before one, ie `VendorThread`, always means as the vendor holds it.
 //!
+//! # Errors
+//!
+//! Three, which a caller tells apart by `err.downcast_ref`:
+//!
+//! - `ApiError`, for what a product said or did not say. Its `ApiFailureKind`
+//!   is what a caller goes by, and `OutcomeUnknown` among them is an act that
+//!   may have happened, which nothing here asks for again.
+//! - [`Unsupported`](shared::Unsupported), for what a product lacks.
+//! - A contract's own, for what only that contract can mean, ie
+//!   [`TaskError`](contracts::TaskError). A provider makes one from a vendor's
+//!   code or by reading the state it depends on, never from a vendor's words.
+//!
+//! None quotes a reply's body, nor anything of a credential.
+//!
+//! # Modules
+//!
 //! - [`contracts`]: the twenty capabilities, each a provider trait, the handle
 //!   over it, its types and its verbs.
 //! - [`shared`]: what every contract is written in, ie [`Paged`](shared::Paged)

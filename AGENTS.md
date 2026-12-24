@@ -14,6 +14,7 @@ What differs from Beet's conventions:
 
 ## Adapters
 
+- Building one, from its vendor's documentation to a merge: `.agents/skills/adapter-create`.
 - The root crate is a facade over `crates/*`. A crate is a vendor's where its products share a sign-in (`google`), else the product's own (`discord`), and depends on `beet_adapters_core` for what adapters share, never on the root.
 - A crate's directory is its short name, `crates/<name>`, its package `beet_adapters_<name>`, and the root re-exports it as `<name>`.
 - A feature is a product, never a company (`gmail`, `google_drive`), under the same name in the root and in the vendor's crate. `default` stays empty, and there is no `all`: that is cargo's `--all-features`.
