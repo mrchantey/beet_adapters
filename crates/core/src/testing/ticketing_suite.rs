@@ -31,7 +31,8 @@ pub struct TicketingMockIds {
 	/// `attendees`.
 	pub attendees: Vec<AttendeeId>,
 	/// Some of `attendees` as they should read: one who has arrived, one
-	/// canceled, and one naming nobody.
+	/// canceled, one naming nobody, and one of no order or type where the
+	/// vendor has such.
 	pub holders: Vec<TicketAttendee>,
 	/// One of its sessions, and how many are expected there and have arrived,
 	/// fewer than its tickets.
@@ -193,7 +194,8 @@ impl TicketingSuite {
 		OK
 	}
 
-	/// Every ticket, canceled ones too, each of an order and a type there is.
+	/// Every ticket, canceled ones too, each of an order and a type there is
+	/// where it names one.
 	async fn attendees(&self) -> Result {
 		let Self {
 			checks,
@@ -208,9 +210,12 @@ impl TicketingSuite {
 		checks.read("attendees", || list(None)).await?;
 		checks.missing_parent("attendees", || list(None)).await?;
 		let is_known = all.iter().all(|held| {
-			let mut types = ids.ticket_types.iter();
-			types.any(|kind| kind.id == held.ticket_type)
-				&& ids.orders.contains(&held.order)
+			held.ticket_type.as_ref().is_none_or(|kind| {
+				ids.ticket_types.iter().any(|known| known.id == *kind)
+			}) && held
+				.order
+				.as_ref()
+				.is_none_or(|order| ids.orders.contains(order))
 				&& held.event == ids.event
 		});
 		self.expect("attendees", "order, event and type of ticket", is_known)?;
@@ -622,10 +627,10 @@ mod test {
 			self.attendees.push((
 				TicketAttendee {
 					id: AttendeeId::parse(&format!("ticket-{index}")).unwrap(),
-					order,
+					order: Some(order),
 					event: Self::event_id(1),
 					session: Self::session(1, usize::from(index == 4)),
-					ticket_type: kind.id,
+					ticket_type: Some(kind.id),
 					ticket_type_name: kind.name,
 					name: (index != 5).then(|| "Wren Hill".into()),
 					state: match index {

@@ -490,10 +490,10 @@ impl WireAttendee {
 	pub fn read(&self) -> Result<TicketAttendee> {
 		TicketAttendee {
 			id: self.id()?,
-			order: OrderId::parse(&self.order_id)?,
+			order: Some(OrderId::parse(&self.order_id)?),
 			event: TicketedEventId::parse(&self.event_id)?,
 			session: EventSessionId::parse(&self.event_id)?,
-			ticket_type: TicketTypeId::parse(&self.ticket_class_id)?,
+			ticket_type: Some(TicketTypeId::parse(&self.ticket_class_id)?),
 			ticket_type_name: self.ticket_class_name.clone(),
 			name: self
 				.profile

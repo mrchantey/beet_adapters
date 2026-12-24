@@ -951,10 +951,10 @@ mod test {
 		};
 		let held = |id: u64| TicketAttendee {
 			id: attendee(id),
-			order: order(id / 10),
+			order: Some(order(id / 10)),
 			event: event(FAIR),
 			session: session(FAIR),
-			ticket_type: kind(501),
+			ticket_type: Some(kind(501)),
 			ticket_type_name: "Adult".into(),
 			name: (id != 40).then(|| "Bo Sample".into()),
 			state: match id {

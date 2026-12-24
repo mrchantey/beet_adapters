@@ -119,11 +119,14 @@ pub struct TicketOrder {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Reflect)]
 pub struct TicketAttendee {
 	pub id: AttendeeId,
-	/// Which holds the only email.
-	pub order: OrderId,
+	/// Which holds the only email. `None` for a ticket given rather than
+	/// bought, where the vendor has no order for it.
+	pub order: Option<OrderId>,
 	pub event: TicketedEventId,
 	pub session: EventSessionId,
-	pub ticket_type: TicketTypeId,
+	/// `None` where the vendor names no type, `ticket_type_name` still saying
+	/// what it is.
+	pub ticket_type: Option<TicketTypeId>,
 	pub ticket_type_name: SmolStr,
 	/// `None` where the buyer named nobody.
 	pub name: Option<SmolStr>,
@@ -445,10 +448,10 @@ mod test {
 		) -> TicketAttendee {
 			TicketAttendee {
 				id: AttendeeId::parse(id).unwrap(),
-				order: OrderId::parse("order").unwrap(),
+				order: Some(OrderId::parse("order").unwrap()),
 				event: TicketedEventId::parse("recital").unwrap(),
 				session: EventSessionId::parse(session).unwrap(),
-				ticket_type: TicketTypeId::parse("seat").unwrap(),
+				ticket_type: Some(TicketTypeId::parse("seat").unwrap()),
 				ticket_type_name: "Seat".into(),
 				name: None,
 				state,

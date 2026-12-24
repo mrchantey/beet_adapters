@@ -397,13 +397,13 @@ impl WireTicket {
 	pub fn read(&self) -> Result<TicketAttendee> {
 		TicketAttendee {
 			id: self.id()?,
-			order: OrderId::parse(&EventPart::join(
+			order: Some(OrderId::parse(&EventPart::join(
 				&self.event_id,
 				&self.order_id,
-			))?,
+			))?),
 			event: TicketedEventId::parse(&self.event_id)?,
 			session: EventSessionId::parse(&self.event_date_id)?,
-			ticket_type: TicketTypeId::parse(&self.ticket_type_id)?,
+			ticket_type: Some(TicketTypeId::parse(&self.ticket_type_id)?),
 			ticket_type_name: self.ticket_type_name.clone(),
 			name: full_name(&self.first_name, &self.last_name),
 			state: match self.status.as_str() {

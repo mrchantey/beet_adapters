@@ -637,10 +637,10 @@ mod test {
 		};
 		let held = |index: u64| TicketAttendee {
 			id: attendee(index),
-			order: order(FAIR, index),
+			order: Some(order(FAIR, index)),
 			event: event(FAIR),
 			session: EventSessionId::parse(&id(DATE, 10)).unwrap(),
-			ticket_type: TicketTypeId::parse(&id(KIND, 5)).unwrap(),
+			ticket_type: Some(TicketTypeId::parse(&id(KIND, 5)).unwrap()),
 			ticket_type_name: "Early".into(),
 			name: (index != 5).then(|| "Bo Sample".into()),
 			state: match index {
