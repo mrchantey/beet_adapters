@@ -16,6 +16,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::airtable::prelude::AirtablePlugin);
 		#[cfg(feature = "asana")]
 		app.add_plugins(crate::asana::prelude::AsanaPlugin);
+		#[cfg(feature = "booking_com")]
+		app.add_plugins(crate::booking_com::prelude::BookingComPlugin);
 		#[cfg(feature = "caldav")]
 		app.add_plugins(crate::caldav::prelude::CalDavPlugin);
 		#[cfg(feature = "calendly")]

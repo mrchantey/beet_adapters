@@ -40,3 +40,4 @@ test-crate name *args:
 test-browser *args:
 	cargo test -p beet_adapters_core --all-features {{args}} -- --include-ignored --include '*site*'
 	cargo test -p beet_adapters_airbnb --all-features {{args}} -- --include-ignored --include '*mock*'
+	cargo test -p beet_adapters_booking_com --all-features {{args}} -- --include-ignored --include '*mock*'

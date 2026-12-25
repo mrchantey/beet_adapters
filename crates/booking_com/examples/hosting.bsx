@@ -1,0 +1,21 @@
+<!--
+A host's guests and bookings on Booking.com as commands: who stays when, what each
+guest wrote, and a request answered. Sign in once in the window `inbox.bsx` opens
+(`crates/booking_com/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/booking_com/examples/hosting.bsx vendor-threads/list
+    just cli --entry=crates/booking_com/examples/hosting.bsx vendor-threads/history --thread=<thread id>
+    just cli --entry=crates/booking_com/examples/hosting.bsx bookings/list --days=2026-12-24/2026-12-31
+    just cli --entry=crates/booking_com/examples/hosting.bsx booking_com/thread-for/<booking id>
+
+The browser keeps the sign in under its profile, and no secret is stored here.
+`vendor-threads/send`, which writes to a guest, is left out.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<WebDriverBrowser bx:ref="browser" profile="booking_com"/>
+	<FsStore path="target/booking_com" {(JsonTableStore, PackageTableStore)}>
+		<BookingCom browser=$entity:browser verbs=["vendor-threads", "bookings", "booking_com"]/>
+	</FsStore>
+</Router>
+</CliServer>
