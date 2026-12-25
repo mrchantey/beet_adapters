@@ -6,7 +6,6 @@ use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::json;
-use std::sync::Arc;
 
 /// Puts bytes at a path of the drive, whole or in parts.
 #[derive(Clone)]
@@ -50,21 +49,7 @@ impl DriveUploads {
 
 	pub fn new(link: DriveLink, mount: &ProductMount) -> Result<Self> {
 		// each upload is at a host of its own, ie `sn3302.up.1drv.com`
-		let open = mount
-			.open_api(Url::parse("https://up.1drv.com/")?, MicrosoftReader)?
-			.with_shaper(Arc::new(|mut shaped: ApiRequest| {
-				Box::pin(async move {
-					let url = shaped.request.url();
-					let host = url
-						.authority()
-						.filter(|_| url.scheme().is_secure())
-						.ok_or_else(|| {
-							bevyhow!("an upload is at no secure address")
-						})?;
-					shaped.base = Url::parse(format!("https://{host}"))?;
-					shaped.xok()
-				})
-			}));
+		let open = mount.signed_api(MicrosoftReader)?;
 		Self { link, open }.xok()
 	}
 
