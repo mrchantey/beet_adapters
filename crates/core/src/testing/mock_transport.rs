@@ -142,6 +142,15 @@ impl MockTransport {
 	/// Add the adapter's plugin.
 	pub(super) fn install(&self, app: &mut App) { self.mock.install(app); }
 
+	/// Answer what no adapter asked for, ie a page's own refresh, which meets no
+	/// fault and is no call.
+	pub(super) async fn answer_unasked(
+		&self,
+		request: Request,
+	) -> Result<Response> {
+		self.mock.answer(request).await
+	}
+
 	/// Forget the faults still waiting, answering what became of those asked
 	/// for since the last time.
 	pub(super) fn settle_faults(&self) -> MetFaults {

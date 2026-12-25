@@ -54,6 +54,20 @@ impl MockScene {
 			.await
 	}
 
+	/// The tabs of its browser.
+	pub(super) async fn pages(&self) -> Result<Vec<Page>> {
+		self.world
+			.with(|world| {
+				world
+					.query::<&Page>()
+					.iter(world)
+					.cloned()
+					.collect::<Vec<_>>()
+			})
+			.await
+			.xok()
+	}
+
 	/// The tables of its package, where receipts and feeds keep their rows.
 	pub async fn tables(&self) -> Result<TableStore> {
 		self.world

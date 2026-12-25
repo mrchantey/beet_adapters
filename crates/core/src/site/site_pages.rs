@@ -11,6 +11,10 @@ pub struct SitePages {
 	browser: AsyncEntity,
 	product: &'static str,
 	gates: Arc<Vec<SiteGate>>,
+	/// What the site shows in place of a page there is none of.
+	absent: Option<SiteName>,
+	/// Where its user may be writing.
+	drafts: Vec<SiteName>,
 	timeout: Duration,
 }
 
@@ -27,12 +31,46 @@ impl SitePages {
 	/// answers.
 	pub const TIMEOUT: Duration = Duration::from_secs(15);
 
+	const TYPED: PageFunction = PageFunction::new(
+		"beet-adapters/typed",
+		"function(){ return this.value ?? this.innerText; }",
+	);
+
+	/// What the box the cursor is in holds, wherever on the page it is.
+	const WRITTEN: PageFunction = PageFunction::new(
+		"beet-adapters/written",
+		"function(){
+		const box = document.activeElement;
+		const typed = 'textarea, input:not([type=button], [type=checkbox], '
+			+ '[type=radio], [type=submit])';
+		if (!box?.isContentEditable && !box?.matches(typed)) return '';
+		return box.value ?? box.innerText;
+	}",
+	);
+
+	/// How long ago a page was loaded, in milliseconds.
+	const AGE: PageFunction = PageFunction::new(
+		"beet-adapters/page-age",
+		"function(){ return performance.now(); }",
+	);
+
+	/// What the core asks of any page.
+	pub(crate) fn functions() -> impl Iterator<Item = PageFunction> {
+		SiteRows::FUNCTIONS.into_iter().chain([
+			Self::TYPED,
+			Self::WRITTEN,
+			Self::AGE,
+		])
+	}
+
 	/// The site of `product`, in the browser the entity `browser` is.
 	pub fn new(browser: AsyncEntity, product: &'static str) -> Self {
 		Self {
 			browser,
 			product,
 			gates: default(),
+			absent: None,
+			drafts: Vec::new(),
 			timeout: Self::TIMEOUT,
 		}
 	}
@@ -42,6 +80,21 @@ impl SitePages {
 	/// page keeps hidden.
 	pub fn with_gate(mut self, name: SiteName, reason: &'static str) -> Self {
 		Arc::make_mut(&mut self.gates).push(SiteGate { name, reason });
+		self
+	}
+
+	/// Answer [`NotFound`](ApiFailureKind::NotFound) wherever `name` is on the
+	/// page, which a site shows for a thread or a booking there is none of.
+	pub fn with_absent(mut self, name: SiteName) -> Self {
+		self.absent = Some(name);
+		self
+	}
+
+	/// Leave a tab alone while `name` in it holds a text, as one is whose cursor
+	/// is in any box that does: its user may be in the middle of it, and the
+	/// site is worked in another.
+	pub fn with_draft(mut self, name: SiteName) -> Self {
+		self.drafts.push(name);
 		self
 	}
 
@@ -58,9 +111,8 @@ impl SitePages {
 	pub fn product(&self) -> &'static str { self.product }
 
 	/// Work a tab of this site, found or opened at `url`, nobody else working
-	/// the site until `work` ends. One already there is not loaded again, so a
-	/// `work` wanting what is newest asks the page to
-	/// [`navigate`](Page::navigate).
+	/// the site until `work` ends. One already there is not loaded again, as
+	/// [`with_fresh_page`](Self::with_fresh_page) has it.
 	///
 	/// Calling it within its own `work` waits for itself, for ever. A
 	/// [`watch`](Page::watch) begun in one may be answered from it, and holds
@@ -81,8 +133,91 @@ impl SitePages {
 	{
 		let queue = SiteQueues::of(&self.browser, self.product).await?;
 		let _turn = queue.lock_arc().await;
-		let page = self.arrive(url.into()).await?;
+		let page = self.arrive(url.into(), None).await?;
 		work(page).await
+	}
+
+	/// [`with_page`](Self::with_page), one already there loaded again, for a
+	/// `work` wanting what is newest.
+	///
+	/// # Errors
+	/// Errors as [`with_page`](Self::with_page) does.
+	pub async fn with_fresh_page<T, Fut>(
+		&self,
+		url: impl Into<Url>,
+		work: impl FnOnce(Page) -> Fut,
+	) -> Result<T>
+	where
+		Fut: Future<Output = Result<T>>,
+	{
+		self.with_page_since(url, Duration::ZERO, work).await
+	}
+
+	/// [`with_page`](Self::with_page), one already there loaded again where it
+	/// was longer than `stale` ago.
+	///
+	/// # Errors
+	/// Errors as [`with_page`](Self::with_page) does.
+	pub async fn with_page_since<T, Fut>(
+		&self,
+		url: impl Into<Url>,
+		stale: Duration,
+		work: impl FnOnce(Page) -> Fut,
+	) -> Result<T>
+	where
+		Fut: Future<Output = Result<T>>,
+	{
+		let queue = SiteQueues::of(&self.browser, self.product).await?;
+		let _turn = queue.lock_arc().await;
+		let page = self.arrive(url.into(), Some(stale)).await?;
+		work(page).await
+	}
+
+	/// The realm to read `page` through: Beet's own where its browser has one,
+	/// so a site cannot redefine what it is read by.
+	pub fn realm(page: &Page) -> Realm {
+		match page.supports(PageAbility::IsolatedRealm) {
+			true => Realm::Beet,
+			false => Realm::Page,
+		}
+	}
+
+	/// The site no longer holding what its adapter calls `name`.
+	pub fn changed(&self, name: impl Into<SmolStr>) -> BevyError {
+		BrowserError::SiteChanged {
+			site: self.product.into(),
+			name: name.into(),
+		}
+		.into()
+	}
+
+	/// A failure of the site's own kind, `action` being what was asked of it.
+	pub fn failure(
+		&self,
+		action: &str,
+		kind: ApiFailureKind,
+		message: impl Into<String>,
+	) -> BevyError {
+		ApiError {
+			product: self.product.into(),
+			action: action.into(),
+			failure: ApiFailure::new(kind, message),
+		}
+		.into()
+	}
+
+	/// `err` as whoever asked for `action` is told of it once a button of it
+	/// was pressed: [`OutcomeUnknown`](ApiFailureKind::OutcomeUnknown), whatever
+	/// stopped the page being read, so nothing sends it again by itself.
+	///
+	/// A [`BrowserError`] of itself proves nothing was done, so every one that
+	/// follows a press goes through here.
+	pub fn unknown(&self, action: &str, err: BevyError) -> BevyError {
+		self.failure(
+			action,
+			ApiFailureKind::OutcomeUnknown,
+			format!("it was pressed, and then {err}"),
+		)
 	}
 
 	/// The element of this name, waited for as long as `page` waits.
@@ -105,47 +240,102 @@ impl SitePages {
 			}
 			self.pass_gates(page).await?;
 			if is_last {
-				return Err(BrowserError::SiteChanged {
-					site: self.product.into(),
-					name: match sighting {
-						SiteSighting::Several(count) => {
-							format!("{name} alone, but {count}").into()
-						}
-						_ => name.name.into(),
-					},
-				}
-				.into());
+				return Err(match sighting {
+					SiteSighting::Several(count) => {
+						self.changed(format!("{name} alone, but {count}"))
+					}
+					_ => self.changed(name.name),
+				});
 			}
 			time_ext::sleep(poll_ext::DEFAULT_INTERVAL).await;
 		}
 	}
 
-	/// The site's tab at `url`, past every gate.
-	async fn arrive(&self, url: Url) -> Result<Page> {
+	/// What is typed in `element`, a box or anything else its user may edit.
+	///
+	/// # Errors
+	/// Errors where the page cannot be asked.
+	pub async fn typed(element: &WebElement) -> Result<String> {
+		let realm = Self::realm(element.page());
+		let typed = element.call(realm, Self::TYPED, default()).await?;
+		// what an empty one may hold
+		typed.as_str()?.replace(['\u{200b}', '\u{feff}'], "").xok()
+	}
+
+	/// Whether somebody is writing on `page`.
+	async fn is_drafting(&self, page: &Page) -> Result<bool> {
+		for name in &self.drafts {
+			if let SiteSighting::One(element) = name.look(page).await?
+				&& !Self::typed(&element).await?.trim().is_empty()
+			{
+				return true.xok();
+			}
+		}
+		let written = page
+			.call(Self::realm(page), Self::WRITTEN, default())
+			.await?;
+		(!written.as_str()?.trim().is_empty()).xok()
+	}
+
+	/// Whether `page` was loaded longer than `stale` ago.
+	async fn is_stale(page: &Page, stale: Duration) -> Result<bool> {
+		let age = page
+			.call(Self::realm(page), Self::AGE, default())
+			.await?
+			.as_f64()?;
+		(Duration::from_secs_f64(age.max(0.) / 1_000.) >= stale).xok()
+	}
+
+	/// Whether `name` is on `page` now.
+	///
+	/// # Errors
+	/// Errors where the page cannot be asked.
+	pub async fn shows(&self, page: &Page, name: &SiteName) -> Result<bool> {
+		(!matches!(name.look(page).await?, SiteSighting::Nothing)).xok()
+	}
+
+	/// The site's tab at `url`, past every gate, loaded again where it is
+	/// already there and was loaded longer than `stale` ago, if ever it is.
+	async fn arrive(&self, url: Url, stale: Option<Duration>) -> Result<Page> {
 		let browser = self.landed_browser().await?;
+		let found = SiteTab::find(&self.browser, self.product, &url).await?;
 		// 1. the tab, there already unless it has to be sent
-		let (tab, page) =
-			match SiteTab::find(&self.browser, self.product, &url).await? {
-				Some((tab, page, held)) => {
-					let page = page.with_timeout(self.timeout);
-					// whatever its user is in the middle of is not lost
-					self.pass_gates(&page).await?;
-					let current = Url::parse(page.current_url().await?)?;
-					let is_there = current == url
-						|| held.is_some_and(|held| {
-							held.asked == url && held.landed == current
-						});
-					if !is_there {
-						page.navigate(&url.to_string()).await?;
-					}
-					(tab, page)
-				}
-				None => {
-					let id = browser.open(url.clone(), false).await?;
-					let (tab, page) = self.landed_tab(id).await?;
-					(tab, page.with_timeout(self.timeout))
-				}
-			};
+		let mut worked = None;
+		if let Some((tab, page, held)) = found {
+			let page = page.with_timeout(self.timeout);
+			// whatever its user is in the middle of is not lost
+			self.pass_user(&page).await?;
+			let current = Url::parse(page.current_url().await?)?;
+			let is_there = current == url
+				|| held.is_some_and(|held| {
+					held.asked == url && held.landed == current
+				});
+			let is_kept = is_there
+				&& match stale {
+					Some(stale) => !Self::is_stale(&page, stale).await?,
+					None => true,
+				};
+			if is_kept {
+				worked = Some((tab, page));
+			} else if self.is_drafting(&page).await? {
+				// its user's from now on
+				tab.with(|mut tab| {
+					tab.remove::<SiteTab>();
+				})
+				.await?;
+			} else {
+				page.navigate(&url.to_string()).await?;
+				worked = Some((tab, page));
+			}
+		}
+		let (tab, page) = match worked {
+			Some(worked) => worked,
+			None => {
+				let id = browser.open(url.clone(), false).await?;
+				let (tab, page) = self.landed_tab(id).await?;
+				(tab, page.with_timeout(self.timeout))
+			}
+		};
 		// 2. known by where it led
 		tab.insert(SiteTab {
 			product: self.product,
@@ -158,7 +348,7 @@ impl SitePages {
 	}
 
 	/// Errors where the site asks for its user.
-	async fn pass_gates(&self, page: &Page) -> Result {
+	async fn pass_user(&self, page: &Page) -> Result {
 		for gate in self.gates.iter() {
 			if !matches!(gate.name.look(page).await?, SiteSighting::Nothing) {
 				return Err(BrowserError::NeedsUser {
@@ -169,6 +359,20 @@ impl SitePages {
 			}
 		}
 		OK
+	}
+
+	/// Errors where the site asks for its user, or says there is no such page.
+	pub(super) async fn pass_gates(&self, page: &Page) -> Result {
+		self.pass_user(page).await?;
+		match &self.absent {
+			Some(absent) if self.shows(page, absent).await? => Err(self
+				.failure(
+					"find",
+					ApiFailureKind::NotFound,
+					"the site says there is no such page",
+				)),
+			_ => OK,
+		}
 	}
 
 	/// The browser, which lands some time after its declaration does.

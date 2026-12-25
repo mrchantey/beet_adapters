@@ -277,7 +277,7 @@ impl ChangeFeed {
 		Arc::as_ptr(&self.shared) as usize
 	}
 
-	pub(super) fn provider(&self) -> Option<&dyn ChangeFeedProvider> {
+	pub(crate) fn provider(&self) -> Option<&dyn ChangeFeedProvider> {
 		match &self.source {
 			FeedSource::Asked(provider) => Some(&**provider),
 			FeedSource::RowsAlone { .. } => None,
