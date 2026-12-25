@@ -6,6 +6,7 @@
 //! would write one as.
 use crate::prelude::*;
 use beet::prelude::*;
+use std::borrow::Cow;
 
 vendor_ids! {
 	pub struct SocialPostId;
@@ -17,6 +18,11 @@ pub trait SocialProvider: ProductProvider {
 	fn lacks(&self, ability: SocialAbility) -> Option<&'static str>;
 
 	fn text_limit(&self) -> TextLimit;
+	/// The text of `post` as [`text_limit`](Self::text_limit) counts it, ie
+	/// with each link cut to what the vendor counts one as.
+	fn counted<'a>(&self, post: &'a SocialPost) -> Cow<'a, str> {
+		Cow::Borrowed(&post.text)
+	}
 	/// Refuse what is known to be refused, calling nobody.
 	fn check(&self, post: &SocialPost, time: PublishTime) -> Result;
 	/// Upload what the post embeds until the vendor would publish it. Nobody
@@ -226,7 +232,7 @@ impl SocialClient {
 			}
 		}
 		let limit = self.text_limit();
-		if let Some(found) = limit.exceeded_by(&post.text) {
+		if let Some(found) = limit.exceeded_by(&self.provider.counted(post)) {
 			return Err(SocialRefused {
 				message: format!(
 					"the text is {}, and `{}` takes {limit}",
@@ -869,6 +875,10 @@ mod test {
 			(ability == SocialAbility::Schedule).then_some("a test account")
 		}
 		fn text_limit(&self) -> TextLimit { TextLimit::BSKY_POST_TEXT }
+		/// A `~` is not counted.
+		fn counted<'a>(&self, post: &'a SocialPost) -> Cow<'a, str> {
+			post.text.replace('~', "").into()
+		}
 		fn check(&self, _: &SocialPost, _: PublishTime) -> Result { Ok(()) }
 		fn prepare(
 			&self,
@@ -975,6 +985,9 @@ mod test {
 		let client = Account::new("one", false, &asked);
 		client.check(&text("Open day"), PublishTime::Now).xpect_ok();
 		client.check(&text(" "), PublishTime::Now).xpect_err();
+		client
+			.check(&text(&"a~".repeat(300)), PublishTime::Now)
+			.xpect_ok();
 		client
 			.check(&text(&"a".repeat(301)), PublishTime::Now)
 			.unwrap_err()
