@@ -49,11 +49,13 @@ impl ProductTag for IcsFeed {
 	fn scopes() -> Vec<ScopeNeed> { Vec::new() }
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
-		let address =
-			Arc::new(FeedAddress(mount.secret(&self.url).required(format!(
+		let address = Arc::new(SecretAddress::new(
+			mount.secret(&self.url),
+			format!(
 				"copy the address `{}` exports its calendar at",
 				self.place
-			))));
+			),
+		));
 		let api =
 			ApiClient::new(Self::ID, Url::default(), address, StatusReader);
 		mount.contract(Calendars::new(IcsCalendar {
@@ -67,43 +69,6 @@ impl ProductTag for IcsFeed {
 			api: mount.transported(api)?,
 			held: default(),
 		}))
-	}
-}
-
-/// Sends a request to the secret address, so that nothing but the request ever
-/// holds it and what fails is cleared of it.
-struct FeedAddress(StoredSecret);
-
-impl RequestAuth for FeedAddress {
-	fn authorize(
-		&self,
-		mut request: Request,
-	) -> SendBoxedFuture<Result<Request>> {
-		let secret = self.0.clone();
-		Box::pin(async move {
-			let address = secret
-				.get()
-				.await?
-				.ok_or_else(|| bevyhow!("{} is empty", secret.describe()))?;
-			let address = address.expose().trim();
-			let address = match address.split_once("://") {
-				Some((scheme, rest))
-					if scheme.eq_ignore_ascii_case("webcal") =>
-				{
-					format!("https://{rest}")
-				}
-				_ => address.to_string(),
-			};
-			// neither error quotes what it was given
-			let url = Url::parse(&address)
-				.ok()
-				.filter(|url| url.scheme().is_secure() || url.is_loopback())
-				.ok_or_else(|| {
-					bevyhow!("{} holds no `https://` url", secret.describe())
-				})?;
-			*request.url_mut() = url;
-			request.xok()
-		})
 	}
 }
 
