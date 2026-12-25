@@ -28,6 +28,7 @@ beet_adapters_imap = { path = "crates/imap", version = "0.1.0" }
 beet_adapters_jira = { path = "crates/jira", version = "0.1.0" }
 beet_adapters_jotform = { path = "crates/jotform", version = "0.1.0" }
 beet_adapters_klaviyo = { path = "crates/klaviyo", version = "0.1.0" }
+beet_adapters_line = { path = "crates/line", version = "0.1.0" }
 beet_adapters_linkedin = { path = "crates/linkedin", version = "0.1.0" }
 beet_adapters_mailchimp = { path = "crates/mailchimp", version = "0.1.0" }
 beet_adapters_meta = { path = "crates/meta", version = "0.1.0" }
@@ -138,6 +139,7 @@ instagram = ["dep:beet_adapters_meta", "beet_adapters_meta/instagram"]
 jira = ["dep:beet_adapters_jira"]
 jotform = ["dep:beet_adapters_jotform"]
 klaviyo = ["dep:beet_adapters_klaviyo"]
+line = ["dep:beet_adapters_line"]
 linkedin = ["dep:beet_adapters_linkedin"]
 mailchimp = ["dep:beet_adapters_mailchimp"]
 messenger = ["dep:beet_adapters_meta", "beet_adapters_meta/messenger"]
@@ -220,6 +222,7 @@ beet_adapters_imap = { workspace = true, optional = true }
 beet_adapters_jira = { workspace = true, optional = true }
 beet_adapters_jotform = { workspace = true, optional = true }
 beet_adapters_klaviyo = { workspace = true, optional = true }
+beet_adapters_line = { workspace = true, optional = true }
 beet_adapters_linkedin = { workspace = true, optional = true }
 beet_adapters_mailchimp = { workspace = true, optional = true }
 beet_adapters_meta = { workspace = true, optional = true }
