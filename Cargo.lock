@@ -747,6 +747,7 @@ version = "0.0.9"
 dependencies = [
  "beet_action",
  "beet_av",
+ "beet_browser",
  "beet_core",
  "beet_extra",
  "beet_infra",
@@ -1384,6 +1385,21 @@ dependencies = [
  "image",
  "js-sys",
  "rubato",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "beet_browser"
+version = "0.0.9"
+dependencies = [
+ "beet_core",
+ "beet_net",
+ "beet_scene",
+ "bevy",
+ "js-sys",
+ "send_wrapper",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

@@ -1,0 +1,25 @@
+<!--
+Google Meet from the command line. In the `.env` beside this file, or the
+environment, put the secret of a client of the type `Desktop app` that you
+registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, and ask what calls were held and who came to one of them:
+
+just cli --entry=crates/google/examples/google_meet_meetings.bsx accounts/login office
+just cli --entry=crates/google/examples/google_meet_meetings.bsx google_meet/conferences --since=2026-12-01
+just cli --entry=crates/google/examples/google_meet_meetings.bsx google_meet/participants/1-CallOfThePottery
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleMeet account=$entity:office
+			verbs=["google_meet/conferences", "google_meet/participants",
+				"google_meet/transcripts", "google_meet/transcript"]/>
+	</Router>
+</CliServer>

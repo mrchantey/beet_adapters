@@ -11,6 +11,7 @@ This crate is not Google's, nor endorsed by it. Google's names say what it works
 | `google_chat` | [Google Chat](src/google_chat/README.md) | `vendor-threads` | mocked |
 | `google_drive` | [Google Drive](src/google_drive/README.md) | `files` | mocked |
 | `google_forms` | [Google Forms](src/google_forms/README.md) | `forms` | mocked |
+| `google_meet` | [Google Meet](src/google_meet/README.md) | verbs of its own | mocked |
 | `google_sheets` | [Google Sheets](src/google_sheets/README.md) | `table` | mocked |
 | `youtube` | [YouTube](src/youtube/README.md) | `social` | mocked |
 

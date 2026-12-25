@@ -35,6 +35,7 @@ pub use beet_adapters_eventbrite as eventbrite;
 	feature = "google_chat",
 	feature = "google_drive",
 	feature = "google_forms",
+	feature = "google_meet",
 	feature = "google_sheets",
 	feature = "youtube"
 ))]
@@ -158,6 +159,7 @@ pub mod prelude {
 		feature = "google_chat",
 		feature = "google_drive",
 		feature = "google_forms",
+		feature = "google_meet",
 		feature = "google_sheets",
 		feature = "youtube"
 	))]
