@@ -144,14 +144,17 @@ impl TaskSuite {
 			ids,
 		} = self;
 		// 1. read back as it was asked for
-		let day = PrecisionDate::parse("2030-07-01")?;
+		let day = match handle.supports(TaskAbility::Due) {
+			true => Some(PrecisionDate::parse("2030-07-01")?),
+			false => None,
+		};
 		let title = Self::title(checks.next_act());
 		let created = checks.ok(
 			"create",
 			handle
 				.create(
 					NewTask {
-						due: Some(day),
+						due: day,
 						assignees: ids.assignee.iter().cloned().collect(),
 						status: Some(ids.status.clone()),
 						..self.new_task(&title)
@@ -162,7 +165,7 @@ impl TaskSuite {
 		)?;
 		let task = self.read_back("create", &created).await?;
 		self.expect("create", "title", task.title == title)?;
-		self.expect("create", "due date", task.due == Some(day))?;
+		self.expect("create", "due date", task.due == day)?;
 		self.expect("create", "status", self.is_in_status(&task))?;
 		self.expect("create", "assignee", self.is_assigned(&task))?;
 		// 2. once
@@ -195,10 +198,12 @@ impl TaskSuite {
 		self.expect("set status", "title", changed.title == title)?;
 		// 3. its day, and none
 		let day = PrecisionDate::parse("2030-07-02")?;
-		for due in [Some(day), None] {
-			let changed =
-				self.apply("set due", &task, TaskOp::SetDue(due)).await?;
-			self.expect("set due", "due date", changed.due == due)?;
+		if self.handle.supports(TaskAbility::Due) {
+			for due in [Some(day), None] {
+				let changed =
+					self.apply("set due", &task, TaskOp::SetDue(due)).await?;
+				self.expect("set due", "due date", changed.due == due)?;
+			}
 		}
 		// 4. who does it, and nobody
 		let Some(assignee) = &ids.assignee else {
@@ -241,13 +246,21 @@ impl TaskSuite {
 			}
 		}
 
-		// 2. due at a time
+		// 2. due on a day, and at a time
+		let day = PrecisionDate::parse("2030-07-01")?;
+		checks
+			.ability(
+				"set due",
+				has(TaskAbility::Due),
+				handle.apply(task.task.clone(), TaskOp::SetDue(Some(day))),
+			)
+			.await?;
 		let time = PrecisionDate::parse("2030-07-01T09:00:00Z")?;
 		let op = TaskOp::SetDue(Some(time));
 		let changed = checks
 			.ability(
 				"set due to a time",
-				has(TaskAbility::DueTime),
+				has(TaskAbility::Due) && has(TaskAbility::DueTime),
 				handle.apply(task.task.clone(), op),
 			)
 			.await?;

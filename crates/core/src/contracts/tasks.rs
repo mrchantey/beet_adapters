@@ -57,6 +57,8 @@ pub enum TaskAbility {
 	Assign,
 	/// Given to several at once.
 	ManyAssignees,
+	/// Due on a day, which a tracker may keep none of.
+	Due,
 	/// Due at a time, not only on a day.
 	DueTime,
 	/// Read, and written at create.
@@ -228,7 +230,10 @@ impl TaskTracker {
 	/// [`TaskProvider::apply`].
 	pub fn apply(&self, task: TaskRef, op: TaskOp) -> Reply<TrackedTask> {
 		let fits = match &op {
-			TaskOp::SetDue(due) => self.require_fields(false, due, &[]),
+			// none too, which would answer that a day kept elsewhere is gone
+			TaskOp::SetDue(due) => self
+				.require(TaskAbility::Due)
+				.and_then(|_| self.require_fields(false, due, &[])),
 			// nobody too, which would answer that anyone assigned is not
 			TaskOp::SetAssignees(assignees) => self
 				.require(TaskAbility::Assign)
@@ -309,6 +314,9 @@ impl TaskTracker {
 	) -> Result<(), Unsupported> {
 		if has_description {
 			self.require(TaskAbility::Description)?;
+		}
+		if due.is_some() {
+			self.require(TaskAbility::Due)?;
 		}
 		if due.is_some_and(|due| {
 			due.precision() == DatePrecision::YearMonthDayTime
@@ -420,6 +428,7 @@ impl Contract for TaskTracker {
 			"tasks/assignees" | "tasks/set-assignees" => {
 				self.supports(TaskAbility::Assign)
 			}
+			"tasks/set-due" => self.supports(TaskAbility::Due),
 			"tasks/remove" => self.supports(TaskAbility::Remove),
 			_ => true,
 		}
@@ -844,17 +853,18 @@ mod test {
 		}
 	}
 
-	/// [`OneBoard`], and nobody to assign.
-	struct NobodyToAssign;
+	/// [`OneBoard`], with nobody to assign and no day a task is due.
+	struct BareBoard;
 
-	impl ProductProvider for NobodyToAssign {
-		fn id(&self) -> &'static str { "nobody" }
-		fn describe(&self) -> String { "nobody(test)".into() }
+	impl ProductProvider for BareBoard {
+		fn id(&self) -> &'static str { "bare_board" }
+		fn describe(&self) -> String { "bare_board(test)".into() }
 	}
 
-	impl TaskProvider for NobodyToAssign {
+	impl TaskProvider for BareBoard {
 		fn lacks(&self, ability: TaskAbility) -> Option<&'static str> {
-			(ability == TaskAbility::Assign).then_some("a list of one's own")
+			matches!(ability, TaskAbility::Assign | TaskAbility::Due)
+				.then_some("a list of one's own")
 		}
 		fn boards(&self, page: Option<PageCursor>) -> Reply<Paged<TaskBoard>> {
 			OneBoard.boards(page)
@@ -884,11 +894,10 @@ mod test {
 		}
 	}
 
-	/// A list nobody can be assigned on refuses it before it is asked, and
-	/// offers no verb for it.
+	/// What a board has none of is refused before it is asked, and has no verb.
 	#[beet::test]
-	async fn assigns_only_where_somebody_can_be() {
-		let tracker = TaskTracker::new(NobodyToAssign);
+	async fn offers_only_what_a_board_has() {
+		let tracker = TaskTracker::new(BareBoard);
 		let task = TaskRef::parse("garden:1").unwrap();
 		let new = NewTask {
 			board: task.board().clone(),
@@ -896,15 +905,32 @@ mod test {
 			description: None,
 			status: None,
 			due: None,
-			assignees: vec![AssigneeId::parse("wren").unwrap()],
+			assignees: Vec::new(),
 		};
+		let day = PrecisionDate::parse("2026-07-01").ok();
 		for refused in [
 			tracker.assignees(task.board().clone()).await.map(drop),
 			tracker
-				.apply(task, TaskOp::SetAssignees(Vec::new()))
+				.apply(task.clone(), TaskOp::SetAssignees(Vec::new()))
 				.await
 				.map(drop),
-			tracker.create(new, CallToken::mint()).await.map(drop),
+			tracker.apply(task, TaskOp::SetDue(None)).await.map(drop),
+			tracker
+				.create(
+					NewTask {
+						assignees: AssigneeId::parse("wren")
+							.into_iter()
+							.collect(),
+						..new.clone()
+					},
+					CallToken::mint(),
+				)
+				.await
+				.map(drop),
+			tracker
+				.create(NewTask { due: day, ..new }, CallToken::mint())
+				.await
+				.map(drop),
 		] {
 			refused.unwrap_err().is::<Unsupported>().xpect_true();
 		}
@@ -913,7 +939,11 @@ mod test {
 			.filter(|verb| !tracker.offers(verb))
 			.map(Verb::name)
 			.collect::<Vec<_>>()
-			.xpect_eq(vec!["tasks/assignees", "tasks/set-assignees"]);
+			.xpect_eq(vec![
+				"tasks/assignees",
+				"tasks/set-due",
+				"tasks/set-assignees",
+			]);
 	}
 
 	#[beet::test]
