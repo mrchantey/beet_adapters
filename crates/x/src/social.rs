@@ -120,7 +120,7 @@ impl SocialProvider for XSocial {
 	fn lacks(&self, ability: SocialAbility) -> Option<&'static str> {
 		match ability {
 			SocialAbility::Schedule => Some(
-				"X's api publishes a post as it is made, and takes no time",
+				"X's API v2 publishes a post as it is made, and takes no time",
 			),
 			SocialAbility::TextAlone
 			| SocialAbility::Link
@@ -144,10 +144,14 @@ impl SocialProvider for XSocial {
 	}
 
 	fn check(&self, post: &SocialPost, _: PublishTime) -> Result {
-		if post.title.is_some() {
+		// "Title for the media, rendered on the Post card for video"
+		// (https://docs.x.com/x-api/posts/create-post)
+		if post.title.is_some()
+			&& !matches!(post.embed, Some(SocialEmbed::Video(_)))
+		{
 			return Err(Self::refused(
 				SocialRefusal::NotAllowed,
-				"X shows no title: a link's card has the page's own",
+				"X shows a title on a video alone",
 			));
 		}
 		let uploads = Self::uploads(post)?;
@@ -218,6 +222,7 @@ impl SocialProvider for XSocial {
 				text: post.text_with_link().into_owned(),
 				media: (!upload_ids.is_empty()).then_some(NewPostMedia {
 					media_ids: upload_ids,
+					title: post.title,
 				}),
 			};
 			this.api

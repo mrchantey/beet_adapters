@@ -29,6 +29,9 @@ pub(crate) struct NewPost {
 #[derive(Serialize)]
 pub(crate) struct NewPostMedia {
 	pub media_ids: Vec<SmolStr>,
+	/// Shown on the card of a video.
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub title: Option<SmolStr>,
 }
 
 /// A post by its id alone.
@@ -132,10 +135,10 @@ pub(crate) struct XPost {
 	created_at: String,
 	#[serde(flatten)]
 	short: PostText,
-	/// The whole of one over 280 characters. `openapi.json` and the reference
-	/// call it `note_post`, and every guide `note_tweet`.
-	#[serde(default, alias = "note_post")]
-	note_tweet: Option<PostText>,
+	/// The whole of one over 280 characters. `openapi.json` calls it
+	/// `note_post`, and the guides `note_tweet`.
+	#[serde(default, alias = "note_tweet")]
+	note_post: Option<PostText>,
 }
 
 #[derive(Deserialize)]
@@ -191,7 +194,7 @@ impl XPost {
 				.ok_or_else(|| bevyhow!("`{}` is no time", self.created_at))?,
 			url: Some(PublicPost::url(&self.id)?),
 			id: SocialPostId::parse(&self.id)?,
-			text: self.note_tweet.unwrap_or(self.short).read(),
+			text: self.note_post.unwrap_or(self.short).read(),
 		}
 		.xok()
 	}
@@ -207,7 +210,7 @@ mod test {
 			"id": "1346889436626259968",
 			"created_at": "2027-03-01T09:00:00.000Z",
 			"text": "Short",
-			"edit_history_tweet_ids": ["1346889436626259968"],
+			"edit_history_post_ids": ["1346889436626259968"],
 		});
 		for (name, value) in more.as_object().unwrap() {
 			post[name] = value.clone();
@@ -257,7 +260,7 @@ mod test {
 	/// A long post is read whole, by either name for it.
 	#[beet::test]
 	fn reads_a_long_post() {
-		for name in ["note_tweet", "note_post"] {
+		for name in ["note_post", "note_tweet"] {
 			text(json!({
 				name: {
 					"text": "Long https://t.co/One1234567",

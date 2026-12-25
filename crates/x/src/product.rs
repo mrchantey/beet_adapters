@@ -37,8 +37,8 @@ impl XPosts {
 	pub const LONGEST_TEXT: u32 = 280;
 	/// The 900 listings, and posts read, in 15 minutes
 	/// ([Rate limits](https://docs.x.com/x-api/fundamentals/rate-limits)).
-	/// What is allowed less often, ie a removal, X throttles until a time it
-	/// names.
+	/// What is allowed less often, ie a removal or reading who is signed in, X
+	/// throttles until a time it names.
 	const PACE: Pace = Pace {
 		per_minute: 60,
 		..Pace::UNLIMITED

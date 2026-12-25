@@ -47,9 +47,9 @@ struct Service {
 	/// Whether a file turns out to be broken.
 	breaks_media: bool,
 	longest_text: usize,
-	/// Whether it calls a long text as `openapi.json` does, rather than as the
-	/// guides do.
-	follows_reference: bool,
+	/// Whether it calls a long text as the guides do, rather than as
+	/// `openapi.json` does.
+	follows_guides: bool,
 	/// Whether it answers that a post was not removed.
 	keeps_posts: bool,
 	/// The scopes asked for by the calls so far.
@@ -65,6 +65,8 @@ struct StoredPost {
 	time: Timestamp,
 	/// As its author wrote it.
 	text: String,
+	/// Of the card of a video.
+	title: Option<String>,
 	media_ids: Vec<String>,
 	/// Whether it repeats or answers another.
 	is_excluded: bool,
@@ -181,7 +183,7 @@ impl StoredPost {
 		let mut post = json!({
 			"id": self.id.to_string(),
 			"text": text,
-			"edit_history_tweet_ids": [self.id.to_string()],
+			"edit_history_post_ids": [self.id.to_string()],
 		});
 		if has("created_at") {
 			post["created_at"] = json!(self.time.format_iso8601());
@@ -189,7 +191,7 @@ impl StoredPost {
 		if has("entities") {
 			post["entities"] = entities;
 		}
-		if has("note_tweet") && is_long {
+		if has("note_post") && is_long {
 			let (text, entities) = self.entities(&self.text, false);
 			post[note] = json!({ "text": text, "entities": entities });
 		}
@@ -226,6 +228,7 @@ impl XMock {
 				id: 1_346_889_436_626_000_000 + index,
 				time: Timestamp::from_secs(HISTORY + index as i64 * DAY),
 				text: format!("What we sowed in week {index}."),
+				title: None,
 				media_ids: Vec::new(),
 				is_excluded: index % 13 == 3 || (60..100).contains(&index),
 				is_own: index != 120,
@@ -237,7 +240,7 @@ impl XMock {
 			processing: 0,
 			breaks_media: false,
 			longest_text: 280,
-			follows_reference: false,
+			follows_guides: false,
 			keeps_posts: false,
 			scopes: default(),
 			users_read: 0,
@@ -305,7 +308,7 @@ impl Service {
 			(HttpMethod::Get, ["tweets", id]) => {
 				let index = self.find(id)?;
 				Self::json(&json!({
-					"data": self.posts[index].json("", "note_tweet"),
+					"data": self.posts[index].json("", "note_post"),
 				}))
 			}
 			(HttpMethod::Delete, ["tweets", id]) => {
@@ -416,11 +419,13 @@ impl Service {
 			.filter(|post| post.is_own && post.id < before)
 			.collect::<Vec<_>>();
 		let page = &rest[..rest.len().min(count)];
-		let note = match self.follows_reference {
-			true => "note_post",
-			false => "note_tweet",
+		let note = match self.follows_guides {
+			true => "note_tweet",
+			false => "note_post",
 		};
-		let fields = parts.get_param("tweet.fields").unwrap_or_default();
+		// by the reference's name for them alone, `tweet.fields` being the
+		// guides' and assumed to be passed over
+		let fields = parts.get_param("post.fields").unwrap_or_default();
 		let posts = page
 			.iter()
 			.filter(|post| !post.is_excluded)
@@ -516,9 +521,15 @@ impl Service {
 			["text", "media"].contains(&name.as_str()).xpect_true();
 		}
 		let text = new["text"].as_str().unwrap_or_default();
+		let title = new["media"]["title"].as_str().map(str::to_string);
 		let media_ids = match new.get("media") {
 			None => Vec::new(),
 			Some(media) => {
+				for name in media.as_object().unwrap().keys() {
+					["media_ids", "title"]
+						.contains(&name.as_str())
+						.xpect_true();
+				}
 				let ids = media["media_ids"].as_array().unwrap();
 				assert!((1..=20).contains(&ids.len()));
 				ids.iter()
@@ -551,6 +562,15 @@ impl Service {
 		if held.len() > 1 && !held.iter().all(is_image) {
 			return Err(Refusal::invalid("A post holds one GIF or video"));
 		}
+		// assumed, the reference giving a title to the card of a video and
+		// saying nothing of one elsewhere
+		if title.is_some()
+			&& !held
+				.iter()
+				.all(|index| self.uploads[*index].category == "tweet_video")
+		{
+			return Err(Refusal::invalid("A title is for a video"));
+		}
 		// 4. out
 		for index in held {
 			self.uploads[index].is_held = true;
@@ -560,12 +580,13 @@ impl Service {
 			id: 1_346_889_436_627_000_000 + self.made,
 			time: Timestamp::now(),
 			text: text.into(),
+			title,
 			media_ids,
 			is_excluded: false,
 			is_own: true,
 		};
 		let answer = Self::json(&json!({
-			"data": post.json("", "note_tweet"),
+			"data": post.json("", "note_post"),
 		}))?
 		.with_status(StatusCode::new(201));
 		self.posts.push(post);
@@ -752,10 +773,10 @@ async fn reads_every_page() {
 /// What was written is read back, whatever X makes of it.
 #[beet::test]
 async fn lists_the_words_written() {
-	for follows_reference in [false, true] {
+	for follows_guides in [false, true] {
 		let mock = XMock::new();
 		mock.service().longest_text = 25_000;
-		mock.service().follows_reference = follows_reference;
+		mock.service().follows_guides = follows_guides;
 		let scene = SCENE.replace("garden/>", "garden longest_text=25000/>");
 		MockTransport::new(mock.clone())
 			.with_scope(SCOPES)
@@ -901,6 +922,28 @@ async fn refuses_a_broken_video() {
 	.await;
 }
 
+/// A title is for the card of a video, and goes with it.
+#[beet::test(timeout_ms = 30_000)]
+async fn titles_a_video() {
+	let mock = XMock::new();
+	let state = mock.clone();
+	with_scene(&mock, async move |social, _| {
+		let video = SocialEmbed::Video(blob("open-day.mp4").await);
+		let new = SocialPost {
+			title: Some("Open day".into()),
+			..post("Come along", Some(video))
+		};
+		social
+			.post(new, PublishTime::Now, CallToken::mint())
+			.await?;
+		let service = state.service();
+		let made = service.posts.last().unwrap();
+		made.title.as_deref().xpect_eq(Some("Open day"));
+		OK
+	})
+	.await;
+}
+
 /// A link is the last of the text, and counted as 23 characters however long.
 #[beet::test]
 async fn publishes_a_link() {
@@ -989,11 +1032,18 @@ async fn says_why_a_post_is_refused() {
 			social.check(post, now).unwrap_err().xmap(reason)
 		};
 		// 1. what is known beforehand
-		let titled = SocialPost {
-			title: Some("Open day".into()),
-			..post("Come along", None)
-		};
-		check(&titled).xpect_eq(SocialRefusal::NotAllowed);
+		let embedded = [
+			None,
+			Some(SocialEmbed::Link(Url::parse("https://a.com")?)),
+			images(&[("a.png", "A bed")]).await.embed,
+		];
+		for embed in embedded {
+			let titled = SocialPost {
+				title: Some("Open day".into()),
+				..post("Come along", embed)
+			};
+			check(&titled).xpect_eq(SocialRefusal::NotAllowed);
+		}
 		let most = [("a.png", "A bed"); 21];
 		check(&images(&most).await).xpect_eq(SocialRefusal::Media);
 		social.check(&images(&most[..20]).await, now)?;

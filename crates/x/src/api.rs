@@ -238,8 +238,10 @@ impl XApi {
 	/// what they repeat or answer
 	/// ([Get Posts](https://docs.x.com/x-api/users/get-posts)).
 	///
-	/// The fields go by the name every guide has for them, `tweet.fields`: the
-	/// reference of this one call has `post.fields`.
+	/// The fields go by the names the reference of this call and X's own
+	/// [`@xdevplatform/xdk`](https://www.npmjs.com/package/@xdevplatform/xdk)
+	/// have, `post.fields` and `note_post`. The guides still say `tweet.fields`
+	/// and `note_tweet`.
 	pub async fn posts(
 		&self,
 		user_id: &str,
@@ -249,7 +251,7 @@ impl XApi {
 		let mut request = Request::get(path)
 			.with_param("max_results", &Self::PAGE.to_string())
 			.with_param("exclude", "retweets,replies")
-			.with_param("tweet.fields", "created_at,entities,note_tweet");
+			.with_param("post.fields", "created_at,entities,note_post");
 		if let Some(token) = token {
 			request = request.with_param("pagination_token", token);
 		}
