@@ -1,5 +1,7 @@
 //! A mail as a Beet thread takes it.
 use crate::prelude::*;
+// named, since beet's prelude holds others
+use crate::prelude::Mail;
 use beet::prelude::*;
 
 impl Mail {
@@ -99,6 +101,7 @@ pub async fn MailEntry(
 #[cfg(test)]
 mod test {
 	use super::*;
+	use crate::prelude::MailAddress;
 
 	#[beet::test]
 	fn an_entry_is_its_senders() {

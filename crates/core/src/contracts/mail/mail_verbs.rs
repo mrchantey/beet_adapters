@@ -3,6 +3,9 @@
 //! An agent is best given the reads, `mail/draft` and `mail/send-draft`, so a
 //! person consents to a text they can open.
 use crate::prelude::*;
+// named, since beet's prelude holds others
+use crate::prelude::Mail;
+use crate::prelude::MailAddress;
 use beet::prelude::*;
 
 /// The mailbox's folders, parents before children.

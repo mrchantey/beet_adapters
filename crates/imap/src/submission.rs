@@ -1,7 +1,8 @@
 //! [`SmtpJob`], a mail handed to a server to send, and [`SmtpReply`], what it
 //! says to that ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.html)).
 use beet::prelude::*;
-use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailAddress;
 
 /// One mail: from whom, to whom, and what.
 ///

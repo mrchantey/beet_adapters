@@ -4,6 +4,8 @@
 //! have it. Only what `$select` names is answered.
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailAddress;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -7,6 +7,8 @@ use crate::submission::*;
 use crate::transport::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailAddress;
 use std::sync::Arc;
 use std::sync::Mutex;
 

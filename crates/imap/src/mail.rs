@@ -10,6 +10,9 @@ use crate::submission::*;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailAddress;
+use beet_adapters_core::prelude::MailProvider;
 use std::cmp::Reverse;
 
 #[derive(Clone)]

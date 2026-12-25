@@ -8,6 +8,8 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailProvider;
 
 /// One mailbox.
 #[derive(Clone)]

@@ -1,5 +1,8 @@
 //! The one place MIME is built and read.
 use crate::prelude::*;
+// named, since beet's prelude holds others
+use crate::prelude::Mail;
+use crate::prelude::MailAddress;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use mail_builder::MessageBuilder;

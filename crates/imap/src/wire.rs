@@ -573,7 +573,8 @@ mod test {
 	use super::*;
 	use crate::prelude::*;
 	use beet::exports::futures_lite::future;
-	use beet_adapters_core::prelude::*;
+	// named, since beet's prelude holds another
+	use beet_adapters_core::prelude::MailAddress;
 
 	const PASSWORD: &str = "Basic YW5uOnNlY3JldA==";
 	/// `\0ann\0secret`

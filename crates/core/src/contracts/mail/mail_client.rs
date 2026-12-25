@@ -1,5 +1,8 @@
 //! [`MailClient`], the mail contract's handle.
 use crate::prelude::*;
+// named, since beet's prelude holds others
+use crate::prelude::Mail;
+use crate::prelude::MailProvider;
 use beet::prelude::*;
 
 contract_handle! {

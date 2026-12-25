@@ -1,6 +1,9 @@
 //! The suite of [`MailClient`].
 use super::*;
 use crate::prelude::*;
+// named, since beet's prelude holds others
+use crate::prelude::Mail;
+use crate::prelude::MailAddress;
 use beet::exports::futures_lite::StreamExt;
 use beet::prelude::*;
 

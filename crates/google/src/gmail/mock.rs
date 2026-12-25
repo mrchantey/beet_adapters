@@ -5,6 +5,8 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailAddress;
 use serde_json::Value as Json;
 use serde_json::json;
 use std::sync::Arc;

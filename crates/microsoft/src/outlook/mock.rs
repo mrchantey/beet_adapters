@@ -9,6 +9,8 @@ use base64::prelude::BASE64_STANDARD;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+// named, since beet's prelude holds others
+use beet_adapters_core::prelude::MailAddress;
 use serde_json::Value as Json;
 use serde_json::json;
 use std::sync::Arc;
