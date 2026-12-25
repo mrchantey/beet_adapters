@@ -44,6 +44,8 @@ pub use beet_adapters_eventbrite as eventbrite;
 	feature = "youtube"
 ))]
 pub use beet_adapters_google as google;
+#[cfg(feature = "home_assistant")]
+pub use beet_adapters_home_assistant as home_assistant;
 #[cfg(feature = "hubspot")]
 pub use beet_adapters_hubspot as hubspot;
 #[cfg(feature = "humanitix")]
@@ -174,6 +176,8 @@ pub mod prelude {
 		feature = "youtube"
 	))]
 	pub use crate::google::prelude::*;
+	#[cfg(feature = "home_assistant")]
+	pub use crate::home_assistant::prelude::*;
 	#[cfg(feature = "hubspot")]
 	pub use crate::hubspot::prelude::*;
 	#[cfg(feature = "humanitix")]

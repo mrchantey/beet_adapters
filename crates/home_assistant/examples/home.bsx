@@ -1,0 +1,28 @@
+<!--
+A home as commands: how each thing in it is, and a light or a scene once a
+person allows it, with a door followed as it opens. Make a long-lived access
+token under your profile, save it as `HOME_ASSISTANT`
+(`crates/home_assistant/README.md`), name your own address and things below,
+then run it through this repo's binary:
+
+    just cli --entry=crates/home_assistant/examples/home.bsx home_assistant/things --kind=light
+    just cli --entry=crates/home_assistant/examples/home.bsx home_assistant/history/sensor.outdoor_temperature
+    just cli --entry=crates/home_assistant/examples/home.bsx changes/poll
+
+`home_assistant/act` reads a JSON body, so it is for a tool or a server to call.
+What was done and what was seen is kept beneath `target/home_assistant`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<HomeAssistantAccount bx:ref="home" name="home" secret="HOME_ASSISTANT" address="http://homeassistant.local:8123"/>
+	<FsStore path="target/home_assistant" {(JsonTableStore, PackageTableStore)}>
+		<HomeAssistant account=$entity:home
+			verbs=["home_assistant/things", "home_assistant/thing", "home_assistant/rooms", "home_assistant/history", "home_assistant/actions", "home_assistant/act"]
+			actions=["light", "scene.turn_on"]
+			watch=["things"] follow=["binary_sensor.front_door"]/>
+	</FsStore>
+</Router>
+</CliServer>
