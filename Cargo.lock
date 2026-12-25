@@ -827,6 +827,7 @@ dependencies = [
  "beet_adapters_salesforce",
  "beet_adapters_shopify",
  "beet_adapters_slack",
+ "beet_adapters_smartthings",
  "beet_adapters_spotify",
  "beet_adapters_square",
  "beet_adapters_squarespace",
@@ -1302,6 +1303,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "beet_adapters_smartthings"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "beet_adapters_spotify"
 version = "0.1.0"
 dependencies = [
@@ -1526,12 +1537,16 @@ dependencies = [
 name = "beet_browser"
 version = "0.0.9"
 dependencies = [
+ "beet_action",
  "beet_core",
  "beet_net",
+ "beet_router",
  "beet_scene",
+ "beet_ui",
  "bevy",
  "js-sys",
  "send_wrapper",
+ "serde",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1772,6 +1787,7 @@ dependencies = [
  "beet_core",
  "beet_net",
  "beet_router",
+ "beet_scene",
  "beet_ui",
  "bevy",
  "futures-lite",

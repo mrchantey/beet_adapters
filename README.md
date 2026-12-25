@@ -80,6 +80,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`salesforce`](https://github.com/mrchantey/beet_adapters/tree/main/crates/salesforce) | the contacts of a Salesforce org on the `contacts` contract, mocked |
 | [`shopify`](https://github.com/mrchantey/beet_adapters/tree/main/crates/shopify) | a Shopify shop on the `catalog`, `orders`, `payments`, `contacts` and `newsletter` contracts, mocked |
 | [`slack`](https://github.com/mrchantey/beet_adapters/tree/main/crates/slack) | a Slack app's channels, threads and direct messages on the `vendor-threads` contract, mocked |
+| [`smartthings`](https://github.com/mrchantey/beet_adapters/tree/main/crates/smartthings) | a home by Samsung SmartThings, how each thing in it is and was, acting on it and what changes, by verbs of its own, mocked |
 | [`spotify`](https://github.com/mrchantey/beet_adapters/tree/main/crates/spotify) | what one person hears on Spotify, their library and their playlists, by verbs of its own, mocked |
 | [`square`](https://github.com/mrchantey/beet_adapters/tree/main/crates/square) | a location of a Square seller on the `catalog`, `orders`, `payments`, `contacts`, `bookings`, `appointments` and `staff` contracts, mocked |
 | [`squarespace`](https://github.com/mrchantey/beet_adapters/tree/main/crates/squarespace) | the store and people of a Squarespace site on the `catalog`, `orders`, `payments`, `contacts` and `newsletter` contracts, mocked |
