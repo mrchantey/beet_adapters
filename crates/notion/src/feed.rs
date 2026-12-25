@@ -1,6 +1,7 @@
 //! [`NotionFeed`], the pages of a data source that changed.
 use crate::client::*;
 use crate::column::*;
+use crate::reader::*;
 use crate::tables::*;
 use crate::types::*;
 use beet::prelude::*;
@@ -69,7 +70,12 @@ impl NotionFeed {
 			interval: Self::INTERVAL,
 			overlap: ModifiedFeed::<()>::OVERLAP,
 			ask: move |since: Option<Timestamp>, page: Option<PageCursor>| {
-				ask(client.clone(), source.clone(), since, page)
+				let asked = ask(client.clone(), source.clone(), since, page);
+				Box::pin(async move {
+					asked.await.map_err(|err| {
+						WatchEnded::by(err, NotionReader::is_blocked)
+					})
+				}) as Reply<_>
 			},
 			lists_all: true,
 		}

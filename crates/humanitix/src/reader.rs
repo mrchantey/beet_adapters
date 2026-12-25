@@ -6,6 +6,11 @@ use beet::prelude::*;
 #[derive(Debug, Default, Clone, Copy)]
 pub struct HumanitixReader;
 
+impl HumanitixReader {
+	/// The code of an account that no other key would open.
+	pub(crate) const DISABLED: &'static str = "account_disabled";
+}
+
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Refusal {
@@ -26,8 +31,8 @@ impl ReplyReader for HumanitixReader {
 			serde_json::from_slice::<Refusal>(body).unwrap_or_default();
 		let kind = match refusal.code.as_str() {
 			"api_key_malformed" => ApiFailureKind::Unauthorized,
-			// a `401` too, which no other key would mend
-			"account_disabled" => ApiFailureKind::Forbidden,
+			// a `401` too
+			Self::DISABLED => ApiFailureKind::Forbidden,
 			// a `401` too, of another host's event
 			"event_not_in_reach" => ApiFailureKind::NotFound,
 			"scope_required" => ApiFailureKind::MissingScope,

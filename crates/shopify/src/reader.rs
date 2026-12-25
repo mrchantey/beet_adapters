@@ -11,6 +11,9 @@ use std::sync::Once;
 pub struct ShopifyReader;
 
 impl ShopifyReader {
+	/// The code of a shop closed or unpaid.
+	pub(crate) const INACTIVE: &'static str = "SHOP_INACTIVE";
+
 	/// The first of a reply's errors, which is prose alone where the request
 	/// never reached the api, ie for a wrong token.
 	fn error(reply: &Json) -> Option<Json> {
@@ -27,7 +30,7 @@ impl ShopifyReader {
 		match code {
 			"THROTTLED" => ApiFailureKind::Throttled,
 			"ACCESS_DENIED" => ApiFailureKind::MissingScope,
-			"SHOP_INACTIVE" => ApiFailureKind::Forbidden,
+			Self::INACTIVE => ApiFailureKind::Forbidden,
 			"INTERNAL_SERVER_ERROR" => ApiFailureKind::Unavailable,
 			// a customer's own details, which an app is approved for one by
 			// one, are refused with no code

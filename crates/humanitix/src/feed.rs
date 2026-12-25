@@ -63,7 +63,12 @@ impl HumanitixClient {
 				let this = this.clone();
 				Box::pin(async move {
 					this.of_every_event::<T>(action, records, since, page)
-						.await?
+						.await
+						.map_err(|err| {
+							WatchEnded::by(err, |failure| {
+								failure.code == HumanitixReader::DISABLED
+							})
+						})?
 						.try_map(|(event, held)| item(&event, &held))
 				}) as Reply<_>
 			},

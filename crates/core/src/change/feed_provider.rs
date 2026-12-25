@@ -23,7 +23,8 @@ pub trait ChangeFeedProvider: ProductProvider {
 	///
 	/// Where a vendor lists newest first, read to its last page before
 	/// answering, since a cursor never passes what has not landed. An item
-	/// that will not parse is a [`Change::unread`], so it stops no other.
+	/// that will not parse is a [`Change::unread`], so it stops no other. A
+	/// refusal that asking again cannot help is a [`WatchEnded`].
 	fn poll(&self, cursor: ChangeCursor) -> Reply<ChangePoll>;
 
 	// ---- by ability ----

@@ -89,6 +89,7 @@ Then its scopes and its changes:
 
 - `scopes()` names what each verb needs, the reads it makes on the way among them, and each set that is enough. A vendor whose keys have no scopes has an empty list, as has one whose roles no page sets beside its calls, the README then saying what is assumed of them.
 - A feed goes by the vendor's own cursor where it has one, else `ModifiedFeed`, else `SnapshotFeed`. The time it goes by must be one that moves with the change, and a cursor must outlive a quiet month.
+- An answer that asking again cannot help, ie an app turned off or an account disabled, is a `WatchEnded` from the feed, hook or socket, and its vendor is asked no more. A `402` is one by itself. A refused credential and a day's calls spent are none, since both are mended with the runtime still running.
 - A hook lands only what its feed would tell under the same id, and else wakes it. It reads every kind of delivery the vendor may send, a removal and a test among them. `register` takes nothing of another address down.
 
 ## 7. Say what is lacking
