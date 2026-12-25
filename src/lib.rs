@@ -105,6 +105,8 @@ pub use beet_adapters_salesforce as salesforce;
 pub use beet_adapters_shopify as shopify;
 #[cfg(feature = "slack")]
 pub use beet_adapters_slack as slack;
+#[cfg(feature = "smartthings")]
+pub use beet_adapters_smartthings as smartthings;
 #[cfg(feature = "spotify")]
 pub use beet_adapters_spotify as spotify;
 #[cfg(feature = "square")]
@@ -250,6 +252,8 @@ pub mod prelude {
 	pub use crate::shopify::prelude::*;
 	#[cfg(feature = "slack")]
 	pub use crate::slack::prelude::*;
+	#[cfg(feature = "smartthings")]
+	pub use crate::smartthings::prelude::*;
 	#[cfg(feature = "spotify")]
 	pub use crate::spotify::prelude::*;
 	#[cfg(feature = "square")]
