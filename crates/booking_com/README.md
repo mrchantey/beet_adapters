@@ -34,7 +34,7 @@ One thread that will not read, twice over, is parked for `changes/failed` to sho
 Booking.com is reported to export a room's calendar as a file and to import others, under `Rates & Availability`, `Sync calendars`. [`<IcsFeed/>`](https://github.com/mrchantey/beet_adapters/tree/main/crates/core) reads the one and `<ServeBusyFeed/>` serves the other, as `calendar.bsx` does. Its own help was closed to whoever read for this, so what follows is told by others and unconfirmed:
 
 - An imported calendar is read [every few hours](https://rentalbeam.com/blog/how-to-sync-booking-com-calendar), on no schedule it publishes, so a night sold elsewhere is open to a second booking until then.
-- It is offered to a property of [20 room types or fewer, one unit of each](https://keystay.app/blog/booking-com-ical-link-sync-calendar), and not to one joined to a channel manager.
+- It is offered to a property of [20 room types or fewer, one unit of each](https://keystay.app/blog/booking-com-ical-link-sync-calendar), and not to one joined through a channel manager or other software of its own. That is unconfirmed by whoever wrote it, and [another](https://rentalbeam.com/blog/how-to-sync-booking-com-calendar) says it is for properties let as holiday homes are.
 - What is exported holds the nights that are booked, and those closed where that is asked for.
 
 ## Its own verbs
@@ -43,7 +43,7 @@ Booking.com is reported to export a room's calendar as a file and to import othe
 
 ## Terms worth knowing
 
-- **[Booking.com's terms for its customers](https://www.booking.com/content/terms.html) bar automated access** without its permission. In what was read of [those for a property](https://admin.booking.com/hotelreg/terms-and-conditions.html), some two thirds, no clause names it, and harming how the extranet works is barred. Whatever it costs falls on the account used, so use one you do not depend on, or the calendars alone.
+- **[Booking.com's terms for its customers](https://www.booking.com/content/terms.html) bar automated access** without its permission. In what was read of [those for a property](https://admin.booking.com/hotelreg/terms-and-conditions.html), some two thirds, no clause names it, and harming how the extranet works is barred, tampering with it and reverse engineering among that. Whatever it costs falls on the account used, so use one you do not depend on, or the calendars alone.
 - Its API is for [approved partners](https://connect.booking.com/) and closed to a single property, which is why this works its pages.
 - A message the site would not send answers `Forbidden`, and one it altered is sent as Booking.com has it, with a warning in the log. Where less than half of what shows is of what was sent, or the site was refusing something before it, that answers `OutcomeUnknown`.
 
@@ -61,6 +61,8 @@ None of what follows was looked for on the site, so some of it may be there.
 - A message is sent once, and one that does not then show in the thread answers `OutcomeUnknown`: look in the thread before sending it again. The same goes for an answer to a request.
 - It works in a tab of Booking.com's that is open where there is one. One whose message box holds a text, or any box the cursor is in, is left to whoever is writing, and another opened beside it. Nothing is sent where the thread's box already holds a text.
 - Where the site gives a message no id, two alike said by one person in the same minute are taken for one, and the second of two so sent answers `OutcomeUnknown`. A message that leaves its thread's row in the inbox as it was is not noticed until another follows.
+- Whose thread or booking a page is, is told by its address alone, looked at as it is read and before each press. A site whose address and content change at different moments could be read wrongly in between.
+- A tab in a text is typed as a space, since it would leave the box.
 - The end of a thread is taken for its beginning where nothing older shows for as long as `wait`.
 - A picture is asked for beside the browser, without the sign in, from the site's own address or a host `names.rs` lists.
 - `bookings/list` reads every reservation there is to find those of the days asked for, so it takes as long as there are pages.

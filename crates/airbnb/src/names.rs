@@ -130,6 +130,7 @@ impl AirbnbNames {
 			refusal: SiteName::new("message it would not send", [
 				Locator::css("div[data-beet-unconfirmed-refusal]"),
 			]),
+			// invented like the rest, and what a longer text is split by
 			limit: TextLimit {
 				utf16: 2_000,
 				..TextLimit::UNLIMITED

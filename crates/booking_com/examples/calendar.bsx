@@ -1,7 +1,7 @@
 <!--
 The nights a room is taken on Booking.com, and a calendar for it to read of those
-taken anywhere else. It needs no browser, the extranet exporting the one and
-importing the other. Serve it through this repo's binary, where Booking.com can reach it:
+taken anywhere else. It needs no browser, the extranet being reported to export
+the one and import the other. Serve it through this repo's binary, where Booking.com can reach it:
 
     just cli --entry=crates/booking_com/examples/calendar.bsx
 
@@ -13,13 +13,14 @@ beside this file:
 - `BOATHOUSE_FEED`, 16 letters or more of your own
 
 What the extranet is to import is then `/feeds/booking_com/<BOATHOUSE_FEED>.ics` at
-this server's address.
+this server's address. How often it reads that is published nowhere, a few hours
+by others' account, so `grace` is assumed and generous.
 -->
 <HttpServer {CallOnReady}>
 <Secrets/>
 <FsStore path="target/booking_com" {(JsonTableStore, PackageTableStore)}>
 	<Router>
-		<ServeBusyFeed subscriber="booking_com" secret="BOATHOUSE_FEED" grace="3h">
+		<ServeBusyFeed subscriber="booking_com" secret="BOATHOUSE_FEED" grace="12h">
 			<Route path="booking_com"><IcsFeed place="booking_com" url="BOATHOUSE_CALENDAR" zone="Australia/Sydney"/></Route>
 			<Route path="harbour"><IcsFeed place="harbour-stays" url="HARBOUR_CALENDAR" zone="Australia/Sydney"/></Route>
 		</ServeBusyFeed>
