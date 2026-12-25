@@ -60,7 +60,7 @@ impl PeerTubeAccount {
 }
 
 /// The account, by
-/// [`GET /users/me`](https://docs.joinpeertube.org/api-rest-reference/api/operations/getuserinfo.html),
+/// [`GET /users/me`](https://docs.joinpeertube.org/api-rest-reference/api/my-user.html#operation-api-v1-users-me-get),
 /// which the reference has as a list of users and PeerTube's own types as one.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -123,25 +123,30 @@ impl VendorAccountProvider for PeerTubeAccount {
 	}
 }
 
+/// How long an access token lasts where its reply does not say, by
+/// [Authentication](https://docs.joinpeertube.org/api-rest-reference/api.html).
+/// One that lapses sooner is refused, and traded again.
+const TOKEN_LIFE_SECS: u64 = 24 * 60 * 60;
+
 /// A username and password, traded for a token.
 struct PasswordLogin {
 	login: StoredSecret,
 }
 
 /// What the platform calls every program that signs in to it, by
-/// [Login prerequisite](https://docs.joinpeertube.org/api-rest-reference/api/operations/getoauthclient.html).
+/// [Login prerequisite](https://docs.joinpeertube.org/api-rest-reference/api/session.html#operation-api-v1-oauth-clients-local-get).
 #[derive(Deserialize)]
 struct WireClient {
 	client_id: String,
 	client_secret: String,
 }
 
-/// By [Login](https://docs.joinpeertube.org/api-rest-reference/api/operations/getoauthtoken.html).
+/// By [Login](https://docs.joinpeertube.org/api-rest-reference/api/session.html#operation-api-v1-users-token-post).
 #[derive(Deserialize)]
 struct WireToken {
 	access_token: SmolStr,
-	/// Seconds.
-	expires_in: u64,
+	/// Seconds, which a reply may leave out.
+	expires_in: Option<u64>,
 }
 
 impl TokenTrade for PasswordLogin {
@@ -197,7 +202,9 @@ impl TokenTrade for PasswordLogin {
 			TradedToken {
 				token: SecretValue::new(token.access_token),
 				lapses: Timestamp::now()
-					+ Duration::from_secs(token.expires_in),
+					+ Duration::from_secs(
+						token.expires_in.unwrap_or(TOKEN_LIFE_SECS),
+					),
 			}
 			.xok()
 		})

@@ -73,7 +73,7 @@ impl PieceConfig {
 	const MOST: usize = 10_000;
 
 	/// The size of each piece of `total` bytes but the last, by
-	/// [Send chunk](https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumable.html).
+	/// [Send chunk](https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-put).
 	pub fn size(&self, total: usize) -> usize {
 		let least = self.min_chunk_size.max(total.div_ceil(Self::MOST)).max(1);
 		let most = match self.max_chunk_size {

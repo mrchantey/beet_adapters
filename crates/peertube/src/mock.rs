@@ -52,6 +52,9 @@ struct Platform {
 	imports: bool,
 	/// Whether it lists the user, as the reference has it.
 	lists_user: bool,
+	/// Whether a token says how long it lasts, which the reference leaves
+	/// optional.
+	tells_expiry: bool,
 }
 
 #[derive(Clone)]
@@ -73,7 +76,7 @@ struct Upload {
 	processing: Option<usize>,
 }
 
-/// A status, the `code` it may have, and what it says.
+/// A status, the code its `type` may name, and what it says.
 #[derive(Debug, Clone, Copy)]
 struct Refusal(u16, &'static str, &'static str);
 
@@ -89,8 +92,9 @@ impl Refusal {
 			"type": "about:blank", "title": "Refused", "detail": detail,
 			"status": status, "docs": page,
 		});
+		// the `code` is "still optional", and the page's own `403` has only
+		// the `type`, which is the worst it could be
 		if !code.is_empty() {
-			problem["code"] = json!(code);
 			problem["type"] =
 				json!(format!("{page}#{}", code.replace('_', "-")));
 		}
@@ -132,6 +136,7 @@ impl StoredVideo {
 				},
 				"state": {"id": 1, "label": "Published"},
 				"scheduledUpdate": null, "blacklisted": false,
+				"nsfw": false, "aiUsage": {"id": 1, "label": "Not specified"},
 				"blacklistedReason": null, "isLive": false,
 				"channel": {"id": CHANNEL_ID, "name": CHANNEL, "host": HOST},
 			}),
@@ -193,6 +198,10 @@ impl PeerTubeMock {
 					video.json["truncatedDescription"] =
 						json!(format!("What we sowed in week {index}."));
 				}
+				// the newest is one the account's preferences hide
+				if index == 114 {
+					video.json["nsfw"] = json!(true);
+				}
 				video
 			})
 			.collect::<Vec<_>>();
@@ -212,6 +221,7 @@ impl PeerTubeMock {
 			has_two_factors: false,
 			imports: false,
 			lists_user: false,
+			tells_expiry: true,
 		})))
 	}
 
@@ -385,7 +395,7 @@ impl Platform {
 			.ok_or(Refusal::NOT_FOUND)
 	}
 
-	/// By <https://docs.joinpeertube.org/api-rest-reference/api/operations/getoauthtoken.html>.
+	/// By <https://docs.joinpeertube.org/api-rest-reference/api/session.html#operation-api-v1-users-token-post>.
 	fn sign_in(
 		&mut self,
 		parts: &RequestParts,
@@ -432,15 +442,19 @@ impl Platform {
 			));
 		}
 		self.tokens += 1;
-		Self::json(&json!({
+		let mut token = json!({
 			"token_type": "Bearer",
 			"access_token": format!("mock-credential-token-{}", self.tokens),
 			"refresh_token": format!("mock-credential-refresh-{}", self.tokens),
-			"expires_in": 14_399, "refresh_token_expires_in": 1_209_600,
-		}))
+			"refresh_token_expires_in": 1_209_600,
+		});
+		if self.tells_expiry {
+			token["expires_in"] = json!(14_399);
+		}
+		Self::json(&token)
 	}
 
-	/// By <https://docs.joinpeertube.org/api-rest-reference/api/operations/getvideochannelvideos.html>,
+	/// By <https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-video-channels-channelhandle-videos-get>,
 	/// "default: 15" and "maximum: 100".
 	fn page(
 		parts: &RequestParts,
@@ -452,11 +466,35 @@ impl Platform {
 		};
 		let (start, count) = (number("start", 0)?, number("count", 15)?);
 		let is_known = parts.url().params().iter().all(|entry| {
-			matches!(entry.key.as_str(), "start" | "count" | "sort")
+			matches!(
+				entry.key.as_str(),
+				"start" | "count" | "sort" | "nsfw" | "aiUsageOneOf"
+			)
 		});
 		if count > 100 || !is_known {
 			return Err(Refusal::INVALID);
 		}
+		// an account may hide any of these from its own lists, and this one
+		// hides them all: "If not provided, the preference of the
+		// authenticated user (`aiUsagesHidden`) is used". `both` is of
+		// PeerTube's types, and what `true` alone leaves is assumed
+		let nsfw = parts.get_param("nsfw");
+		let usages = parts.get_params("aiUsageOneOf");
+		let videos = videos
+			.into_iter()
+			.filter(|video| {
+				let is_nsfw = video.json["nsfw"] == true;
+				match nsfw {
+					Some("both") => true,
+					Some("true") => is_nsfw,
+					_ => !is_nsfw,
+				}
+			})
+			.filter(|video| {
+				let usage = video.json["aiUsage"]["id"].to_string();
+				usages.contains(&usage.as_str())
+			})
+			.collect::<Vec<_>>();
 		let data = videos
 			.iter()
 			.skip(start)
@@ -466,7 +504,7 @@ impl Platform {
 		Self::json(&json!({"total": videos.len(), "data": data}))
 	}
 
-	/// By <https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumableinit.html>.
+	/// By <https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-post>.
 	fn open(
 		&mut self,
 		parts: &RequestParts,
@@ -517,6 +555,7 @@ impl Platform {
 						value.as_u64().is_some_and(|id| (1..=5).contains(&id))
 					}
 					"waitTranscoding" => value.is_boolean(),
+					// that a time gone by is refused is assumed
 					"scheduleUpdate" => value["updateAt"]
 						.as_str()
 						.and_then(Timestamp::parse_rfc3339)
@@ -569,7 +608,7 @@ impl Platform {
 		}
 	}
 
-	/// By <https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumable.html>.
+	/// By <https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-put>.
 	fn upload(
 		&mut self,
 		parts: &RequestParts,
@@ -688,7 +727,7 @@ impl Platform {
 		}
 	}
 
-	/// By <https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumablecancel.html>.
+	/// By <https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-delete>.
 	fn cancel(&mut self, parts: &RequestParts) -> Result<Response, Refusal> {
 		if parts.headers.first_raw("content-length") != Some("0") {
 			return Err(Refusal::INVALID);
@@ -810,6 +849,19 @@ async fn signs_in_by_a_password() {
 		OK
 	})
 	.await;
+	// one that says nothing of when it lapses, every field being optional
+	let mock = PeerTubeMock::new();
+	mock.platform().tells_expiry = false;
+	let state = mock.clone();
+	with_scene(&mock, async move |social, _| {
+		for _ in 0..2 {
+			social.list(None).await?;
+		}
+		state.platform().tokens.xpect_eq(1);
+		OK
+	})
+	.await;
+	let mock = PeerTubeMock::new();
 	let refused = async |mock: &PeerTubeMock, password: &str| {
 		transport(mock, password)
 			.run(SCENE, async |scene| {

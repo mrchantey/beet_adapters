@@ -5,7 +5,7 @@ use beet::prelude::*;
 /// [Errors](https://docs.joinpeertube.org/api-rest-reference/api.html#errors).
 ///
 /// It goes by the `code`, which PeerTube gives "for a growing number of cases",
-/// then by the status.
+/// or else by the one its `type` links to, then by the status.
 #[derive(Debug, Default, Clone, Copy)]
 pub(crate) struct PeerTubeReader;
 
@@ -13,8 +13,23 @@ pub(crate) struct PeerTubeReader;
 #[serde(default)]
 struct Problem {
 	code: Option<SmolStr>,
+	/// `about:blank`, or a link ending `#does-not-respect-follow-constraints`.
+	r#type: Option<String>,
 	detail: Option<String>,
 	title: Option<String>,
+}
+
+impl Problem {
+	/// Its `code`, else the one the fragment of its `type` spells with `-`.
+	fn code(&self) -> SmolStr {
+		self.code.clone().unwrap_or_else(|| {
+			self.r#type
+				.as_deref()
+				.and_then(|link| link.split_once('#'))
+				.map(|(_, fragment)| fragment.replace('-', "_").into())
+				.unwrap_or_default()
+		})
+	}
 }
 
 impl PeerTubeReader {
@@ -73,7 +88,7 @@ impl ReplyReader for PeerTubeReader {
 		let failure = StatusReader.read(action, status, headers, body)?;
 		let problem =
 			serde_json::from_slice::<Problem>(body).unwrap_or_default();
-		let code = problem.code.unwrap_or_default();
+		let code = problem.code();
 		ApiFailure {
 			kind: Self::kind(status.as_u16(), &code).unwrap_or(failure.kind),
 			code,
@@ -149,6 +164,31 @@ mod test {
 			(404, Some("moved_house"), ApiFailureKind::NotFound),
 		] {
 			kind(status, code).xpect_eq(expected);
+		}
+	}
+
+	/// A problem may name its case by its `type` alone, as the reference's own
+	/// `403` does.
+	#[beet::test]
+	fn reads_a_code_from_the_type() {
+		for (status, anchor, expected) in [
+			(413, "quota-reached", ApiFailureKind::QuotaSpent),
+			(400, "invalid-grant", ApiFailureKind::Unauthorized),
+			(
+				403,
+				"does-not-respect-follow-constraints",
+				ApiFailureKind::Forbidden,
+			),
+		] {
+			let body = json!({
+				"type": format!(
+					"https://docs.joinpeertube.org/api-rest-reference/api.html#{anchor}"
+				),
+				"status": status,
+			});
+			let failure = read("get video", status, &body.to_string()).unwrap();
+			failure.kind.xpect_eq(expected);
+			failure.code.as_str().xpect_eq(anchor.replace('-', "_"));
 		}
 	}
 

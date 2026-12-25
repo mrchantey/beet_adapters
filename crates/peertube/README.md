@@ -47,14 +47,14 @@ A video is public as soon as the platform has transcoded it, and nobody sees it 
 - PeerTube takes no key that makes an upload safe to repeat. One whose last answer was lost is looked for among the account's videos, by a name its file was given for it, and is sent again only where it is not there. Where neither settles it, its outcome is reported as unknown.
 - A video prepared and not published within an hour is dropped by the platform, and preparing it again uploads it again.
 - PeerTube says only one token of an account can be used at a time. A person signed in as the same account may be signed out by this, and this by them, in which case it signs in again.
-- A listing leaves out what the account's own preferences hide, ie sensitive videos.
+- A listing asks for sensitive videos and for those made with AI, which the account's preferences may otherwise hide. Whether another preference, ie of languages, hides a video from it, the reference does not say.
 - A video is held in memory whole while it is uploaded.
 
-Calls are kept to 5 a second, the 50 in 10 seconds of [PeerTube's own limit](https://docs.joinpeertube.org/api-rest-reference/api.html#rate-limits), which an admin may have changed.
+Calls are kept to 5 a second, the 50 in 10 seconds of [PeerTube's own limit](https://docs.joinpeertube.org/api-rest-reference/api.html#rate-limits), which an admin may have changed. Signing in has a lower one, 15 in 5 minutes, which nothing here keeps count of, and each command run signs in anew.
 
 ## Where it runs
 
-On native and on wasm, a browser's page included, since a platform's API answers [any origin](https://docs.joinpeertube.org/api-rest-reference/api.html#cors). A password does not belong in a page others load.
+On native and on wasm. A platform's API allows [cross-origin requests](https://docs.joinpeertube.org/api-rest-reference/api.html#cors) for some routes, `/api/*` among them, but the reference does not say from which origins, nor that a page may read the header an upload's address comes in, so publishing from a browser's page is unproven. A password does not belong in a page others load.
 
 ## Examples
 

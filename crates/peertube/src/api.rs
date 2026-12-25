@@ -60,15 +60,19 @@ impl PeerTubeApi {
 	const ATTEMPTS: u32 = 3;
 	/// How many videos a page is asked for, the most being 100.
 	const PAGE: usize = 50;
+	/// Every use of AI a video may declare, by
+	/// [VideoAIUsageSet](https://docs.joinpeertube.org/api-rest-reference/api/models/videoaiusageset.html).
+	const AI_USAGES: [&str; 4] = ["1", "2", "3", "4"];
 
 	/// A page of the channel's videos, the newest first, `start` being how many
 	/// came before
-	/// ([List videos of a video channel](https://docs.joinpeertube.org/api-rest-reference/api/operations/getvideochannelvideos.html)).
+	/// ([List videos of a video channel](https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-video-channels-channelhandle-videos-get)).
 	pub async fn videos(&self, start: usize) -> Result<PeerTubePage<Video>> {
 		let request = Request::get(self.channel_path().push("videos"))
 			.with_param("sort", "-publishedAt")
 			.with_param("start", &start.to_string())
 			.with_param("count", &Self::PAGE.to_string());
+		let request = Self::unhidden(request);
 		self.api
 			.send("list videos", request, Resend::Safe)
 			.await?
@@ -164,7 +168,7 @@ impl PeerTubeApi {
 		}
 	}
 
-	/// By [Initialize the resumable upload](https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumableinit.html),
+	/// By [Initialize the resumable upload](https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-post),
 	/// answering its id.
 	async fn open(
 		&self,
@@ -268,8 +272,11 @@ impl PeerTubeApi {
 		upload: &VideoUpload,
 		title: &str,
 	) -> Result<Option<SmolStr>> {
-		let request =
-			Request::get("users/me/videos").with_param("sort", "-createdAt");
+		let request = Self::unhidden(
+			Request::get("users/me/videos")
+				.with_param("sort", "-createdAt")
+				.with_param("count", &Self::PAGE.to_string()),
+		);
 		let newest = self
 			.api
 			.send("list my videos", request, Resend::Safe)
@@ -304,7 +311,7 @@ impl PeerTubeApi {
 		None.xok()
 	}
 
-	/// By [Cancel the resumable upload](https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumablecancel.html),
+	/// By [Cancel the resumable upload](https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-delete),
 	/// one that lapsed being no more there than one canceled.
 	pub async fn cancel(&self, upload: &VideoUpload) -> Result {
 		let request = Request::delete(
@@ -318,7 +325,7 @@ impl PeerTubeApi {
 	}
 
 	/// Send the bytes of `file` in `range`, by
-	/// [Send chunk](https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumable.html).
+	/// [Send chunk](https://docs.joinpeertube.org/api-rest-reference/api/video.html#operation-api-v1-videos-upload-resumable-put).
 	async fn put(
 		&self,
 		upload: &VideoUpload,
@@ -357,6 +364,17 @@ impl PeerTubeApi {
 				.map(|last| last + 1)
 				.ok_or_else(|| bevyhow!("`{range}` is no range of a video")),
 		}
+	}
+
+	/// `request` for a listing, asking for what the account's own preferences
+	/// may hide from it: sensitive videos, `both` being a word of PeerTube's
+	/// published types which the reference lacks, and those made with AI.
+	fn unhidden(request: Request) -> Request {
+		Self::AI_USAGES
+			.iter()
+			.fold(request.with_param("nsfw", "both"), |request, usage| {
+				request.with_param("aiUsageOneOf", usage)
+			})
 	}
 
 	fn channel_path(&self) -> Url {
