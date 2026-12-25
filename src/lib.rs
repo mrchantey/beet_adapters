@@ -97,6 +97,8 @@ pub use beet_adapters_notion as notion;
 pub use beet_adapters_paypal as paypal;
 #[cfg(feature = "peertube")]
 pub use beet_adapters_peertube as peertube;
+#[cfg(feature = "pinterest")]
+pub use beet_adapters_pinterest as pinterest;
 #[cfg(feature = "quickbooks")]
 pub use beet_adapters_quickbooks as quickbooks;
 #[cfg(feature = "raisely")]
@@ -243,6 +245,8 @@ pub mod prelude {
 	pub use crate::paypal::prelude::*;
 	#[cfg(feature = "peertube")]
 	pub use crate::peertube::prelude::*;
+	#[cfg(feature = "pinterest")]
+	pub use crate::pinterest::prelude::*;
 	pub use crate::plugin::*;
 	#[cfg(feature = "quickbooks")]
 	pub use crate::quickbooks::prelude::*;

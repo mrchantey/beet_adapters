@@ -1,0 +1,28 @@
+<!--
+The boards and pins of a Pinterest account as commands: what it has, pinning a
+picture with a link and saving what others pinned. Put the app id of your own
+below (`crates/pinterest/README.md`), and the app's secret key in the
+environment as `GARDEN_PINTEREST_CLIENT` or in the secrets document beside this
+file, then run it through this repo's binary:
+
+    just cli --entry=crates/pinterest/examples/account.bsx accounts/login garden
+    just cli --entry=crates/pinterest/examples/account.bsx pinterest/boards
+    just cli --entry=crates/pinterest/examples/account.bsx pinterest/create-pin --help
+
+What each call with a token made is kept beneath `target/pinterest`, so the last
+asked for again makes nothing new.
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<PinterestAccount bx:ref="garden" name="garden" client_id="YOUR_APP_ID" client_secret="GARDEN_PINTEREST_CLIENT" secret="GARDEN_PINTEREST"/>
+	<FsStore path="target/pinterest" {(JsonTableStore, PackageTableStore)}>
+		<Pinterest
+			account=$entity:garden
+			verbs=["pinterest", "pinterest/create-board", "pinterest/create-section", "pinterest/create-pin", "pinterest/save-pin"]
+			{VerbRules{read: Refuse, write: Refuse, shared: Refuse}}
+		/>
+	</FsStore>
+</Router>
+</CliServer>

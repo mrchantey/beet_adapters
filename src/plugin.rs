@@ -104,6 +104,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::paypal::prelude::PayPalPlugin);
 		#[cfg(feature = "peertube")]
 		app.add_plugins(crate::peertube::prelude::PeerTubePlugin);
+		#[cfg(feature = "pinterest")]
+		app.add_plugins(crate::pinterest::prelude::PinterestPlugin);
 		#[cfg(feature = "quickbooks")]
 		app.add_plugins(crate::quickbooks::prelude::QuickBooksPlugin);
 		#[cfg(feature = "raisely")]
