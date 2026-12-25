@@ -1,0 +1,21 @@
+<!--
+What is posted about the games you play. Make a key of yours and save it as
+`PLAYER_STEAM` (`crates/steam/README.md`), put your own person and games below,
+`steam/games` telling the number of each, then run it through this repo's
+binary, once to begin and again after something was posted:
+
+    just cli --entry=crates/steam/examples/news.bsx changes/poll
+    just cli --entry=crates/steam/examples/news.bsx changes/state
+    just cli --entry=crates/steam/examples/news.bsx steam/news/440 --length=300
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SteamAccount bx:ref="steam" name="player" person="example_player" secret="PLAYER_STEAM"/>
+	<FsStore path="target/steam" {(JsonTableStore, PackageTableStore)}>
+		<Steam account=$entity:steam games=[440, 570] verbs=["steam/news"] watch=["news"]/>
+	</FsStore>
+</Router>
+</CliServer>

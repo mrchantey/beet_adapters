@@ -846,6 +846,7 @@ dependencies = [
  "beet_adapters_square",
  "beet_adapters_squarespace",
  "beet_adapters_stack_exchange",
+ "beet_adapters_steam",
  "beet_adapters_stripe",
  "beet_adapters_surveymonkey",
  "beet_adapters_telegram",
@@ -1381,6 +1382,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_stack_exchange"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_steam"
 version = "0.1.0"
 dependencies = [
  "beet",

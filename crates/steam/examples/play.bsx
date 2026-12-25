@@ -1,0 +1,23 @@
+<!--
+What you play on Steam, as commands. Make a key of yours and save it as
+`PLAYER_STEAM` (`crates/steam/README.md`), put your own Steam id or the name in
+the address of your profile below, then run it through this repo's binary:
+
+    just cli --entry=crates/steam/examples/play.bsx accounts/check
+    just cli --entry=crates/steam/examples/play.bsx steam/games --limit=10
+    just cli --entry=crates/steam/examples/play.bsx steam/recent
+    just cli --entry=crates/steam/examples/play.bsx steam/achievements/440
+    just cli --entry=crates/steam/examples/play.bsx steam/friends
+
+What each command has done is kept beneath `target/steam`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<SteamAccount bx:ref="steam" name="player" person="example_player" secret="PLAYER_STEAM"/>
+	<FsStore path="target/steam" {(JsonTableStore, PackageTableStore)}>
+		<Steam account=$entity:steam verbs=["steam"]/>
+	</FsStore>
+</Router>
+</CliServer>

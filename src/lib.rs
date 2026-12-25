@@ -130,6 +130,8 @@ pub use beet_adapters_square as square;
 pub use beet_adapters_squarespace as squarespace;
 #[cfg(feature = "stack_exchange")]
 pub use beet_adapters_stack_exchange as stack_exchange;
+#[cfg(feature = "steam")]
+pub use beet_adapters_steam as steam;
 #[cfg(feature = "stripe")]
 pub use beet_adapters_stripe as stripe;
 #[cfg(feature = "surveymonkey")]
@@ -296,6 +298,8 @@ pub mod prelude {
 	pub use crate::squarespace::prelude::*;
 	#[cfg(feature = "stack_exchange")]
 	pub use crate::stack_exchange::prelude::*;
+	#[cfg(feature = "steam")]
+	pub use crate::steam::prelude::*;
 	#[cfg(feature = "stripe")]
 	pub use crate::stripe::prelude::*;
 	#[cfg(feature = "surveymonkey")]

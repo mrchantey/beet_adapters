@@ -137,6 +137,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::squarespace::prelude::SquarespacePlugin);
 		#[cfg(feature = "stack_exchange")]
 		app.add_plugins(crate::stack_exchange::prelude::StackExchangePlugin);
+		#[cfg(feature = "steam")]
+		app.add_plugins(crate::steam::prelude::SteamPlugin);
 		#[cfg(feature = "stripe")]
 		app.add_plugins(crate::stripe::prelude::StripePlugin);
 		#[cfg(feature = "surveymonkey")]
