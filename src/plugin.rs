@@ -44,6 +44,7 @@ impl Plugin for AdaptersPlugin {
 			feature = "google_drive",
 			feature = "google_forms",
 			feature = "google_meet",
+			feature = "google_photos",
 			feature = "google_sheets",
 			feature = "google_tasks",
 			feature = "google_translate",

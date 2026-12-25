@@ -127,6 +127,7 @@ google_contacts = ["dep:beet_adapters_google", "beet_adapters_google/google_cont
 google_drive = ["dep:beet_adapters_google", "beet_adapters_google/google_drive"]
 google_forms = ["dep:beet_adapters_google", "beet_adapters_google/google_forms"]
 google_meet = ["dep:beet_adapters_google", "beet_adapters_google/google_meet"]
+google_photos = ["dep:beet_adapters_google", "beet_adapters_google/google_photos"]
 google_sheets = ["dep:beet_adapters_google", "beet_adapters_google/google_sheets"]
 google_tasks = ["dep:beet_adapters_google", "beet_adapters_google/google_tasks"]
 google_translate = ["dep:beet_adapters_google", "beet_adapters_google/google_translate"]
