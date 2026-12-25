@@ -70,8 +70,7 @@ impl SmartThingsCommand {
 	/// dots of its own.
 	fn split(&self) -> Option<(&str, &str)> {
 		self.command.rsplit_once('.').filter(|(capability, name)| {
-			SmartThings::is_capability(capability)
-				&& SmartThings::is_word(name)
+			SmartThings::is_capability(capability) && SmartThings::is_word(name)
 		})
 	}
 
@@ -212,7 +211,8 @@ impl SmartThingsHome {
 						.api
 						.send(
 							Self::ACT,
-							Request::post(path).with_json_body(&input.body())?,
+							Request::post(path)
+								.with_json_body(&input.body())?,
 							Resend::Once {
 								look: "`smartthings/thing` says how it is now",
 							},
@@ -252,10 +252,8 @@ impl SmartThingsHome {
 	/// # Errors
 	/// Errors where any command failed, though the request did not.
 	fn judge(statuses: &[SmolStr]) -> Result {
-		let failed = statuses
-			.iter()
-			.filter(|status| *status == "FAILED")
-			.count();
+		let failed =
+			statuses.iter().filter(|status| *status == "FAILED").count();
 		match failed {
 			0 => OK,
 			failed if failed == statuses.len() => Err(Self::failure(
@@ -292,7 +290,8 @@ impl SmartThingsHome {
 			arguments,
 			move |_| {
 				Box::pin(async move {
-					let scene = home.find_scene(Self::RUN, &input.scene).await?;
+					let scene =
+						home.find_scene(Self::RUN, &input.scene).await?;
 					let path = Url::from("scenes")
 						.push(scene.id.as_str())
 						.push("execute");

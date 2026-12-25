@@ -217,3 +217,52 @@ impl ProductTag for SmartThings {
 		OK
 	}
 }
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// A tag that could never do what it says is refused as its scene loads.
+	#[beet::test]
+	fn refuses_what_says_nothing() {
+		let names = |names: &[&str]| {
+			names.iter().copied().map(SmolStr::new).collect::<Vec<_>>()
+		};
+		let is_good = |watch: &[&str],
+		               follow: Vec<SmolStr>,
+		               commands: &[&str],
+		               attributes: &[&str]| {
+			SmartThings {
+				account: Entity::PLACEHOLDER,
+				home: None,
+				verbs: default(),
+				commands: names(commands),
+				scenes: default(),
+				watch: names(watch),
+				follow,
+				attributes: names(attributes),
+				every: None,
+			}
+			.check()
+			.is_ok()
+		};
+		let door = || names(&["b9af18af-55c8-4441-83e2-bfe6021235c4"]);
+		is_good(&["things"], door(), &["switch", "lock.lock"], &[
+			"lock.lock",
+		])
+		.xpect_true();
+		is_good(&["things"], vec![door().remove(0); 100], &[], &[])
+			.xpect_true();
+		// a followed thing nobody hears of, and a watch over nothing
+		is_good(&[], door(), &[], &[]).xpect_false();
+		is_good(&["things"], default(), &[], &[]).xpect_false();
+		is_good(&["things"], names(&["back door"]), &[], &[]).xpect_false();
+		// more than one subscription takes
+		is_good(&["things"], vec![door().remove(0); 101], &[], &[])
+			.xpect_false();
+		is_good(&[], default(), &["turn on"], &[]).xpect_false();
+		for attribute in ["contact", "lockCodes.lockCodes"] {
+			is_good(&["things"], door(), &[], &[attribute]).xpect_false();
+		}
+	}
+}

@@ -177,14 +177,9 @@ impl VendorAccountProvider for SmartThingsAccount {
 	}
 
 	fn api(&self, auth: Arc<dyn RequestAuth>) -> Result<ApiClient> {
-		ApiClient::new(
-			SmartThings::ID,
-			Self::base()?,
-			auth,
-			SmartThingsReader,
-		)
-		.with_header("user-agent", SmartThings::AGENT)
-		.xok()
+		ApiClient::new(SmartThings::ID, Self::base()?, auth, SmartThingsReader)
+			.with_header("user-agent", SmartThings::AGENT)
+			.xok()
 	}
 
 	/// One device asked for, no request saying whose a token is.
@@ -214,12 +209,13 @@ impl VendorAccountProvider for SmartThingsAccount {
 		Box::pin(async move {
 			const ACTION: &str = "find the home";
 			if has_app {
-				let installed = facts.get(Self::INSTALLED).ok_or_else(|| {
-					bevyhow!(
-						"the session does not say which installation it is of, \
+				let installed =
+					facts.get(Self::INSTALLED).ok_or_else(|| {
+						bevyhow!(
+							"the session does not say which installation it is of, \
 						 so sign in again"
-					)
-				})?;
+						)
+					})?;
 				let path = Url::from("installedapps").push(installed.as_str());
 				let home = api
 					.send(ACTION, Request::get(path), Resend::Safe)
@@ -278,7 +274,11 @@ mod test {
 
 	#[beet::test]
 	fn signs_in_by_app_or_token() {
-		account(None, None, None).app().unwrap().is_none().xpect_true();
+		account(None, None, None)
+			.app()
+			.unwrap()
+			.is_none()
+			.xpect_true();
 		let at = "https://home.example.org/callback";
 		let app = account(Some("app"), Some("CLIENT"), Some(at))
 			.app()

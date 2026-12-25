@@ -24,7 +24,7 @@ pub(crate) struct SmartThingsEvents {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct WireSubscription {
+pub(crate) struct WireSubscription {
 	subscription_id: SmolStr,
 	registration_url: String,
 }
@@ -73,8 +73,7 @@ impl SmartThingsEvents {
 		// that already has is refused, as is no matter
 		let path = Url::from("sse/subscriptions").push(id.as_str());
 		let api = &self.follow.home.api;
-		let ended =
-			api.send(Self::ACTION, Request::delete(path), Resend::Safe);
+		let ended = api.send(Self::ACTION, Request::delete(path), Resend::Safe);
 		if let Err(err) = ended.await {
 			debug!("smartthings: a subscription was not ended: {err}");
 		}
@@ -82,7 +81,7 @@ impl SmartThingsEvents {
 	}
 
 	/// Ask for a stream of what the things followed tell.
-	async fn subscribe(&self) -> Result<WireSubscription> {
+	pub(crate) async fn subscribe(&self) -> Result<WireSubscription> {
 		let filters = self
 			.follow
 			.things
@@ -113,7 +112,7 @@ impl SmartThingsEvents {
 	/// # Errors
 	/// Errors for an address that is none of SmartThings', the credential going
 	/// with it.
-	fn activate(subscription: &WireSubscription) -> Result<Request> {
+	pub(crate) fn activate(subscription: &WireSubscription) -> Result<Request> {
 		let address = &subscription.registration_url;
 		let ours = format!("https://{}/", SmartThingsAccount::HOST);
 		if !address.starts_with(&ours) {
@@ -127,7 +126,7 @@ impl SmartThingsEvents {
 	}
 
 	/// Wake `feed` for each of `events` it would tell of, until they end.
-	async fn hold<Failed>(
+	pub(crate) async fn hold<Failed>(
 		events: impl Stream<Item = Result<(String, String), Failed>>,
 		follow: &SmartThingsFollow,
 		feed: &ChangeFeed,
@@ -160,11 +159,17 @@ impl SmartThingsEvents {
 				("CONTROL_EVENT", "goodbye") => return OK,
 				("DEVICE_EVENT", data) => {
 					let is_told = serde_json::from_str::<WireEvent>(data)
-						.map(|WireEvent { device_event: event }| {
-							follow.things.contains(&event.device_id)
-								&& follow
-									.tells(&event.capability, &event.attribute)
-						})
+						.map(
+							|WireEvent {
+							     device_event: event,
+							 }| {
+								follow.things.contains(&event.device_id)
+									&& follow.tells(
+										&event.capability,
+										&event.attribute,
+									)
+							},
+						)
 						// one that does not read may still be a change
 						.unwrap_or(true);
 					if is_told {

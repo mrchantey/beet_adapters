@@ -28,10 +28,10 @@ pub struct SmartThingsHome {
 struct WireList<T> {
 	items: Vec<T>,
 	#[serde(default, rename = "_links")]
-	links: WireLinks,
+	links: Option<WireLinks>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Deserialize)]
 struct WireLinks {
 	#[serde(default)]
 	next: Option<WireLink>,
@@ -46,6 +46,7 @@ impl<T> WireList<T> {
 	/// Where the next page is.
 	fn next(&self) -> Option<String> {
 		self.links
+			.as_ref()?
 			.next
 			.as_ref()
 			.map(|link| link.href.clone())
@@ -351,9 +352,10 @@ impl SmartThingsHome {
 			.send(ACTION, request, Resend::Safe)
 			.await?
 			.json::<WireList<WireActivity>>()?;
-		let next = told.next().and(told.items.last()).map(|last| {
-			SmolStr::from(format!("{}:{}", last.epoch, last.hash))
-		});
+		let next = told
+			.next()
+			.and(told.items.last())
+			.map(|last| SmolStr::from(format!("{}:{}", last.epoch, last.hash)));
 		SmartThingsHistory {
 			events: told
 				.items
