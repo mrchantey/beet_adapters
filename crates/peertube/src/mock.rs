@@ -48,6 +48,8 @@ struct Platform {
 	tells_range: bool,
 	/// Whether the account signs in with two factors.
 	has_two_factors: bool,
+	/// Whether a video of the same name is imported after each uploaded one.
+	imports: bool,
 	/// Whether it lists the user, as the reference has it.
 	lists_user: bool,
 }
@@ -142,13 +144,12 @@ impl StoredVideo {
 
 	fn time(&self) -> &str { self.json["publishedAt"].as_str().unwrap() }
 
-	/// "Common videos" are listed once they are published and not blocked. One
-	/// for the platform's own members being among them for one signed in is
-	/// assumed.
-	fn is_listed(&self) -> bool {
-		self.json["state"]["id"] == 1
-			&& self.json["blacklisted"] == false
-			&& matches!(self.json["privacy"]["id"].as_u64(), Some(1 | 4))
+	/// Whether a channel's listing has it. That it has every one a platform is
+	/// done with, for the owner of the channel, is assumed.
+	fn is_listed(&self) -> bool { self.json["state"]["id"] == 1 }
+
+	fn is_public(&self) -> bool {
+		self.json["privacy"]["id"] == 1 && self.json["blacklisted"] == false
 	}
 
 	/// A look at it, by which its transcoding comes on.
@@ -185,6 +186,9 @@ impl PeerTubeMock {
 				let name = format!("Week {index}");
 				let mut video =
 					StoredVideo::new(index, &name, privacy, created);
+				if index == 113 {
+					video.json["truncatedDescription"] = json!("");
+				}
 				if index % 2 == 0 {
 					video.json["truncatedDescription"] =
 						json!(format!("What we sowed in week {index}."));
@@ -206,6 +210,7 @@ impl PeerTubeMock {
 			keeps: None,
 			tells_range: true,
 			has_two_factors: false,
+			imports: false,
 			lists_user: false,
 		})))
 	}
@@ -229,9 +234,7 @@ impl PeerTubeMock {
 			.videos
 			.iter()
 			.rev()
-			.filter(|video| {
-				video.is_listed() && video.json["privacy"]["id"] == 1
-			})
+			.filter(|video| video.is_public())
 			.map(|video| SocialPostId::parse(&video.uuid).unwrap())
 			.collect();
 		SocialMockIds {
@@ -350,6 +353,9 @@ impl Platform {
 			}
 			(HttpMethod::Get, ["videos", id, "source"]) => {
 				let video = self.video(id)?;
+				if video.filename.is_empty() {
+					return Err(Refusal::NOT_FOUND);
+				}
 				Self::json(&json!({
 					"inputFilename": video.filename, "size": video.bytes.len(),
 				}))
@@ -410,8 +416,13 @@ impl Platform {
 		if !is("client_id", CLIENT[0]) || !is("client_secret", CLIENT[1]) {
 			return Err(Refusal(400, "invalid_client", "Invalid client"));
 		}
+		// no page has it quote the password, which is the worst it could do
 		if !is("username", USER) || !is("password", PASSWORD) {
-			return Err(Refusal(400, "invalid_grant", "Invalid grant"));
+			return Err(Refusal(
+				400,
+				"invalid_grant",
+				"Invalid grant: mock-credential-wrong",
+			));
 		}
 		if self.has_two_factors {
 			return Err(Refusal(
@@ -650,7 +661,13 @@ impl Platform {
 		video.bytes = upload.bytes.clone();
 		let json = video.json.clone();
 		if upload.processing == Some(0) {
+			// one imported from an address has no file of its own
+			let mut imported = video.clone();
+			imported.filename = String::new();
+			imported.uuid = video.uuid.replace("9c9de5e8", "7b6cd4d7");
+			imported.json["uuid"] = json!(imported.uuid);
 			self.videos.push(video);
+			self.videos.extend(self.imports.then_some(imported));
 			self.uploads.retain(|upload| upload.processing != Some(0));
 		}
 		json
@@ -901,7 +918,7 @@ async fn a_lost_answer_is_looked_for() {
 		let state = mock.clone();
 		with_scene(&mock, async move |social, scene| {
 			let count = state.platform().videos.len();
-			// one of the same name that another upload made
+			// others of the same name, one uploaded before and one imported after
 			let film = async || {
 				let video = PeerTubeMock::blob("a.mp4", b"small".to_vec());
 				film_post("A film", Some("Sowing"), video.await)
@@ -911,13 +928,14 @@ async fn a_lost_answer_is_looked_for() {
 				.post(film().await, PublishTime::Now, CallToken::mint())
 				.await?;
 			state.platform().processing = processing;
+			state.platform().imports = true;
 			let prepared =
 				social.prepare(film().await, PublishTime::Now).await?;
 			scene.mock.fail_next(fault);
 			let receipt = social.publish(prepared, CallToken::mint()).await?;
 			let platform = state.platform();
-			platform.videos.len().xpect_eq(count + 2);
-			let made = platform.videos.last().unwrap();
+			platform.videos.len().xpect_eq(count + 3);
+			let made = &platform.videos[count + 1];
 			receipt.id.as_str().xpect_eq(made.uuid.as_str());
 			receipt.id.xpect_not_eq(other.id);
 			OK
@@ -938,7 +956,8 @@ async fn sends_what_is_not_held() {
 		with_scene(&mock, async move |social, _| {
 			let film = PeerTubeMock::film();
 			let video = PeerTubeMock::blob("part.mp4", film.clone()).await;
-			let post = film_post("Come along", None, video);
+			// with nothing said of it but what it is called
+			let post = film_post("", Some("Come along"), video);
 			state.platform().keeps = keeps;
 			let prepared = social.prepare(post, PublishTime::Now).await?;
 			state.platform().uploads[0].bytes.len().xpect_eq(2_000);
