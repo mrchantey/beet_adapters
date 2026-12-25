@@ -32,8 +32,8 @@ impl SitePages {
 	/// answers.
 	pub const TIMEOUT: Duration = Duration::from_secs(15);
 
-	/// How long a browser is waited for unless said, one just declared being
-	/// started first.
+	/// How long a browser is waited for unless said, which lands some time
+	/// after its declaration does. Starting one is no part of it.
 	pub const LAUNCH: Duration = Duration::from_secs(30);
 
 	const TYPED: PageFunction = PageFunction::new(
@@ -110,7 +110,7 @@ impl SitePages {
 		self
 	}
 
-	/// Wait this long for the browser to start.
+	/// Wait this long for the browser to land.
 	pub fn with_launch(mut self, launch: Duration) -> Self {
 		self.launch = launch;
 		self

@@ -11,6 +11,9 @@ const CHECKS: LettingChecks = LettingChecks {
 	tag: "Airbnb",
 };
 
+#[beet::test(timeout_ms = 30_000)]
+async fn help_opens_nothing() { CHECKS.help_opens_nothing().await.unwrap(); }
+
 #[beet::test(timeout_ms = 300_000)]
 #[ignore = "smoketest"]
 async fn vendor_threads_conform() { CHECKS.vendor_threads().await.unwrap(); }

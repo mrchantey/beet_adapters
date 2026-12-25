@@ -25,7 +25,7 @@ the secrets document `<Secrets/>` loads.
 	client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
 	secret="OFFICE_MICROSOFT"/>
 <FsStore path="target/microsoft_teams" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<MicrosoftTeams account=$entity:office watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

@@ -21,7 +21,7 @@ beside this entry), which holds the sign-in too.
 <Secrets/>
 <TwitchAccount bx:ref="stage" name="stage" client_id="your-client-id" secret="TWITCH_STAGE"/>
 <FsStore path="target/twitch" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<Twitch account=$entity:stage watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

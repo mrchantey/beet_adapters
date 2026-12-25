@@ -23,7 +23,7 @@ entry). `app_id` is the app's own, in place of the one here.
 <Secrets/>
 <MetaAccount bx:ref="garden" name="garden" secret="GARDEN_PAGE" app_id="188559381496048" app_secret="GARDEN_APP"/>
 <FsStore path="target/messenger" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<Messenger account=$entity:garden watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

@@ -22,7 +22,7 @@ The account's access token is `GARDEN_MATRIX` and the model's key
 <Secrets/>
 <MatrixAccount bx:ref="garden" name="garden" homeserver="https://matrix.example.org" secret="GARDEN_MATRIX"/>
 <FsStore path="target/matrix" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<Matrix account=$entity:garden watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,
