@@ -86,6 +86,34 @@ pub struct SocialPost {
 	pub embed: Option<SocialEmbed>,
 }
 
+impl SocialPost {
+	/// The text with an embedded link after it, for a vendor that makes its
+	/// card from a link in the text.
+	pub fn text_with_link(&self) -> Cow<'_, str> {
+		match &self.embed {
+			Some(SocialEmbed::Link(url)) if self.text.trim().is_empty() => {
+				url.to_string().into()
+			}
+			Some(SocialEmbed::Link(url)) => {
+				format!("{}\n\n{url}", self.text.trim_end()).into()
+			}
+			_ => self.text.as_str().into(),
+		}
+	}
+
+	/// The files it embeds, each image's with its alt text.
+	pub fn files(&self) -> Vec<(&Blob, Option<&str>)> {
+		match &self.embed {
+			Some(SocialEmbed::Images(images)) => images
+				.iter()
+				.map(|image| (&image.blob, Some(image.alt_text.as_str())))
+				.collect(),
+			Some(SocialEmbed::Video(blob)) => vec![(blob, None)],
+			Some(SocialEmbed::Link(_)) | None => Vec::new(),
+		}
+	}
+}
+
 /// The word of `FeedPost::embed`.
 #[derive(Debug, Clone)]
 pub enum SocialEmbed {
@@ -835,6 +863,25 @@ mod test {
 	use super::*;
 	use std::sync::Arc;
 	use std::sync::Mutex;
+
+	#[beet::test]
+	fn puts_a_link_after_the_text() {
+		let text = |text: &str, embed: Option<SocialEmbed>| {
+			SocialPost {
+				text: text.into(),
+				title: None,
+				embed,
+			}
+			.text_with_link()
+			.into_owned()
+		};
+		let link =
+			|| SocialEmbed::Link(Url::parse("https://example.com/a").unwrap());
+		text("Come along\n", None).xpect_eq("Come along\n");
+		text("Come along\n", Some(link()))
+			.xpect_eq("Come along\n\nhttps://example.com/a");
+		text(" ", Some(link())).xpect_eq("https://example.com/a");
+	}
 
 	/// An account writing down what it was asked.
 	#[derive(Clone)]

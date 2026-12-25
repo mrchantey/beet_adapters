@@ -163,6 +163,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::woocommerce::prelude::WooCommercePlugin);
 		#[cfg(feature = "wordpress")]
 		app.add_plugins(crate::wordpress::prelude::WordPressPlugin);
+		#[cfg(feature = "x")]
+		app.add_plugins(crate::x::prelude::XPlugin);
 		#[cfg(feature = "xero")]
 		app.add_plugins(crate::xero::prelude::XeroPlugin);
 		#[cfg(feature = "zoom")]

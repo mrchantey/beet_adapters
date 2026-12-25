@@ -847,6 +847,7 @@ dependencies = [
  "beet_adapters_wix",
  "beet_adapters_woocommerce",
  "beet_adapters_wordpress",
+ "beet_adapters_x",
  "beet_adapters_xero",
  "beet_adapters_zoom",
 ]
@@ -1508,6 +1509,18 @@ dependencies = [
  "beet_adapters_core",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_x"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "icu_normalizer",
+ "serde",
+ "serde_json",
+ "unicode-segmentation",
 ]
 
 [[package]]

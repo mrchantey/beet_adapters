@@ -156,6 +156,8 @@ pub use beet_adapters_wix as wix;
 pub use beet_adapters_woocommerce as woocommerce;
 #[cfg(feature = "wordpress")]
 pub use beet_adapters_wordpress as wordpress;
+#[cfg(feature = "x")]
+pub use beet_adapters_x as x;
 #[cfg(feature = "xero")]
 pub use beet_adapters_xero as xero;
 #[cfg(feature = "zoom")]
@@ -318,6 +320,8 @@ pub mod prelude {
 	pub use crate::woocommerce::prelude::*;
 	#[cfg(feature = "wordpress")]
 	pub use crate::wordpress::prelude::*;
+	#[cfg(feature = "x")]
+	pub use crate::x::prelude::*;
 	#[cfg(feature = "xero")]
 	pub use crate::xero::prelude::*;
 	#[cfg(feature = "zoom")]

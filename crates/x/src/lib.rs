@@ -1,0 +1,21 @@
+#![doc = include_str!("../README.md")]
+#[cfg(test)]
+beet::test_main!();
+
+mod account;
+mod api;
+#[cfg(test)]
+mod mock;
+mod plugin;
+mod product;
+mod reader;
+mod social;
+mod types;
+mod weighed_text;
+
+/// Exports the most commonly used items.
+pub mod prelude {
+	pub use crate::account::*;
+	pub use crate::plugin::*;
+	pub use crate::product::*;
+}

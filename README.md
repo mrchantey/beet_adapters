@@ -102,6 +102,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`wix`](https://github.com/mrchantey/beet_adapters/tree/main/crates/wix) | a Wix site on the `articles`, `forms`, `catalog`, `orders`, `payments` and `contacts` contracts, mocked |
 | [`woocommerce`](https://github.com/mrchantey/beet_adapters/tree/main/crates/woocommerce) | a WooCommerce shop on the `catalog`, `orders`, `payments` and `contacts` contracts, mocked |
 | [`wordpress`](https://github.com/mrchantey/beet_adapters/tree/main/crates/wordpress) | the posts of a WordPress site on the `articles` contract, mocked |
+| [`x`](https://github.com/mrchantey/beet_adapters/tree/main/crates/x) | the posts of an X account on the `social` contract, mocked |
 | [`xero`](https://github.com/mrchantey/beet_adapters/tree/main/crates/xero) | a Xero organization's invoices, payments and contacts on the `accounting` and `contacts` contracts, mocked |
 | [`youtube`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the videos of a YouTube channel on the `social` contract, mocked |
 | [`zoom`](https://github.com/mrchantey/beet_adapters/tree/main/crates/zoom) | a Zoom user's calendars on the `calendars` contract, and their meetings, mocked |
