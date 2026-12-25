@@ -14,6 +14,20 @@ pub struct MockScene {
 	pub mock: MockTransport,
 }
 
+/// How each load in a scene that ended asked its process to exit, which is the
+/// suite's own process: it would end there, every test yet to run passed over
+/// and the suite taken for a pass.
+#[derive(Default, Resource)]
+struct MockExits(Vec<AppExit>);
+
+impl MockExits {
+	fn keep(mut kept: ResMut<Self>, mut exits: ResMut<Messages<AppExit>>) {
+		if !exits.is_empty() {
+			kept.0.extend(exits.drain());
+		}
+	}
+}
+
 impl MockScene {
 	pub fn world(&self) -> AsyncWorld { self.world.clone() }
 
@@ -51,6 +65,13 @@ impl MockScene {
 	/// Errors where no product in it lands one, or several do.
 	pub async fn own<T: Component + Clone>(&self) -> Result<T> {
 		self.only::<T>(&TypeName::of::<T>().to_string(), |_| true)
+			.await
+	}
+
+	/// How each load in it that ended asked its process to exit.
+	pub(super) async fn exits(&self) -> Vec<AppExit> {
+		self.world
+			.with(|world| world.resource::<MockExits>().0.clone())
 			.await
 	}
 
@@ -129,6 +150,8 @@ impl MockScene {
 		app.add_plugins(BeetPlugins)
 			.install_types::<AdaptersCorePlugin>();
 		mock.install(&mut app);
+		app.init_resource::<MockExits>()
+			.add_systems(Last, MockExits::keep.before(AppExitSet));
 		app.init();
 		// 2. what stands above the scene, there before any of it lands
 		let secrets = mock
