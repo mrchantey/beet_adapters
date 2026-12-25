@@ -40,6 +40,7 @@ impl Plugin for AdaptersPlugin {
 			feature = "gmail",
 			feature = "google_calendar",
 			feature = "google_chat",
+			feature = "google_contacts",
 			feature = "google_drive",
 			feature = "google_forms",
 			feature = "google_meet",

@@ -18,6 +18,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GoogleCalendar>();
 		#[cfg(feature = "google_chat")]
 		app.register_type::<GoogleChat>();
+		#[cfg(feature = "google_contacts")]
+		app.register_type::<GoogleContacts>();
 		#[cfg(feature = "google_drive")]
 		app.register_type::<GoogleDrive>();
 		#[cfg(feature = "google_forms")]
@@ -47,6 +49,8 @@ mod test {
 			include_str!("../examples/google_calendar_calendars.bsx"),
 			#[cfg(feature = "google_chat")]
 			include_str!("../examples/google_chat_threads.bsx"),
+			#[cfg(feature = "google_contacts")]
+			include_str!("../examples/google_contacts_contacts.bsx"),
 			#[cfg(feature = "google_drive")]
 			include_str!("../examples/google_drive_files.bsx"),
 			#[cfg(feature = "google_forms")]
