@@ -24,6 +24,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GoogleDrive>();
 		#[cfg(feature = "google_forms")]
 		app.register_type::<GoogleForms>();
+		#[cfg(feature = "google_groups")]
+		app.register_type::<GoogleGroups>();
 		#[cfg(feature = "google_meet")]
 		app.register_type::<GoogleMeet>();
 		#[cfg(feature = "google_photos")]
@@ -59,6 +61,8 @@ mod test {
 			include_str!("../examples/google_drive_files.bsx"),
 			#[cfg(feature = "google_forms")]
 			include_str!("../examples/google_forms_responses.bsx"),
+			#[cfg(feature = "google_groups")]
+			include_str!("../examples/google_groups_members.bsx"),
 			#[cfg(feature = "google_meet")]
 			include_str!("../examples/google_meet_meetings.bsx"),
 			#[cfg(feature = "google_photos")]

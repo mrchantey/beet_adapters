@@ -1,0 +1,27 @@
+<!--
+The Google Groups of your organization from the command line. In the `.env`
+beside this file, or the environment, put the secret of a client of the type
+`Desktop app` that you registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, list the groups you are in, see who is in one, and add somebody
+to it:
+
+just cli --entry=crates/google/examples/google_groups_members.bsx accounts/login office
+just cli --entry=crates/google/examples/google_groups_members.bsx google_groups/groups
+just cli --entry=crates/google/examples/google_groups_members.bsx google_groups/members/kiln@example.com
+just cli --entry=crates/google/examples/google_groups_members.bsx google_groups/add-member/kiln@example.com/robin@example.com
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleGroups account=$entity:office
+			verbs=["google_groups/groups", "google_groups/members",
+				"google_groups/add-member"]/>
+	</Router>
+</CliServer>
