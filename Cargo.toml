@@ -124,6 +124,7 @@ google_calendar = ["dep:beet_adapters_google", "beet_adapters_google/google_cale
 google_chat = ["dep:beet_adapters_google", "beet_adapters_google/google_chat"]
 google_drive = ["dep:beet_adapters_google", "beet_adapters_google/google_drive"]
 google_forms = ["dep:beet_adapters_google", "beet_adapters_google/google_forms"]
+google_meet = ["dep:beet_adapters_google", "beet_adapters_google/google_meet"]
 google_sheets = ["dep:beet_adapters_google", "beet_adapters_google/google_sheets"]
 hubspot = ["dep:beet_adapters_hubspot"]
 humanitix = ["dep:beet_adapters_humanitix"]
