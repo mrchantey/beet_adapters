@@ -177,7 +177,15 @@ impl MockTransport {
 		let body = core::mem::take(&mut request.body).into_bytes().await?;
 		request.body = body.clone().into();
 		let parts = request.request_parts().clone();
-		// 2. a token, answered as RFC 6749 has it, or as the vendor does
+		// 2. a token, answered as the vendor does, else as RFC 6749 has it
+		if self.trade.as_deref() == Some(&*self.call(&parts, &body).path) {
+			self.state().calls.push(MockCall {
+				action: MockToken::ACTION.into(),
+				body: default(),
+				..self.call(&parts, &body)
+			});
+			return self.mock.answer(request).await;
+		}
 		if MockToken::is_asked(&parts, &body) {
 			let count = {
 				let mut state = self.state();
@@ -190,14 +198,6 @@ impl MockTransport {
 				state.tokens
 			};
 			return MockToken::answer(count, self.scope.as_ref());
-		}
-		if self.trade.as_deref() == Some(&*self.call(&parts, &body).path) {
-			self.state().calls.push(MockCall {
-				action: MockToken::ACTION.into(),
-				body: default(),
-				..self.call(&parts, &body)
-			});
-			return self.mock.answer(request).await;
 		}
 		// 3. the fault it meets
 		let fault = {

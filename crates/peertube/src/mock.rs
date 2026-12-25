@@ -440,8 +440,8 @@ impl Platform {
 			Some(text) => text.parse::<usize>().map_err(|_| Refusal::INVALID),
 		};
 		let (start, count) = (number("start", 0)?, number("count", 15)?);
-		let is_known = parts.url().params().iter().all(|(name, _)| {
-			matches!(name.as_str(), "start" | "count" | "sort")
+		let is_known = parts.url().params().iter().all(|entry| {
+			matches!(entry.key.as_str(), "start" | "count" | "sort")
 		});
 		if count > 100 || !is_known {
 			return Err(Refusal::INVALID);
@@ -820,8 +820,15 @@ async fn says_whose_it_is() {
 		mock.platform().lists_user = lists_user;
 		transport(&mock, PASSWORD)
 			.run(SCENE, async |scene| {
-				scene
-					.identity("garden")
+				let account = scene
+					.world()
+					.with_state::<Query<&VendorAccount>, _>(|query| {
+						query.iter().next().cloned()
+					})
+					.await
+					.unwrap();
+				account
+					.check()
 					.await?
 					.id
 					.xpect_eq(Some("gardener@videos.example.org".into()));
