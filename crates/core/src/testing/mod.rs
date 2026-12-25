@@ -38,7 +38,10 @@ mod contract_checks;
 mod contract_suite;
 mod file_suite;
 mod form_suite;
+// a real browser over a server of its own, neither of which wasm starts
+#[cfg(not(target_arch = "wasm32"))]
 mod letting_checks;
+#[cfg(not(target_arch = "wasm32"))]
 mod letting_mock;
 mod mail_suite;
 mod mock_files;
@@ -70,7 +73,9 @@ pub use contract_checks::*;
 pub use contract_suite::*;
 pub use file_suite::*;
 pub use form_suite::*;
+#[cfg(not(target_arch = "wasm32"))]
 pub use letting_checks::*;
+#[cfg(not(target_arch = "wasm32"))]
 pub use letting_mock::*;
 pub use mail_suite::*;
 pub use mock_files::*;
