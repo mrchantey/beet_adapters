@@ -1,6 +1,7 @@
 //! What the Docs api gives, as its
 //! [reference](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents)
 //! has it, only what is read here.
+use crate::editor::*;
 use beet::prelude::*;
 use serde_json::Value as Json;
 
@@ -109,30 +110,6 @@ pub(super) struct WireTextRun {
 	pub suggested_insertion_ids: Vec<SmolStr>,
 	/// Of what is only suggested to go.
 	pub suggested_deletion_ids: Vec<SmolStr>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub(super) struct WireTextStyle {
-	pub bold: bool,
-	pub italic: bool,
-	pub strikethrough: bool,
-	pub baseline_offset: SmolStr,
-	pub weighted_font_family: WireFont,
-	pub link: Option<WireLink>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub(super) struct WireFont {
-	pub font_family: SmolStr,
-}
-
-/// One with no `url` is to a place in the document itself.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-pub(super) struct WireLink {
-	pub url: Option<SmolStr>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -330,24 +307,6 @@ pub(super) struct WireInsertedComment {
 #[serde(default)]
 pub(super) struct WireAddedReply {
 	pub post: WirePost,
-}
-
-/// A page of Drive's `files.list`, or the one its `files.copy` made
-/// ([files](https://developers.google.com/workspace/drive/api/reference/rest/v3/files)).
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub(super) struct WireFiles {
-	pub files: Vec<WireFile>,
-	pub next_page_token: Option<SmolStr>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct WireFile {
-	pub id: SmolStr,
-	pub name: String,
-	#[serde(default)]
-	pub modified_time: Option<SmolStr>,
 }
 
 impl WireDocument {

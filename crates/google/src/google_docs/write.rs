@@ -1,11 +1,11 @@
-//! [`DocsWriter`], what is asked of Google to write a [`DocsDraft`].
+//! [`DocsWriter`], what is asked of Google to write a [`EditorDraft`].
 //!
 //! Every index is worked out here, which the revision a batch requires keeps
 //! right, and by the
 //! [rules](https://developers.google.com/workspace/docs/api/concepts/rules-behavior)
 //! each request moves those after it by.
-use super::draft::*;
 use super::types::*;
+use crate::editor::*;
 use beet::prelude::*;
 use serde_json::Value as Json;
 use serde_json::json;
@@ -25,8 +25,6 @@ pub(super) struct DocsWriter {
 }
 
 impl DocsWriter {
-	/// The font of code, there being no style for it.
-	const CODE_FONT: &'static str = "Courier New";
 	/// What a paragraph is put back to its named style in. Not `*`, some of
 	/// what that names being only read, nor `direction`, a language's own.
 	const CLEARED: &'static str = "namedStyleType,alignment,lineSpacing,\
@@ -287,35 +285,12 @@ impl DocsWriter {
 	}
 
 	fn style_text(&mut self, mark: &DraftMark, range: core::ops::Range<usize>) {
-		let mut style = serde_json::Map::new();
-		for (is_so, name) in [
-			(mark.is_bold, "bold"),
-			(mark.is_italic, "italic"),
-			(mark.is_struck, "strikethrough"),
-		] {
-			if is_so {
-				style.insert(name.into(), true.into());
-			}
-		}
-		if mark.is_code {
-			let font = json!({ "fontFamily": Self::CODE_FONT });
-			style.insert("weightedFontFamily".into(), font);
-		}
-		if mark.is_raised || mark.is_lowered {
-			let offset = if mark.is_raised {
-				"SUPERSCRIPT"
-			} else {
-				"SUBSCRIPT"
-			};
-			style.insert("baselineOffset".into(), offset.into());
-		}
-		if let Some(url) = &mark.link {
-			style.insert("link".into(), json!({ "url": url.as_str() }));
-		}
-		if style.is_empty() || range.is_empty() {
+		if range.is_empty() {
 			return;
 		}
-		let fields = style.keys().cloned().collect::<Vec<_>>().join(",");
+		let Some((style, fields)) = mark.as_style() else {
+			return;
+		};
 		let range = self.range(range);
 		self.ask(json!({ "updateTextStyle": {
 			"range": range, "textStyle": style, "fields": fields,

@@ -1,0 +1,248 @@
+//! [`TextNode`], what an editor holds as Markdown.
+use super::text_style::*;
+use beet::prelude::*;
+
+/// A node of the tree a page of it would be, which Beet's [`MarkdownRenderer`]
+/// writes. Built and never parsed, so nothing it says is read as markup.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum TextNode {
+	Element {
+		tag: &'static str,
+		/// The one attribute it has, ie a link's `href`.
+		attribute: Option<(&'static str, SmolStr)>,
+		children: Vec<TextNode>,
+	},
+	Text(String),
+}
+
+/// A paragraph of a list.
+pub(crate) struct ListItem {
+	pub level: usize,
+	pub is_ordered: bool,
+	pub children: Vec<TextNode>,
+}
+
+impl TextNode {
+	/// What stands in a run of Docs for anything but text
+	/// ([TextRun](https://developers.google.com/workspace/docs/api/reference/rest/v1/documents#textrun)).
+	const NO_TEXT: char = '\u{e907}';
+	/// A line broken within its paragraph.
+	pub const BREAK: char = '\u{b}';
+
+	/// `nodes` as Markdown.
+	pub fn to_markdown(nodes: Vec<Self>, world: &mut World) -> Result<String> {
+		let root = world.spawn_empty().id();
+		for node in nodes {
+			node.spawn(world, root);
+		}
+		let markdown = MarkdownRenderer::new()
+			.render(&mut RenderContext::new(
+				world,
+				root,
+				&RequestParts::default(),
+			))
+			.map_err(BevyError::from)
+			.and_then(|text| text.as_utf8()?.trim().to_string().xok());
+		world.entity_mut(root).despawn();
+		markdown
+	}
+
+	/// The list of `items` at `level`, a deeper one within the item before it.
+	pub fn list(items: &[ListItem], level: usize) -> Self {
+		let mut children = Vec::<Self>::new();
+		let mut index = 0;
+		while let Some(item) = items.get(index) {
+			if item.level <= level {
+				children.push(Self::new("li", item.children.clone()));
+				index += 1;
+				continue;
+			}
+			let count = items[index..]
+				.iter()
+				.take_while(|item| item.level > level)
+				.count();
+			let nested = Self::list(&items[index..index + count], level + 1);
+			match children.last_mut() {
+				Some(Self::Element { children, .. }) => children.push(nested),
+				_ => children.push(Self::new("li", vec![nested])),
+			}
+			index += count;
+		}
+		// one that begins deeper is as its first item of this level is
+		let is_ordered = items
+			.iter()
+			.find(|item| item.level <= level)
+			.is_some_and(|item| item.is_ordered);
+		Self::new(if is_ordered { "ol" } else { "ul" }, children)
+	}
+
+	/// What a picture is said to show.
+	pub fn picture(title: &str, description: &str) -> Self {
+		let described = format!("{title} {description}");
+		let words = match described.trim() {
+			"" => "[picture]".to_string(),
+			described => format!("[picture: {described}]"),
+		};
+		Self::Text(Self::escape(&words, false))
+	}
+
+	/// A run of one style, each line of it an element within those its style
+	/// makes.
+	pub fn run(content: &str, style: &WireTextStyle, opens: bool) -> Vec<Self> {
+		let is_code = style.is_monospace();
+		let mut nodes = Vec::new();
+		for (index, line) in content
+			.trim_end_matches('\n')
+			.split(Self::BREAK)
+			.enumerate()
+		{
+			if index > 0 {
+				nodes.push(Self::new("br", default()));
+			}
+			let line = line.replace(Self::NO_TEXT, "");
+			if line.is_empty() {
+				continue;
+			}
+			let mut node = match is_code {
+				true => Self::new("code", vec![Self::Text(line)]),
+				false => Self::Text(Self::escape(&line, opens)),
+			};
+			for (is_so, tag) in [
+				(style.baseline_offset == "SUPERSCRIPT", "sup"),
+				(style.baseline_offset == "SUBSCRIPT", "sub"),
+				(style.strikethrough, "del"),
+				(style.italic, "em"),
+				(style.bold, "strong"),
+			] {
+				if is_so {
+					node = Self::new(tag, vec![node]);
+				}
+			}
+			if let Some(url) =
+				style.link.as_ref().and_then(|link| link.url.as_ref())
+			{
+				node = Self::link(url.clone(), vec![node]);
+			}
+			nodes.push(node);
+		}
+		nodes
+	}
+
+	/// `text` with a backslash before each mark Markdown would take for its
+	/// own, and none where it would not, since a passage to replace is named
+	/// by the words read here.
+	pub fn escape(text: &str, opens: bool) -> String {
+		let mut written = String::with_capacity(text.len());
+		// what makes a line a heading, a quote or an item of a list
+		if opens {
+			let start = text.trim_start();
+			let word = start.split(' ').next().unwrap_or_default();
+			let digits = word.trim_end_matches(['.', ')']);
+			let is_number = digits.len() + 1 == word.len()
+				&& !digits.is_empty()
+				&& digits.chars().all(|digit| digit.is_ascii_digit());
+			let is_mark = matches!(word, "-" | "+")
+				|| word.starts_with('>')
+				|| (!word.is_empty() && word.chars().all(|mark| mark == '#'));
+			if is_mark {
+				written.push('\\');
+			}
+			if is_number {
+				written.push_str(digits);
+				written.push('\\');
+				return written + &Self::escape(&start[digits.len()..], false);
+			}
+		}
+		let mut before = ' ';
+		let mut rest = text.chars().peekable();
+		while let Some(letter) = rest.next() {
+			let next = rest.peek().copied().unwrap_or(' ');
+			let is_marked = match letter {
+				'\\' | '`' => true,
+				'*' => !(before.is_whitespace() && next.is_whitespace()),
+				// within a word it is a letter like any other
+				'_' => !(before.is_alphanumeric() && next.is_alphanumeric()),
+				'~' => before == '~' || next == '~',
+				'<' => next.is_alphabetic() || "/!?".contains(next),
+				// a link needs both, and one alone is only a bracket
+				']' => "([:".contains(next),
+				_ => false,
+			};
+			if is_marked {
+				written.push('\\');
+			}
+			written.push(letter);
+			before = letter;
+		}
+		written
+	}
+
+	pub fn new(tag: &'static str, children: Vec<TextNode>) -> Self {
+		Self::Element {
+			tag,
+			attribute: None,
+			children,
+		}
+	}
+
+	pub fn link(url: SmolStr, children: Vec<TextNode>) -> Self {
+		Self::Element {
+			tag: "a",
+			attribute: Some(("href", url)),
+			children,
+		}
+	}
+
+	fn spawn(self, world: &mut World, parent: Entity) {
+		match self {
+			Self::Text(text) => {
+				world.spawn((ChildOf(parent), Value::Str(text.into())));
+			}
+			Self::Element {
+				tag,
+				attribute,
+				children,
+			} => {
+				let entity =
+					world.spawn((ChildOf(parent), Element::new(tag))).id();
+				if let Some((name, value)) = attribute {
+					world.spawn((
+						AttributeOf::new(entity),
+						Attribute::new(name),
+						Value::Str(value),
+					));
+				}
+				for child in children {
+					child.spawn(world, entity);
+				}
+			}
+		}
+	}
+}
+
+#[cfg(test)]
+mod test {
+	use super::*;
+
+	/// What is written with no mark is read with none, and what would be one
+	/// is told apart.
+	#[beet::test]
+	fn escapes_only_what_is_a_mark() {
+		for (text, opens, escaped) in [
+			("snake_case and 3 * 4", true, "snake_case and 3 * 4"),
+			("2*3*4", true, r"2\*3\*4"),
+			("_not so_", true, r"\_not so\_"),
+			("{{name}} [draft]", true, "{{name}} [draft]"),
+			("[a](b)", true, r"[a\](b)"),
+			("# of cups", true, r"\# of cups"),
+			("#1 of them", true, "#1 of them"),
+			("- one", true, r"\- one"),
+			("- one", false, "- one"),
+			("1. one", true, r"1\. one"),
+			("2026 was", true, "2026 was"),
+			("a < b, <b>", true, r"a < b, \<b>"),
+		] {
+			TextNode::escape(text, opens).as_str().xpect_eq(escaped);
+		}
+	}
+}

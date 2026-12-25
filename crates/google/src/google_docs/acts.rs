@@ -4,9 +4,9 @@
 //! sent again, and its token answers as it was left.
 use super::api::*;
 use super::comments::*;
-use super::draft::*;
 use super::product::*;
 use super::verbs::*;
+use crate::editor::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
@@ -59,7 +59,7 @@ impl GoogleDocsApi {
 		&self,
 		receipts: &CallReceipts,
 		title: String,
-		draft: DocsDraft,
+		draft: EditorDraft,
 		token: CallToken,
 	) -> Reply<GoogleDocWritten> {
 		let (api, reader) = (self.clone(), self.clone());
@@ -101,7 +101,7 @@ impl GoogleDocsApi {
 		document: GoogleDocId,
 		tab: Option<SmolStr>,
 		revision: Option<SmolStr>,
-		draft: DocsDraft,
+		draft: EditorDraft,
 		token: CallToken,
 	) -> Reply<GoogleDocWritten> {
 		let (api, reader) = (self.clone(), self.clone());

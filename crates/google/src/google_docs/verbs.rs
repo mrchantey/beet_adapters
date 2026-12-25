@@ -2,10 +2,9 @@
 //! writing them.
 use super::acts::*;
 use super::api::*;
-use super::draft::*;
-use super::passage::*;
 use super::text::*;
 use super::types::*;
+use crate::editor::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
@@ -283,7 +282,7 @@ pub async fn GoogleDocsSuggest(
 #[serde(deny_unknown_fields)]
 pub struct GoogleDocsReplaceInput {
 	/// Made in order.
-	pub replacements: Vec<GoogleDocsReplacement>,
+	pub replacements: Vec<GoogleReplacement>,
 	/// The id of the one tab to change, every one where left out.
 	#[serde(default)]
 	pub tab: Option<SmolStr>,
@@ -295,20 +294,6 @@ pub struct GoogleDocsReplaceInput {
 	/// out.
 	#[serde(default)]
 	pub token: Option<SmolStr>,
-}
-
-/// Words, and those to stand in their place.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Reflect)]
-#[serde(deny_unknown_fields)]
-pub struct GoogleDocsReplacement {
-	/// The words as they stand, within one paragraph and without Markdown's
-	/// marks, ie `{{name}}`.
-	pub find: String,
-	/// Plain text, a line break in it beginning a paragraph.
-	pub with: String,
-	/// Change every place they are. Left out, they must be in one place alone.
-	#[serde(default)]
-	pub every: bool,
 }
 
 impl GoogleDoc {
@@ -365,9 +350,12 @@ impl GoogleDocsApi {
 
 impl GoogleDocsCreateInput {
 	/// The title it is made under, and what is written in it.
-	async fn read(&self, caller: &AsyncEntity) -> Result<(String, DocsDraft)> {
+	async fn read(
+		&self,
+		caller: &AsyncEntity,
+	) -> Result<(String, EditorDraft)> {
 		let draft =
-			DocsDraft::of(caller, &self.document, self.media_type.clone())
+			EditorDraft::of(caller, &self.document, self.media_type.clone())
 				.await?;
 		let title = self
 			.title
@@ -387,9 +375,9 @@ impl GoogleDocsCreateInput {
 }
 
 impl GoogleDocsAppendInput {
-	async fn read(&self, caller: &AsyncEntity) -> Result<DocsDraft> {
+	async fn read(&self, caller: &AsyncEntity) -> Result<EditorDraft> {
 		let draft =
-			DocsDraft::of(caller, &self.document, self.media_type.clone())
+			EditorDraft::of(caller, &self.document, self.media_type.clone())
 				.await?;
 		if draft.is_empty() {
 			bevybail!("there is nothing to add: the document has no words");
@@ -407,42 +395,12 @@ impl GoogleDocsReplaceInput {
 			GoogleDocId::parse(&Verb::argument(&cx.input, "document")?)?;
 		let (api, receipts) = GoogleDocsApi::with_receipts(&cx.caller).await?;
 		let input = cx.input.body.into_json::<Self>().await?;
-		input.validate()?;
+		GoogleReplacement::validate(&input.replacements)?;
 		let token = GoogleDocsApi::token(input.token.clone());
 		let replaced = api
 			.replace_once(&receipts, document, input, mode, token)
 			.await?;
 		MediaBytes::serialize(MediaType::Json, &replaced)
-	}
-
-	/// Refuse what could change words other than those meant, since each is
-	/// made of the document as the one before leaves it.
-	fn validate(&self) -> Result {
-		if self.replacements.is_empty() {
-			bevybail!("there is nothing to replace: give a replacement");
-		}
-		for (index, replacement) in self.replacements.iter().enumerate() {
-			let GoogleDocsReplacement { find, .. } = replacement;
-			Passages::require(find)?;
-			for earlier in &self.replacements[..index] {
-				if earlier.with.contains(find.as_str()) {
-					bevybail!(
-						"`{find}` is in what a replacement before it writes: \
-						 put it first, or ask for it apart"
-					);
-				}
-				if earlier.find.contains(find.as_str())
-					|| find.contains(&earlier.find)
-				{
-					bevybail!(
-						"`{}` and `{find}` are one within the other: ask for \
-						 them apart",
-						earlier.find
-					);
-				}
-			}
-		}
-		OK
 	}
 
 	async fn describe(
@@ -451,28 +409,9 @@ impl GoogleDocsReplaceInput {
 	) -> Result<String> {
 		let named = GoogleDocsApi::named(&cx.caller, &cx.input).await?;
 		let input = cx.input.body.into_json::<Self>().await?;
-		input.validate()?;
-		let replacements = input
-			.replacements
-			.iter()
-			.map(|GoogleDocsReplacement { find, with, every }| {
-				let every = if *every { "every " } else { "" };
-				format!("{every}`{find}` with `{with}`")
-			})
-			.collect::<Vec<_>>()
-			.join(", ");
+		GoogleReplacement::validate(&input.replacements)?;
+		let replacements = GoogleReplacement::describe(&input.replacements);
 		format!("{verb} in {named}: {replacements}").xok()
-	}
-}
-
-impl GoogleDocsReplacement {
-	/// What Google is given, without what it would take out itself.
-	pub(super) fn replacement(&self) -> String {
-		self.with
-			.replace("\r\n", "\n")
-			.chars()
-			.filter(|letter| !DraftParagraph::is_taken_out(*letter))
-			.collect()
 	}
 }
 

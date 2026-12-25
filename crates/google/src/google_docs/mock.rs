@@ -15,7 +15,7 @@
 //! found by the beginning of any word of it.
 use super::acts::*;
 use super::api::*;
-use super::draft::*;
+use crate::editor::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -1890,7 +1890,7 @@ async fn conforms() {
 			async move {
 				world
 					.with(move |world: &mut World| {
-						DocsDraft::parse(world, &draft(act))
+						EditorDraft::parse(world, &draft(act))
 					})
 					.await
 			}
@@ -1972,7 +1972,7 @@ async fn conforms() {
 							receipts,
 							id(GoogleDocsMock::CUPS),
 							GoogleDocsReplaceInput {
-								replacements: vec![GoogleDocsReplacement {
+								replacements: vec![GoogleReplacement {
 									find: format!("cup {act}."),
 									with: format!("(put {act}.)"),
 									every: false,

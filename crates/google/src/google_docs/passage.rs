@@ -1,5 +1,6 @@
 //! [`Passages`], the words of a document by where they are.
 use super::types::*;
+use crate::editor::*;
 use beet::prelude::*;
 use serde_json::Value as Json;
 use serde_json::json;
@@ -105,7 +106,7 @@ impl Passages {
 	/// and where any of them is part of a change somebody suggested. What
 	/// Google would then replace it does not say.
 	pub fn find(&self, words: &str, may_repeat: bool) -> Result<Vec<Json>> {
-		Self::require(words)?;
+		GoogleReplacement::require_passage(words)?;
 		let places = self
 			.0
 			.iter()
@@ -134,21 +135,17 @@ impl Passages {
 				 to be accepted or rejected first"
 			);
 		}
-		match places.len() {
-			0 => bevybail!(
-				"`{words}` is nowhere in the document: give the words as they \
-				 stand, within one paragraph and without Markdown's marks"
-			),
-			count if count > 1 && !may_repeat => bevybail!(
-				"`{words}` is in {count} places: give more of the words around \
-				 the one meant"
-			),
-			_ => places
-				.into_iter()
-				.map(|(paragraph, offset)| paragraph.range(offset, words.len()))
-				.collect::<Vec<_>>()
-				.xok(),
-		}
+		GoogleReplacement::require_places(
+			words,
+			places.len(),
+			may_repeat,
+			"document",
+		)?;
+		places
+			.into_iter()
+			.map(|(paragraph, offset)| paragraph.range(offset, words.len()))
+			.collect::<Vec<_>>()
+			.xok()
 	}
 
 	/// The range of the one place `words` are.
@@ -157,19 +154,6 @@ impl Passages {
 	/// Errors as [`find`](Self::find) does.
 	pub fn only(&self, words: &str) -> Result<Json> {
 		self.find(words, false)?.remove(0).xok()
-	}
-
-	/// Refuse what is no passage, ie words of two paragraphs.
-	///
-	/// # Errors
-	/// Errors where it is.
-	pub fn require(words: &str) -> Result {
-		if words.trim().is_empty() || words.contains('\n') {
-			bevybail!(
-				"`{words}` is no passage: give some words of one paragraph"
-			);
-		}
-		OK
 	}
 }
 

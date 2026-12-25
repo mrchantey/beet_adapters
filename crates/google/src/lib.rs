@@ -7,6 +7,8 @@ beet::test_main!();
 mod account;
 #[cfg(any(feature = "google_calendar", feature = "google_drive"))]
 mod channel;
+#[cfg(any(feature = "google_docs", feature = "google_slides"))]
+mod editor;
 #[cfg(feature = "gmail")]
 pub mod gmail;
 #[cfg(feature = "google_calendar")]

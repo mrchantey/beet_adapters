@@ -2,6 +2,7 @@
 use super::api::*;
 use super::comments::*;
 use super::verbs::*;
+use crate::editor::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -103,7 +104,10 @@ impl ProductTag for GoogleDocs {
 		mount.own(GoogleDocsApi {
 			read,
 			write,
-			drive,
+			drive: DriveEditor {
+				api: drive,
+				kind: "document",
+			},
 			account: mount.account()?.clone(),
 		});
 
