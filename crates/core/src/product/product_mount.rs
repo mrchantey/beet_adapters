@@ -155,6 +155,30 @@ impl ProductMount {
 		self.transported(ApiClient::new(self.product, base, auth, reader))
 	}
 
+	/// A client handed no credential, for the whole addresses a vendor's replies
+	/// name, each at a host of its own, ie the bucket an upload goes to.
+	///
+	/// A request to an address without TLS, or to none whole, errors.
+	pub fn signed_api(&self, reader: impl ReplyReader) -> Result<ApiClient> {
+		// takes the place of each address's own host
+		let base = Url::parse("https://signed.invalid")?;
+		self.open_api(base, reader)?
+			.with_shaper(Arc::new(|mut shaped: ApiRequest| {
+				Box::pin(async move {
+					let url = shaped.request.url();
+					let host = url
+						.authority()
+						.filter(|_| url.scheme().is_secure())
+						.ok_or_else(|| {
+							bevyhow!("the vendor named no secure address")
+						})?;
+					shaped.base = Url::parse(format!("https://{host}"))?;
+					shaped.xok()
+				})
+			}))
+			.xok()
+	}
+
 	/// A client authorized by a secret beside the account's own, ie the
 	/// app-level token Slack's Socket Mode opens with.
 	pub fn keyed_api(
