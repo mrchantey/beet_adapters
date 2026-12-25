@@ -14,9 +14,8 @@ pub struct MockScene {
 	pub mock: MockTransport,
 }
 
-/// How each load in a scene that ended asked its process to exit, which is the
-/// suite's own process: it would end there, every test yet to run passed over
-/// and the suite taken for a pass.
+/// How each load in a scene that ended asked its process to exit, kept from
+/// that process: it is the suite's own, which would end there and fail.
 #[derive(Default, Resource)]
 struct MockExits(Vec<AppExit>);
 
