@@ -52,20 +52,6 @@ impl MastodonSocial {
 		Self::refused(reason, failure.message.as_str())
 	}
 
-	/// What a post says, a link it embeds being the last of its text, from
-	/// which the server makes its card.
-	fn text(post: &SocialPost) -> Cow<'_, str> {
-		match &post.embed {
-			Some(SocialEmbed::Link(url)) if post.text.trim().is_empty() => {
-				url.to_string().into()
-			}
-			Some(SocialEmbed::Link(url)) => {
-				format!("{}\n\n{url}", post.text.trim_end()).into()
-			}
-			_ => post.text.as_str().into(),
-		}
-	}
-
 	/// Refuse images no server takes together.
 	fn check_images(images: &[SocialImage]) -> Result {
 		if images.len() > Self::MOST_IMAGES {
@@ -208,7 +194,7 @@ impl SocialProvider for MastodonSocial {
 	}
 
 	fn counted<'a>(&self, post: &'a SocialPost) -> Cow<'a, str> {
-		CountedText::of(&Self::text(post)).into()
+		CountedText::of(&post.text_with_link()).into()
 	}
 
 	fn check(&self, post: &SocialPost, time: PublishTime) -> Result {
@@ -257,16 +243,8 @@ impl SocialProvider for MastodonSocial {
 	) -> Reply<PreparedSocialPost> {
 		let this = self.clone();
 		Box::pin(async move {
-			let files = match &post.embed {
-				Some(SocialEmbed::Images(images)) => images
-					.iter()
-					.map(|image| (&image.blob, Some(image.alt_text.as_str())))
-					.collect(),
-				Some(SocialEmbed::Video(blob)) => vec![(blob, None)],
-				Some(SocialEmbed::Link(_)) | None => Vec::new(),
-			};
 			let mut upload_ids = Vec::new();
-			for (blob, description) in files {
+			for (blob, description) in post.files() {
 				let id =
 					this.api.upload(blob, description).await.map_err(
 						|err| Self::explain(err, SocialRefusal::Media),
@@ -294,16 +272,11 @@ impl SocialProvider for MastodonSocial {
 				time,
 				upload_ids,
 			} = prepared;
-			let files = match &post.embed {
-				Some(SocialEmbed::Images(images)) => images.len(),
-				Some(SocialEmbed::Video(_)) => 1,
-				Some(SocialEmbed::Link(_)) | None => 0,
-			};
-			if upload_ids.len() != files {
+			if upload_ids.len() != post.files().len() {
 				bevybail!("a post with files is published once it is prepared");
 			}
 			let new = NewStatus {
-				status: Self::text(&post).into_owned(),
+				status: post.text_with_link().into_owned(),
 				media_ids: upload_ids,
 				visibility: MastodonStatus::PUBLIC,
 				scheduled_at: match time {

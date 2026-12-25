@@ -1,0 +1,18 @@
+<!--
+The posts of an X account as commands. Make an app as `crates/x/README.md`
+says, put its client id below and its client secret in the environment as
+`X_CLIENT` or in the secrets document beside this file, then run it through
+this repo's binary. X bills each call to the app:
+
+    just cli --entry=crates/x/examples/posts.bsx accounts/login garden
+    just cli --entry=crates/x/examples/posts.bsx social/list
+    just cli --entry=crates/x/examples/posts.bsx social/publish --help
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<XAccount bx:ref="garden" name="garden" client_id="YOUR_CLIENT_ID" client_secret="X_CLIENT" secret="GARDEN_X"/>
+	<XPosts account=$entity:garden verbs=["social", "social/publish"]/>
+</Router>
+</CliServer>
