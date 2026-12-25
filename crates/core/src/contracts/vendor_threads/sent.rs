@@ -273,7 +273,7 @@ impl VendorThreadOutbox {
 			Ok(sent) => (sent, None),
 			// what did go is remembered
 			Err(err) => match err.downcast_ref::<VendorThreadError>() {
-				Some(VendorThreadError::PartlySent { sent }) => {
+				Some(VendorThreadError::PartlySent { sent, .. }) => {
 					(sent.clone(), Some(err))
 				}
 				_ => return Err(err),

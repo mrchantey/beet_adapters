@@ -308,6 +308,11 @@ enum ReceiptClaim {
 }
 
 impl CallReceipt {
+	/// Whether an act that ended in `err` may have been done all the same.
+	pub(crate) fn is_unsettled_by(err: &BevyError) -> bool {
+		CallOutcome::of_error(err).is_some()
+	}
+
 	/// Write this row where there is none, in one step.
 	async fn claim(&self, table: &Table<Self>) -> Result<ReceiptClaim> {
 		// a row removed or replaced between the two looks is looked at again
@@ -405,6 +410,9 @@ impl CallOutcome {
 		if let Some(err) = err.downcast_ref::<SharedTablesError>() {
 			return !matches!(err, SharedTablesError::PartlyWritten { .. });
 		}
+		if let Some(err) = err.downcast_ref::<VendorThreadError>() {
+			return !matches!(err, VendorThreadError::PartlySent { .. });
+		}
 		err.is::<Unsupported>()
 			// what stops a page being worked before anything is pressed, one
 			// that follows being `SitePages::unknown`
@@ -421,7 +429,6 @@ impl CallOutcome {
 			|| err.is::<SocialRefused>()
 			|| err.is::<StaffError>()
 			|| err.is::<TaskError>()
-			|| err.is::<VendorThreadError>()
 	}
 }
 
@@ -623,6 +630,18 @@ mod test {
 		CallOutcome::of_error(&AccountingError::HasPayments.into())
 			.is_none()
 			.xpect_true();
+	}
+
+	/// Nor does a send that went in part, whose token would send that part again.
+	#[beet::test]
+	fn a_part_that_went_is_kept() {
+		let sent = vec![VendorPostId::parse("1").unwrap()];
+		let refused = BevyError::from(VendorThreadError::ReplyPeriodOver);
+		CallOutcome::of_error(&refused).xpect_none();
+		CallOutcome::of_error(
+			&VendorThreadError::partly_sent(sent, &refused).into(),
+		)
+		.xpect_some();
 	}
 
 	#[beet::test]

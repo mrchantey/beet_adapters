@@ -270,7 +270,7 @@ impl VendorThreadProvider for InboxThreads {
 							platform.name
 						);
 						return Err(
-							VendorThreadError::PartlySent { sent }.into()
+							VendorThreadError::partly_sent(sent, &err).into()
 						);
 					}
 				}

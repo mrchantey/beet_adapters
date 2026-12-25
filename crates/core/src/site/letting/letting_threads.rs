@@ -89,8 +89,10 @@ impl LettingThreads {
 		let (id, url) = self.url(thread)?;
 		let path = &self.0.pages.thread.path;
 		let work = async |page: Page| {
+			let rows = site.rows_past(&page, &list, before.as_deref()).await?;
+			// last, since a page may become another's as it is read
 			self.0.check_address(&page, path, &id).await?;
-			site.rows_past(&page, &list, before.as_deref()).await
+			rows.xok()
 		};
 		let rows = match &before {
 			Some(_) => site.with_page(url, work).await,
@@ -183,8 +185,8 @@ impl LettingThreads {
 				_ => bevybail!("{} is sent a text and no file", self.id()),
 			}
 		}
-		let text = parts.join("\n\n");
-		if text.trim().is_empty() {
+		let text = Self::typeable(&parts.join("\n\n"));
+		if text.is_empty() {
 			bevybail!("there is nothing to send");
 		}
 		let limit = self.text_limit();
@@ -221,27 +223,18 @@ impl LettingThreads {
 		self.0.check_address(&page, &names.path, &id).await?;
 		// 2. typed, and all of it there before anything is pressed
 		let words = Self::words(&text);
-		let typed = async {
-			self.write_in(&composer, &text).await?;
-			SitePages::typed(&composer).await
-		}
-		.await;
-		if !typed
-			.as_ref()
-			.is_ok_and(|typed| Self::words(typed) == words)
-		{
+		let mut above = String::new();
+		let typed = self.write_in(&composer, &text, &mut above).await;
+		if !matches!(typed, Ok(true)) {
 			// a box may send what it holds as a line of it is begun
-			if text.lines().count() > 1 {
-				let begun = match self.is_begun(&page, &before).await {
-					Ok(true) => {
-						Some(bevyhow!("a part of it was sent as it was typed"))
-					}
-					Ok(false) => None,
-					Err(err) => Some(err),
-				};
-				if let Some(err) = begun {
-					return Err(site.unknown(ACTION, err));
-				}
+			if !above.is_empty()
+				&& self.may_have_gone(&page, &composer, &before, &above).await
+			{
+				// what is left there would be taken for somebody writing
+				Self::clear(&composer).await.ok();
+				let err =
+					bevyhow!("a part of it may have gone as it was typed");
+				return Err(site.unknown(ACTION, err));
 			}
 			Self::clear(&composer).await?;
 			typed?;
@@ -256,9 +249,9 @@ impl LettingThreads {
 		}
 		let ready = async {
 			let send = site.find(&page, &names.send).await?;
-			self.0.check_address(&page, &names.path, &id).await?;
 			// one there all along says nothing of this text
 			let is_refusing = site.shows(&page, &names.refusal).await?;
+			self.0.check_address(&page, &names.path, &id).await?;
 			(send, is_refusing).xok()
 		};
 		let (send, is_refusing) = match ready.await {
@@ -290,19 +283,35 @@ impl LettingThreads {
 		}
 	}
 
-	/// Whether anything of the host's comes to show past `before`.
-	async fn is_begun(&self, page: &Page, before: &[SmolStr]) -> Result<bool> {
+	/// Whether the lines `above` the one being typed may have been sent: they
+	/// left the `composer`, or something of the host's came to show past
+	/// `before`.
+	async fn may_have_gone(
+		&self,
+		page: &Page,
+		composer: &WebElement,
+		before: &[SmolStr],
+		above: &str,
+	) -> bool {
+		let is_held = SitePages::typed(composer).await.is_ok_and(|typed| {
+			Self::words(&typed)
+				.strip_prefix(above)
+				.is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
+		});
+		if !is_held {
+			return true;
+		}
 		let start = Instant::now();
 		loop {
 			let is_last = start.elapsed() >= Self::REFUSED;
 			let names = &self.0.pages.thread.messages;
 			match self.0.site.read_rows(page, names).await {
 				Ok(rows) if !Self::sent_since(&rows, before).is_empty() => {
-					return true.xok();
+					return true;
 				}
-				Ok(_) if is_last => return false.xok(),
+				Ok(_) if is_last => return false,
 				Err(err) if is_last || !BrowserError::is_stale(&err) => {
-					return Err(err);
+					return true;
 				}
 				_ => {}
 			}
@@ -401,19 +410,60 @@ impl LettingThreads {
 	}
 
 	/// Type `text`, a line begun with shift held, since enter alone sends in
-	/// many a box.
-	async fn write_in(&self, composer: &WebElement, text: &str) -> Result {
+	/// many a box. Whether the box holds all of it, looked at after each line
+	/// and each one begun so that nothing follows a part that went, `above`
+	/// being the words above the line it came to.
+	async fn write_in(
+		&self,
+		composer: &WebElement,
+		text: &str,
+		above: &mut String,
+	) -> Result<bool> {
 		composer.click().await?;
-		let mut actions = Vec::new();
+		let provider = composer.page().provider();
+		let holds = async |words: &str| -> Result<bool> {
+			let typed = SitePages::typed(composer).await?;
+			(Self::words(&typed) == words).xok()
+		};
+		let mut written = String::new();
 		for (index, line) in text.lines().enumerate() {
 			if index > 0 {
-				actions.push(InputAction::PressKey(Key::Shift));
-				actions.extend(InputAction::tap(Key::Enter));
-				actions.push(InputAction::ReleaseKey(Key::Shift));
+				*above = Self::words(&written);
+				let mut begin = vec![InputAction::PressKey(Key::Shift)];
+				begin.extend(InputAction::tap(Key::Enter));
+				begin.push(InputAction::ReleaseKey(Key::Shift));
+				provider.input(begin).await?;
+				if !holds(above).await? {
+					return false.xok();
+				}
+				written.push('\n');
 			}
-			actions.extend(InputAction::text(line));
+			provider.input(InputAction::text(line).collect()).await?;
+			written.push_str(line);
+			if !holds(&Self::words(&written)).await? {
+				return false.xok();
+			}
 		}
-		composer.page().provider().input(actions).await
+		true.xok()
+	}
+
+	/// `text` as keys may type it: a tab, which would leave the box, is a space,
+	/// each way to end a line one line's end, and what shows as nothing or is a
+	/// key of WebDriver's own is left out.
+	fn typeable(text: &str) -> String {
+		text.replace("\r\n", "\n")
+			.chars()
+			.filter_map(|char| match char {
+				'\t' => Some(' '),
+				'\n' | '\r' | '\u{b}' | '\u{c}' | '\u{85}' | '\u{2028}'
+				| '\u{2029}' => Some('\n'),
+				'\u{200b}' | '\u{feff}' | '\u{e000}'..='\u{e05f}' => None,
+				char if char.is_control() => None,
+				char => Some(char),
+			})
+			.collect::<String>()
+			.trim()
+			.to_string()
 	}
 
 	async fn clear(composer: &WebElement) -> Result {
@@ -643,6 +693,16 @@ mod test {
 		ids(&[sent("1"), sent("3"), sent("4")]).xpect_eq(vec!["4".to_string()]);
 		// nothing says where these are
 		ids(&[sent("8"), sent("9")]).xpect_empty();
+	}
+
+	/// No key of a text leaves the box it is typed in, or sends it.
+	#[beet::test]
+	fn types_no_other_key() {
+		LettingThreads::typeable("a\tb\r\nc\rd\u{2028}e\u{200b}f\u{7}\u{e007}")
+			.xpect_eq("a b\nc\nd\nef".to_string());
+		// one that joins the parts of a picture is not left out
+		let family = "\u{1f468}\u{200d}\u{1f467}";
+		LettingThreads::typeable(family).xpect_eq(family.to_string());
 	}
 
 	#[beet::test]

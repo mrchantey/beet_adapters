@@ -186,7 +186,9 @@ impl VendorThreads {
 				Err(err) if sent.is_empty() => return Err(err),
 				Err(err) => {
 					warn!("a part of a send to {self:?} failed: {err}");
-					return Err(VendorThreadError::PartlySent { sent }.into());
+					return Err(
+						VendorThreadError::partly_sent(sent, &err).into()
+					);
 				}
 			}
 		}
@@ -318,9 +320,31 @@ pub enum VendorThreadError {
 	/// It goes on under another id, which nothing follows by itself.
 	#[error("this thread goes on as `{to}`")]
 	Moved { to: VendorThreadId },
-	/// These went and the rest did not.
-	#[error("only the first {} parts were sent", sent.len())]
-	PartlySent { sent: Vec<VendorPostId> },
+	/// These went and the rest did not, but for the next of them where it is
+	/// `next_unknown`.
+	#[error(
+		"only the first {} parts were sent{}",
+		sent.len(),
+		match next_unknown {
+			true => ", and whether the next one was is not known",
+			false => "",
+		}
+	)]
+	PartlySent {
+		sent: Vec<VendorPostId>,
+		next_unknown: bool,
+	},
+}
+
+impl VendorThreadError {
+	/// These went, and the next ended in `err`, which may not say whether it
+	/// did.
+	pub fn partly_sent(sent: Vec<VendorPostId>, err: &BevyError) -> Self {
+		Self::PartlySent {
+			sent,
+			next_unknown: CallReceipt::is_unsettled_by(err),
+		}
+	}
 }
 
 /// Splits Markdown so that each part is within a limit.
@@ -530,9 +554,35 @@ mod test {
 			.unwrap_err();
 		matches!(
 			err.downcast_ref::<VendorThreadError>(),
-			Some(VendorThreadError::PartlySent { sent }) if sent.len() == 1
+			Some(VendorThreadError::PartlySent { sent, .. }) if sent.len() == 1
 		)
 		.xpect_true();
+	}
+
+	/// A part nobody can say was sent is not told as one that was not.
+	#[beet::test]
+	fn tells_of_a_part_that_may_have_gone() {
+		let sent = || vec![VendorPostId::parse("1").unwrap()];
+		let failed = |kind| {
+			ApiError {
+				product: "house".into(),
+				action: "send".into(),
+				failure: ApiFailure::new(kind, "no"),
+			}
+			.into()
+		};
+		VendorThreadError::partly_sent(
+			sent(),
+			&failed(ApiFailureKind::OutcomeUnknown),
+		)
+		.to_string()
+		.xpect_contains("the next one was is not known");
+		VendorThreadError::partly_sent(
+			sent(),
+			&failed(ApiFailureKind::Forbidden),
+		)
+		.to_string()
+		.xpect_eq("only the first 1 parts were sent".to_string());
 	}
 
 	#[beet::test]

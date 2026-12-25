@@ -10,6 +10,14 @@
 		return { status: answer.status, body: JSON.parse(await answer.text()) };
 	};
 
+	// another's page in the place of this one, which is not loaded for it
+	const drift = (moment) => {
+		if (held.drift?.moment !== moment) return;
+		history.replaceState(null, "", held.drift.url);
+		(list ?? one("[data-mock-booking]")).innerHTML = held.drift.rows;
+	};
+	setTimeout(() => drift("Loading"), 500);
+
 	// further rows, as the end of what is there is scrolled to
 	let asking = false;
 	let done = !held.further;
@@ -47,9 +55,10 @@
 			const row = hold.firstElementChild;
 			for (const node of [row, ...row.querySelectorAll("*")])
 				if (node.childNodes.length === 1 && node.textContent === "MOCK_TEXT") node.innerText = text;
-			list.append(row);
+			if (!held.isEager) list.append(row);
 			try {
 				const { status, body } = await ask({ "mock-send": "" }, { method: "POST", body: text });
+				if (held.isEager) return void setTimeout(() => list.append(row), 4000);
 				if (status === 200 && held.reloads) return location.reload();
 				if (status === 200) {
 					one("[data-mock-refusal]").innerHTML = body.refusal;
@@ -65,6 +74,7 @@
 			}
 		};
 		one(names.send).addEventListener("click", send);
+		composer.addEventListener("input", () => drift("Typing"));
 		composer.addEventListener("keydown", (event) => {
 			if (event.key !== "Enter" || (event.shiftKey && !held.isEager)) return;
 			event.preventDefault();
@@ -79,6 +89,7 @@
 			hold.insertAdjacentHTML("beforeend", steps[index]);
 			hold.lastElementChild.addEventListener("click", async () => {
 				hold.innerHTML = "";
+				drift("Answering");
 				if (index + 1 < steps.length) return show(index + 1);
 				try {
 					const { body } = await ask({ "mock-answer": answer }, { method: "POST" });

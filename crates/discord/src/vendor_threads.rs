@@ -321,7 +321,7 @@ impl VendorThreadProvider for DiscordThreads {
 					Err(err) => {
 						warn!("a part of a send to {thread} failed: {err}");
 						return Err(
-							VendorThreadError::PartlySent { sent }.into()
+							VendorThreadError::partly_sent(sent, &err).into()
 						);
 					}
 				}

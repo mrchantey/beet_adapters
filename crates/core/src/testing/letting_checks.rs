@@ -202,26 +202,77 @@ impl LettingChecks {
 				.xpect_eq(1);
 			mock.count(Self::THREAD, "Call (hidden) on the day")
 				.xpect_eq(1);
-			// 4. one whose page is loaded again
+			// 4. one with what a box takes for a key and not for a letter
+			send("Bring\tthe key\u{200b}s").await?;
+			mock.count(Self::THREAD, "Bring the keys").xpect_eq(1);
+			// 5. a part of it that went is said to be, though nothing shows it
+			mock.send_eagerly(true);
+			let unknown = send("First\nSecond\nThird").await;
+			Self::kind(unknown).xpect_eq(Some(ApiFailureKind::OutcomeUnknown));
+			mock.count(Self::THREAD, "First").xpect_eq(1);
+			mock.count(Self::THREAD, "Second").xpect_eq(0);
+			// even where the next line begins as the one that went, nothing of
+			// the last being left behind
+			let unknown = send("Yes\nYes please, at noon").await;
+			Self::kind(unknown).xpect_eq(Some(ApiFailureKind::OutcomeUnknown));
+			mock.count(Self::THREAD, "Yes").xpect_eq(1);
+			mock.send_eagerly(false);
+			// 6. one whose page is loaded again
 			mock.reload_once_sent();
 			send("At noon then").await?;
 			mock.count(Self::THREAD, "At noon then").xpect_eq(1);
-			// 5. nothing proves that a part of it was not
-			mock.send_eagerly(true);
-			let unknown = send("First line\n\nSecond line").await;
-			Self::kind(unknown).xpect_eq(Some(ApiFailureKind::OutcomeUnknown));
-			mock.send_eagerly(false);
-			// 6. never beside what somebody was writing
+			// 7. never beside what somebody was writing
 			mock.leave_draft("Dear Mira, about the");
 			let refused = send("See you soon").await;
 			Self::kind(refused).xpect_eq(Some(ApiFailureKind::Conflict));
 			mock.count(Self::THREAD, "See you soon").xpect_eq(0);
-			// 7. nor to whoever the site shows in their place
+			// 8. nor to whoever the site shows in their place
 			mock.leave_draft("");
 			mock.move_thread(Self::THREAD, "t-9");
 			let refused = send("See you soon").await.unwrap_err();
 			refused.to_string().xpect_contains("address of the page");
 			mock.count("t-9", "See you soon").xpect_eq(0);
+			OK
+		})
+		.await
+	}
+
+	/// A page that becomes another guest's is neither read, written in nor
+	/// answered as the one it was.
+	pub async fn drifts(self) -> Result {
+		const MOVED: &str = "address of the page";
+		self.run(async |scene, mock| {
+			let threads = scene.handle::<VendorThreads>().await?;
+			let bookings = scene.handle::<Bookings>().await?;
+			let thread = VendorThreadId::from_parts(&[Self::THREAD])?;
+			let (request, other) =
+				(BookingId::parse("HB05")?, BookingId::parse("HB06")?);
+			// 1. as its messages come
+			mock.drift(MockMoment::Loading, Self::THREAD, "t-9");
+			let read = threads.history(thread.clone(), None).await;
+			read.unwrap_err().to_string().xpect_contains(MOVED);
+			// 2. as it is written in
+			mock.drift(MockMoment::Typing, Self::THREAD, "t-9");
+			let text = "See you soon";
+			threads
+				.send(thread, vec![text.into()], None, CallToken::mint())
+				.await
+				.unwrap_err()
+				.to_string()
+				.xpect_contains(MOVED);
+			mock.count(Self::THREAD, text).xpect_eq(0);
+			mock.count("t-9", text).xpect_eq(0);
+			// 3. as a booking is read
+			mock.drift(MockMoment::Loading, "HB05", "HB06");
+			let read = bookings.get(request.clone()).await;
+			read.unwrap_err().to_string().xpect_contains(MOVED);
+			// 4. between the buttons that answer it
+			mock.drift(MockMoment::Answering, "HB05", "HB06");
+			let answer = bookings.answer(request, RequestAnswer::Accept).await;
+			Self::kind(answer).xpect_eq(Some(ApiFailureKind::OutcomeUnknown));
+			let other = bookings.get(other).await?.unwrap();
+			matches!(other.status, BookingStatus::Requested { .. })
+				.xpect_true();
 			OK
 		})
 		.await
