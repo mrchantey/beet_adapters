@@ -16,7 +16,7 @@ Enable the *Google Docs API* in the project of your OAuth client, and the *Googl
 | `google_docs/list` | lists documents, those last changed first. `--title=Let` keeps those whose title Google matches to it, by the beginning and never the middle of a word |
 | `google_docs/read/<document>` | gives its title, its revision and each tab's text. `--tab` reads one |
 | `google_docs/create` | makes a document of a `title` and the text given, in the root folder of the account's Drive |
-| `google_docs/copy/<document>` | copies one into the folder it is in, its comments left out, under a `--title`. Whoever shares that folder sees the copy, and what is then written in it |
+| `google_docs/copy/<document>` | copies one, its comments left out, under a `--title`, into the folder it is in where the account can find that. Whoever shares the folder sees the copy, and what is then written in it |
 | `google_docs/append/<document>` | writes text after everything in a tab, the first where none is named |
 | `google_docs/replace/<document>` | changes words where they stand, in the format they have |
 | `google_docs/suggest/<document>` | as `replace`, each change a suggestion that somebody then accepts or rejects |

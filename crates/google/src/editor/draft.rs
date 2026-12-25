@@ -1,31 +1,32 @@
-//! [`DocsDraft`], a document read into what can be written to Google Docs.
-use super::text::*;
+//! [`EditorDraft`], a document read into what can be written in an editor.
+use super::text_node::*;
+use super::text_style::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// A document's words by paragraph and table, in order.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub(super) struct DocsDraft {
+pub(crate) struct EditorDraft {
 	/// What its frontmatter names it.
 	pub title: Option<SmolStr>,
 	pub blocks: Vec<DraftBlock>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub(super) enum DraftBlock {
+pub(crate) enum DraftBlock {
 	Paragraph(DraftParagraph),
 	/// Its cells by row, each row as long as the longest.
 	Table(Vec<Vec<DraftParagraph>>),
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub(super) struct DraftParagraph {
+pub(crate) struct DraftParagraph {
 	pub kind: DraftKind,
 	pub runs: Vec<DraftRun>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-pub(super) enum DraftKind {
+pub(crate) enum DraftKind {
 	#[default]
 	Normal,
 	/// From 1 to 6.
@@ -45,20 +46,9 @@ pub(super) enum DraftKind {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub(super) struct DraftRun {
+pub(crate) struct DraftRun {
 	pub text: String,
 	pub mark: DraftMark,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub(super) struct DraftMark {
-	pub is_bold: bool,
-	pub is_italic: bool,
-	pub is_struck: bool,
-	pub is_code: bool,
-	pub is_raised: bool,
-	pub is_lowered: bool,
-	pub link: Option<SmolStr>,
 }
 
 impl DraftParagraph {
@@ -73,13 +63,13 @@ impl DraftParagraph {
 			.runs
 			.last()
 			.and_then(|run| run.text.chars().last())
-			.unwrap_or(TabText::BREAK);
-		let mut is_spaced = matches!(ends, ' ' | TabText::BREAK);
+			.unwrap_or(TextNode::BREAK);
+		let mut is_spaced = matches!(ends, ' ' | TextNode::BREAK);
 		let text = text
 			.chars()
 			.filter(|letter| !Self::is_taken_out(*letter))
 			.filter_map(|letter| match is_flowing && letter.is_whitespace() {
-				true if letter == TabText::BREAK => {
+				true if letter == TextNode::BREAK => {
 					is_spaced = true;
 					letter.xsome()
 				}
@@ -118,6 +108,37 @@ impl DraftParagraph {
 		)
 	}
 
+	/// The most words of a draft shown.
+	const SHOWN: usize = 30;
+
+	/// How many words `paragraphs` have and how they begin.
+	pub fn summary<'a>(
+		paragraphs: impl IntoIterator<Item = &'a DraftParagraph>,
+	) -> String {
+		let words = paragraphs
+			.into_iter()
+			.map(|paragraph| {
+				paragraph
+					.runs
+					.iter()
+					.map(|run| run.text.as_str())
+					.collect::<String>()
+			})
+			.collect::<Vec<_>>()
+			.join(" ");
+		let words = words.split_whitespace().collect::<Vec<_>>();
+		match words.len() {
+			0 => "empty".into(),
+			count if count <= Self::SHOWN => {
+				format!("{count} words: `{}`", words.join(" "))
+			}
+			count => format!(
+				"{count} words beginning `{}`",
+				words[..Self::SHOWN].join(" ")
+			),
+		}
+	}
+
 	/// With no space at the end of its line.
 	fn trimmed(mut self) -> Self {
 		while let Some(run) = self.runs.last_mut() {
@@ -132,7 +153,7 @@ impl DraftParagraph {
 	}
 }
 
-impl DocsDraft {
+impl EditorDraft {
 	/// Read by whichever parser of `world` reads its media type.
 	///
 	/// # Errors
@@ -143,7 +164,7 @@ impl DocsDraft {
 		if !document.attributes("src").is_empty() {
 			bevybail!(
 				"the document shows a picture, or other media, which is not \
-				 written to Google Docs here: leave it out, or give its \
+				 written here: leave it out, or give its \
 				 address as a link"
 			);
 		}
@@ -180,45 +201,6 @@ impl DocsDraft {
 			.with(move |world: &mut World| Self::parse(world, &document))
 			.await
 	}
-
-	/// How long it is and how it begins, for whoever consents to it.
-	pub fn summary(&self) -> String {
-		let words = self
-			.blocks
-			.iter()
-			.flat_map(|block| match block {
-				DraftBlock::Paragraph(paragraph) => {
-					core::slice::from_ref(paragraph).iter().collect::<Vec<_>>()
-				}
-				DraftBlock::Table(rows) => rows.iter().flatten().collect(),
-			})
-			.map(|paragraph| {
-				paragraph
-					.runs
-					.iter()
-					.map(|run| run.text.as_str())
-					.collect::<String>()
-			})
-			.collect::<Vec<_>>()
-			.join(" ");
-		let words = words.split_whitespace().collect::<Vec<_>>();
-		match words.len() {
-			0 => "empty".into(),
-			count if count <= Self::SHOWN => {
-				format!("{count} words: `{}`", words.join(" "))
-			}
-			count => format!(
-				"{count} words beginning `{}`",
-				words[..Self::SHOWN].join(" ")
-			),
-		}
-	}
-
-	/// The most words of it shown.
-	const SHOWN: usize = 30;
-
-	/// Whether it holds nothing to write.
-	pub fn is_empty(&self) -> bool { self.blocks.is_empty() }
 }
 
 /// Reads a tree of elements into blocks.
@@ -287,10 +269,10 @@ impl DraftReader {
 				let is_broken = line
 					.runs
 					.last()
-					.is_some_and(|run| run.text.ends_with(TabText::BREAK));
+					.is_some_and(|run| run.text.ends_with(TextNode::BREAK));
 				if has_words && !is_broken {
 					*line = core::mem::take(line).trimmed();
-					line.push(&TabText::BREAK.to_string(), &default(), false);
+					line.push(&TextNode::BREAK.to_string(), &default(), false);
 				}
 			}
 			_ => self.end_line(),
@@ -397,7 +379,7 @@ impl NodeVisitor for DraftReader {
 		}
 		let tag = view.tag();
 		match tag {
-			"br" => self.push(&TabText::BREAK.to_string()),
+			"br" => self.push(&TextNode::BREAK.to_string()),
 			"input" if view.is_checkbox() => {
 				let is_checked = view.attribute("checked").is_some();
 				self.push(if is_checked { "☑ " } else { "☐ " });

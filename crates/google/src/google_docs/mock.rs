@@ -15,7 +15,8 @@
 //! found by the beginning of any word of it.
 use super::acts::*;
 use super::api::*;
-use super::draft::*;
+use crate::editor::mock::*;
+use crate::editor::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
@@ -116,61 +117,6 @@ enum UnitKind {
 	TableEnd,
 }
 
-struct DocsRefusal(u16, &'static str, String);
-
-type Answered<T = Json> = Result<T, DocsRefusal>;
-
-impl DocsRefusal {
-	fn invalid(message: impl Into<String>) -> Self {
-		Self(400, "INVALID_ARGUMENT", message.into())
-	}
-
-	fn not_found() -> Self {
-		Self(404, "NOT_FOUND", "Requested entity was not found.".into())
-	}
-
-	fn forbidden() -> Self {
-		Self(
-			403,
-			"PERMISSION_DENIED",
-			"The caller does not have permission".into(),
-		)
-	}
-
-	fn body(&self) -> Json {
-		json!({"error": {
-			"code": self.0, "status": self.1, "message": self.2,
-		}})
-	}
-
-	fn respond(&self, body: &Json) -> Response {
-		Response::with_json(body)
-			.unwrap()
-			.with_status(StatusCode::new(self.0))
-	}
-}
-
-/// Refuse a field Google does not know, as it does.
-fn require_known(asked: &Json, known: &[&str]) -> Answered<()> {
-	let fields = asked
-		.as_object()
-		.ok_or_else(|| DocsRefusal::invalid("not an object"))?;
-	match fields.keys().find(|key| !known.contains(&key.as_str())) {
-		Some(key) => Err(DocsRefusal::invalid(format!(
-			"Invalid JSON payload received. Unknown name \"{key}\": Cannot \
-			 find field."
-		))),
-		None => Ok(()),
-	}
-}
-
-fn number(value: &Json) -> Answered<usize> {
-	value
-		.as_u64()
-		.map(|number| number as usize)
-		.ok_or_else(|| DocsRefusal::invalid("not a number"))
-}
-
 impl Unit {
 	fn new(kind: UnitKind) -> Self {
 		Self {
@@ -209,7 +155,7 @@ impl MockSegment {
 	/// The paragraph holding `index`, its end within it.
 	fn paragraph(&self, index: usize) -> Answered<Range<usize>> {
 		if !self.units.get(index).is_some_and(Unit::is_inline) {
-			return Err(DocsRefusal::invalid(format!(
+			return Err(GoogleRefusal::invalid(format!(
 				"Index {index} must be inside the bounds of an existing \
 				 paragraph."
 			)));
@@ -483,7 +429,7 @@ impl MockTab {
 		self.segments
 			.iter_mut()
 			.find(|segment| segment.id == id)
-			.ok_or_else(|| DocsRefusal::invalid("no such segment"))
+			.ok_or_else(|| GoogleRefusal::invalid("no such segment"))
 	}
 
 	/// `DocumentTab`.
@@ -541,7 +487,7 @@ impl MockDocument {
 			Some("SUGGESTIONS_INLINE" | "PREVIEW_SUGGESTIONS_ACCEPTED")
 				if self.access == MockAccess::View =>
 			{
-				return Err(DocsRefusal::forbidden());
+				return Err(GoogleRefusal::forbidden());
 			}
 			Some("SUGGESTIONS_INLINE") => "SUGGESTIONS_INLINE",
 			Some("PREVIEW_SUGGESTIONS_ACCEPTED") => {
@@ -550,7 +496,7 @@ impl MockDocument {
 			Some("PREVIEW_WITHOUT_SUGGESTIONS") => {
 				"PREVIEW_WITHOUT_SUGGESTIONS"
 			}
-			Some(mode) => return Err(DocsRefusal::invalid(mode)),
+			Some(mode) => return Err(GoogleRefusal::invalid(mode)),
 		};
 		// 2. "Comments are only returned if suggestions are returned inline"
 		let fields = param("fields");
@@ -562,11 +508,11 @@ impl MockDocument {
 			None | Some("COMMENTS_VIEW_MODE_OMITTED") => false,
 			Some("COMMENTS_VIEW_MODE_INCLUDED") => {
 				if suggestions != "SUGGESTIONS_INLINE" || !has_tabs {
-					return Err(DocsRefusal::invalid("comments_view_mode"));
+					return Err(GoogleRefusal::invalid("comments_view_mode"));
 				}
 				true
 			}
-			Some(mode) => return Err(DocsRefusal::invalid(mode)),
+			Some(mode) => return Err(GoogleRefusal::invalid(mode)),
 		};
 		// 3. its tabs, one within another
 		let hidden = match suggestions {
@@ -646,7 +592,7 @@ impl MockDocument {
 				.iter_mut()
 				.find(|tab| tab.id == id)
 				.ok_or_else(|| {
-					DocsRefusal::invalid(format!("No tab with id: {id}"))
+					GoogleRefusal::invalid(format!("No tab with id: {id}"))
 				}),
 		}
 	}
@@ -667,7 +613,7 @@ impl MockDocument {
 		let tab = self.tab(&range["tabId"])?;
 		let segment = tab.segment(&range["segmentId"])?;
 		if start >= end || end > segment.units.len() {
-			return Err(DocsRefusal::invalid(format!(
+			return Err(GoogleRefusal::invalid(format!(
 				"The range {start}..{end} is empty or outside the segment"
 			)));
 		}
@@ -687,7 +633,7 @@ impl MockDocument {
 			.as_str()
 			.filter(|fields| !fields.is_empty())
 			.ok_or_else(|| {
-				DocsRefusal::invalid("At least one field must be specified.")
+				GoogleRefusal::invalid("At least one field must be specified.")
 			})?;
 		let fields = match fields {
 			"*" => known.to_vec(),
@@ -705,7 +651,7 @@ impl MockDocument {
 			.into_iter()
 			.map(|field| {
 				if !known.contains(&field) {
-					return Err(DocsRefusal::invalid(format!(
+					return Err(GoogleRefusal::invalid(format!(
 						"Invalid field: {field}"
 					)));
 				}
@@ -751,7 +697,7 @@ impl MockDocument {
 				let rows = number(&asked["rows"])?;
 				let columns = number(&asked["columns"])?;
 				if rows == 0 || columns == 0 {
-					return Err(DocsRefusal::invalid("an empty table"));
+					return Err(GoogleRefusal::invalid("an empty table"));
 				}
 				let segment = self
 					.tab(&location["tabId"])?
@@ -858,7 +804,7 @@ impl MockDocument {
 				for paragraph in segment.paragraphs(range) {
 					// "paragraphs in unsupported regions, including `Table`"
 					if breaks && segment.is_in_table(paragraph.start) {
-						return Err(DocsRefusal::invalid("pageBreakBefore"));
+						return Err(GoogleRefusal::invalid("pageBreakBefore"));
 					}
 					Self::restyle(segment.end_mut(&paragraph).0, &styled);
 				}
@@ -888,7 +834,7 @@ impl MockDocument {
 					Some("NUMBERED_DECIMAL_ALPHA_ROMAN") => {
 						"NUMBERED_DECIMAL_ALPHA_ROMAN"
 					}
-					_ => return Err(DocsRefusal::invalid("bulletPreset")),
+					_ => return Err(GoogleRefusal::invalid("bulletPreset")),
 				};
 				let (tab, id, range) = self.range(&asked["range"])?;
 				// 1. of the list just before, where that is of the same preset
@@ -934,7 +880,7 @@ impl MockDocument {
 				let words = found["text"]
 					.as_str()
 					.filter(|words| !words.is_empty())
-					.ok_or_else(|| DocsRefusal::invalid("no text"))?;
+					.ok_or_else(|| GoogleRefusal::invalid("no text"))?;
 				let with = asked["replaceText"].as_str().unwrap();
 				if let Some(ids) = asked["tabsCriteria"]["tabIds"].as_array() {
 					for id in ids {
@@ -1015,7 +961,7 @@ impl MockDocument {
 					.threads
 					.iter_mut()
 					.find(|thread| thread["commentId"] == asked["commentId"])
-					.ok_or_else(|| DocsRefusal::invalid("no such comment"))?;
+					.ok_or_else(|| GoogleRefusal::invalid("no such comment"))?;
 				*made += 1;
 				let mut reply = GoogleDocsMock::post(*made, &text);
 				match post["commentAction"].as_str() {
@@ -1023,7 +969,7 @@ impl MockDocument {
 						thread["status"] = "RESOLVED".into();
 						reply["commentAction"] = "RESOLVE".into();
 					}
-					Some(action) => return Err(DocsRefusal::invalid(action)),
+					Some(action) => return Err(GoogleRefusal::invalid(action)),
 					None => {}
 				}
 				if thread.get("replies").is_none() {
@@ -1035,7 +981,7 @@ impl MockDocument {
 					.push(reply.clone());
 				Ok(json!({ "addCommentReply": { "post": reply } }))
 			}
-			name => Err(DocsRefusal::invalid(format!(
+			name => Err(GoogleRefusal::invalid(format!(
 				"Invalid JSON payload received. Unknown name \"{name}\""
 			))),
 		}
@@ -1046,7 +992,7 @@ impl MockDocument {
 		text.as_str()
 			.filter(|text| (1..=2_048).contains(&text.len()))
 			.map(ToString::to_string)
-			.ok_or_else(|| DocsRefusal::invalid("content"))
+			.ok_or_else(|| GoogleRefusal::invalid("content"))
 	}
 
 	/// The text of a tab, a line for each paragraph and nothing of a table but
@@ -1393,7 +1339,7 @@ impl GoogleDocsMock {
 		let param = |name: &str| parts.get_param(name).map(ToString::to_string);
 		let body = || {
 			serde_json::from_str::<Json>(body)
-				.map_err(|err| DocsRefusal::invalid(err.to_string()))
+				.map_err(|err| GoogleRefusal::invalid(err.to_string()))
 		};
 		let known = |known: &[&str]| {
 			for param in parts.params().iter() {
@@ -1418,7 +1364,7 @@ impl GoogleDocsMock {
 			}
 			(["v1", "documents", id], true) => {
 				let Some(id) = id.strip_suffix(":batchUpdate") else {
-					return Err(DocsRefusal::not_found());
+					return Err(GoogleRefusal::not_found());
 				};
 				self.shelf().write(id, &body()?)
 			}
@@ -1439,20 +1385,17 @@ impl GoogleDocsMock {
 				assert_eq!(param("copyComments").as_deref(), Some("false"));
 				self.shelf().copy(id, &body()?)
 			}
-			_ => Err(DocsRefusal::not_found()),
+			_ => Err(GoogleRefusal::not_found()),
 		}
 	}
 }
 
 impl Shelf {
-	/// Items on a page, however many more are asked for.
-	const PAGE: usize = 3;
-
 	fn find(&mut self, id: &str) -> Answered<&mut MockDocument> {
 		self.documents
 			.iter_mut()
 			.find(|document| document.id == id && document.is_document)
-			.ok_or_else(DocsRefusal::not_found)
+			.ok_or_else(GoogleRefusal::not_found)
 	}
 
 	/// "Creates a blank document using the title given in the request. Other
@@ -1486,7 +1429,7 @@ impl Shelf {
 		let replaces_none = self.replaces_none;
 		self.writes += 1;
 		if self.refuses {
-			return Err(DocsRefusal::invalid("Invalid requests[0]"));
+			return Err(GoogleRefusal::invalid("Invalid requests[0]"));
 		}
 		let mut made = self.made;
 		let document = self.find(id)?;
@@ -1499,7 +1442,7 @@ impl Shelf {
 			.as_array()
 			.filter(|requests| !requests.is_empty())
 			.ok_or_else(|| {
-				DocsRefusal::invalid("Must specify at least one request.")
+				GoogleRefusal::invalid("Must specify at least one request.")
 			})?
 			.iter()
 			.map(|request| {
@@ -1519,19 +1462,19 @@ impl Shelf {
 			MockAccess::View => false,
 		};
 		if !is_allowed {
-			return Err(DocsRefusal::forbidden());
+			return Err(GoogleRefusal::forbidden());
 		}
 		if let Some(required) = control["requiredRevisionId"].as_str()
 			&& required != document.revision()
 		{
-			return Err(DocsRefusal::invalid(
+			return Err(GoogleRefusal::invalid(
 				"The required revision ID does not match the latest revision.",
 			));
 		}
 		let is_suggested = match control["writeMode"].as_str() {
 			None | Some("EDIT") => false,
 			Some("SUGGEST") => true,
-			Some(mode) => return Err(DocsRefusal::invalid(mode)),
+			Some(mode) => return Err(GoogleRefusal::invalid(mode)),
 		};
 		// 2. in order, all of them or none
 		let mut changed = document.clone();
@@ -1583,75 +1526,18 @@ impl Shelf {
 		Ok(answer)
 	}
 
-	/// By the words of a query this asks alone
-	/// (<https://developers.google.com/workspace/drive/api/guides/ref-search-terms>).
 	fn list(&self, param: impl Fn(&str) -> Option<String>) -> Answered {
-		let asked = param("q").unwrap_or_default();
-		let terms = asked.split(" and ").collect::<Vec<_>>();
-		let mut is_document = false;
-		let mut is_kept = false;
-		let mut title = None;
-		for term in terms {
-			match term {
-				"mimeType = 'application/vnd.google-apps.document'" => {
-					is_document = true
-				}
-				"trashed = false" => is_kept = true,
-				term => {
-					let quoted = term
-						.strip_prefix("name contains '")
-						.and_then(|term| term.strip_suffix('\''))
-						.ok_or_else(|| DocsRefusal::invalid("Invalid Value"))?;
-					// "escape single quotes in queries with \'"
-					let bare = quoted.replace("\\\\", "").replace("\\'", "");
-					if bare.contains('\'') || bare.contains('\\') {
-						return Err(DocsRefusal::invalid("Invalid Value"));
-					}
-					title = Some(
-						quoted
-							.replace("\\'", "'")
-							.replace("\\\\", "\\")
-							.to_lowercase(),
-					);
-				}
-			}
-		}
 		let files = self
 			.documents
 			.iter()
-			.filter(|document| {
-				(!is_document || document.is_document)
-					&& (!is_kept || !document.is_trashed)
-			})
-			// "only performs prefix matching"
-			.filter(|document| {
-				let held = document.title.to_lowercase();
-				title.as_ref().is_none_or(|title| {
-					held.starts_with(title.as_str())
-						|| held.contains(&format!(" {title}"))
-				})
-			})
-			.map(|document| {
-				json!({
-					"id": document.id,
-					"name": document.title,
-					"modifiedTime": "2026-12-24T09:00:00.000Z",
-				})
+			.map(|document| MockDriveFile {
+				id: document.id.clone(),
+				title: document.title.clone(),
+				is_editor: document.is_document,
+				is_trashed: document.is_trashed,
 			})
 			.collect::<Vec<_>>();
-		let from = match param("pageToken") {
-			Some(token) => token
-				.strip_prefix("page-")
-				.and_then(|from| from.parse::<usize>().ok())
-				.ok_or_else(|| DocsRefusal::invalid("Invalid Value"))?,
-			None => 0,
-		};
-		let to = (from + Self::PAGE).min(files.len());
-		let mut page = json!({ "files": files[from..to] });
-		if to < files.len() {
-			page["nextPageToken"] = format!("page-{to}").into();
-		}
-		Ok(page)
+		MockDriveFile::list(&files, "document", param)
 	}
 
 	fn copy(&mut self, id: &str, asked: &Json) -> Answered {
@@ -1661,7 +1547,7 @@ impl Shelf {
 			.iter()
 			.find(|document| document.id == id)
 			.cloned()
-			.ok_or_else(DocsRefusal::not_found)?;
+			.ok_or_else(GoogleRefusal::not_found)?;
 		self.made += 1;
 		let copy = MockDocument {
 			id: format!("1Made{}", self.made),
@@ -1704,60 +1590,13 @@ impl VendorMock for GoogleDocsMock {
 		})
 	}
 
-	/// By <https://developers.google.com/workspace/docs/api/limits>, which
-	/// names no time to wait, so `retry-after` stands in for one.
+	/// By <https://developers.google.com/workspace/docs/api/limits>.
 	fn refuse(
 		&self,
 		_request: &Request,
 		refusal: MockRefusal,
 	) -> Option<Response> {
-		let refused = |code: u16, status: &'static str, message: &str| {
-			DocsRefusal(code, status, message.to_string())
-		};
-		let refused = match refusal {
-			MockRefusal::LapsedToken => refused(
-				401,
-				"UNAUTHENTICATED",
-				"Request had invalid authentication credentials.",
-			),
-			MockRefusal::RefusedScope => refused(
-				403,
-				"PERMISSION_DENIED",
-				"Request had insufficient authentication scopes.",
-			),
-			MockRefusal::Forbidden => DocsRefusal::forbidden(),
-			MockRefusal::Throttled { .. } => refused(
-				429,
-				"RESOURCE_EXHAUSTED",
-				"Quota exceeded for quota metric 'Read requests'",
-			),
-			MockRefusal::NotFound => DocsRefusal::not_found(),
-			MockRefusal::Unavailable => refused(
-				503,
-				"UNAVAILABLE",
-				"The service is currently unavailable.",
-			),
-			MockRefusal::QuotaSpent | MockRefusal::CursorExpired => {
-				return None;
-			}
-		};
-		let mut body = refused.body();
-		if refusal == MockRefusal::RefusedScope {
-			body["error"]["details"] = json!([{
-				"@type": "type.googleapis.com/google.rpc.ErrorInfo",
-				"reason": "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
-				"domain": "googleapis.com",
-			}]);
-		}
-		let response = refused.respond(&body);
-		match refusal {
-			MockRefusal::Throttled { wait } => response.with_header(
-				"retry-after",
-				&wait.as_secs_f64().ceil().to_string(),
-			),
-			_ => response,
-		}
-		.xsome()
+		GoogleRefusal::respond_as(refusal)
 	}
 
 	/// It has no feed.
@@ -1788,36 +1627,6 @@ async fn with_scene<Fut>(
 		.run(scene, test)
 		.await
 		.unwrap();
-}
-
-/// Ask the scene's router, as its owner does.
-fn ask(scene: &MockScene, request: Request) -> Reply<Json> {
-	let world = scene.world();
-	Box::pin(async move {
-		let router = world
-			.with_state::<Query<Entity, With<Router>>, _>(|routers| {
-				routers.iter().next()
-			})
-			.await
-			.ok_or_else(|| bevyhow!("the scene has no router"))?;
-		world
-			.entity(router)
-			.exchange(request)
-			.await
-			.into_result()
-			.await?
-			.json()
-			.await
-	})
-}
-
-fn post(path: &str, body: Json) -> Request {
-	Request::post(path).with_json_body(&body).unwrap()
-}
-
-/// What the answer to a refused `request` says.
-async fn refusal(scene: &MockScene, request: Request) -> String {
-	ask(scene, request).await.unwrap_err().to_string()
 }
 
 fn id(id: &str) -> GoogleDocId { GoogleDocId::parse(id).unwrap() }
@@ -1890,7 +1699,7 @@ async fn conforms() {
 			async move {
 				world
 					.with(move |world: &mut World| {
-						DocsDraft::parse(world, &draft(act))
+						EditorDraft::parse(world, &draft(act))
 					})
 					.await
 			}
@@ -1972,7 +1781,7 @@ async fn conforms() {
 							receipts,
 							id(GoogleDocsMock::CUPS),
 							GoogleDocsReplaceInput {
-								replacements: vec![GoogleDocsReplacement {
+								replacements: vec![GoogleReplacement {
 									find: format!("cup {act}."),
 									with: format!("(put {act}.)"),
 									every: false,
@@ -2438,6 +2247,13 @@ async fn refuses_a_replacement() {
 				]),
 				"one within the other",
 			),
+			(
+				json!([
+					{ "find": "your cups", "with": "they" },
+					{ "find": "cups are", "with": "mugs were" },
+				]),
+				"`cups are` changes where it is",
+			),
 		] {
 			refusal(
 				&scene,
@@ -2764,8 +2580,8 @@ async fn shows_what_it_would_do() {
 		)
 		.await?
 		.xpect_eq(format!(
-			"a copy called `Letter to Robin` of {named}, in its folder and \
-			 seen by whoever shares that"
+			"a copy called `Letter to Robin` of {named}, in its folder where \
+			 the account can find that, and seen by whoever shares it"
 		));
 		tag.call_detached(
 			GoogleDocsAppend::describe.into_action(),

@@ -2,7 +2,6 @@
 mod acts;
 mod api;
 mod comments;
-mod draft;
 #[cfg(test)]
 mod mock;
 mod passage;
@@ -11,6 +10,7 @@ mod text;
 mod types;
 mod verbs;
 mod write;
+pub use crate::editor::GoogleReplacement;
 pub use comments::*;
 pub use product::*;
 pub use verbs::*;

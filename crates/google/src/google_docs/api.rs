@@ -1,12 +1,12 @@
 //! [`GoogleDocsApi`], every request the adapter makes.
 use super::acts::*;
 use super::comments::*;
-use super::draft::*;
 use super::passage::*;
 use super::product::*;
 use super::types::*;
 use super::verbs::*;
 use super::write::*;
+use crate::editor::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 use serde_json::Value as Json;
@@ -20,14 +20,11 @@ pub(super) struct GoogleDocsApi {
 	/// The same, held to what one person may write.
 	pub write: ApiClient,
 	/// `www.googleapis.com`, whose Drive api alone lists and copies.
-	pub drive: ApiClient,
+	pub drive: DriveEditor,
 	pub account: VendorAccount,
 }
 
 impl GoogleDocsApi {
-	/// How often a write is made again of a document that moved on meanwhile.
-	const TRIES: usize = 3;
-
 	/// The path of a document.
 	fn path(document: &GoogleDocId) -> Url {
 		Url::coerce("v1/documents").push(document.as_str())
@@ -109,52 +106,28 @@ impl GoogleDocsApi {
 		title: Option<&str>,
 		page: Option<PageCursor>,
 	) -> Result<Paged<GoogleDocEntry>> {
-		let mut query = "mimeType = 'application/vnd.google-apps.document' \
-			and trashed = false"
-			.to_string();
-		if let Some(title) = title {
-			let title = title.replace('\\', "\\\\").replace('\'', "\\'");
-			query.push_str(&format!(" and name contains '{title}'"));
-		}
-		let mut request = Request::get("drive/v3/files")
-			.with_param("q", &query)
-			.with_param("orderBy", "modifiedTime desc")
-			.with_param("pageSize", "100")
-			.with_param("fields", "nextPageToken,files(id,name,modifiedTime)")
-			.with_param("supportsAllDrives", "true")
-			.with_param("includeItemsFromAllDrives", "true");
-		if let Some(page) = &page {
-			request = request.with_param("pageToken", page.as_str());
-		}
-		let found = self
-			.drive
-			.send("list documents", request, Resend::Safe)
-			.await?
-			.json::<WireFiles>()?;
+		let (files, next) = self.drive.list(title, page).await?;
 		Paged {
-			items: found
-				.files
+			items: files
 				.into_iter()
 				.map(|file| {
 					let id = GoogleDocId::parse(&file.id)?;
 					GoogleDocEntry {
 						url: id.url(),
 						id,
+						modified: file.modified(),
 						title: file.name,
-						modified: file
-							.modified_time
-							.as_deref()
-							.and_then(Timestamp::parse_rfc3339),
 					}
 					.xok()
 				})
 				.collect::<Result<_>>()?,
-			next: found.next_page_token.map(PageCursor::new),
+			next,
 		}
 		.xok()
 	}
 
-	/// Copy a document into the folder it is in, and none of its comments
+	/// Copy a document into the folder it is in, where the account can find
+	/// that, and none of its comments
 	/// ([files.copy](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/copy)).
 	pub async fn copy(
 		&self,
@@ -163,21 +136,7 @@ impl GoogleDocsApi {
 	) -> Result<GoogleDocWritten> {
 		// anything of Drive would be copied by its id
 		self.heading(document).await?;
-		let path = Url::coerce("drive/v3/files")
-			.push(document.as_str())
-			.push("copy")
-			.with_param("supportsAllDrives", "true")
-			.with_param("copyComments", "false")
-			.with_param("fields", "id,name");
-		let request =
-			Request::post(path).with_json_body(&json!({ "name": title }))?;
-		let made = self
-			.drive
-			.send("copy document", request, Resend::Once {
-				look: "look for the copy by its title",
-			})
-			.await?
-			.json::<WireFile>()?;
+		let made = self.drive.copy(document.as_str(), title).await?;
 		let id = GoogleDocId::parse(&made.id)?;
 		GoogleDocWritten {
 			url: id.url(),
@@ -193,7 +152,7 @@ impl GoogleDocsApi {
 	pub async fn create(
 		&self,
 		title: &str,
-		draft: &DocsDraft,
+		draft: &EditorDraft,
 	) -> Result<GoogleDocWritten> {
 		// anything but its title would be ignored
 		let request = Request::post("v1/documents")
@@ -235,9 +194,10 @@ impl GoogleDocsApi {
 		document: &GoogleDocId,
 		tab: Option<&str>,
 		revision: Option<&str>,
-		draft: &DocsDraft,
+		draft: &EditorDraft,
 	) -> Result<GoogleDocWritten> {
-		let mut tries = 1;
+		let mut tries =
+			WriteTries::new(GoogleDocs::ID, document.as_str(), revision);
 		loop {
 			let opened = self.open_at(document, revision).await?;
 			match self.append_to(document, &opened, tab, draft).await {
@@ -251,7 +211,12 @@ impl GoogleDocsApi {
 					.xok();
 				}
 				Err(err) => {
-					self.or_moved(document, &opened, revision, &mut tries, err)
+					tries
+						.or_moved(
+							opened.revision_id.as_ref(),
+							err,
+							self.revision(document),
+						)
 						.await?
 				}
 			}
@@ -269,7 +234,7 @@ impl GoogleDocsApi {
 		document: &GoogleDocId,
 		opened: &WireDocument,
 		tab: Option<&str>,
-		draft: &DocsDraft,
+		draft: &EditorDraft,
 	) -> Result<Option<SmolStr>> {
 		let batches = DocsWriter::append(opened.tab(tab)?, &draft.blocks)?;
 		let mut revision = opened.revision_id.clone();
@@ -316,7 +281,8 @@ impl GoogleDocsApi {
 	) -> Result<GoogleDocReplaced> {
 		let tab = input.tab.as_deref();
 		let revision = input.revision.as_deref();
-		let mut tries = 1;
+		let mut tries =
+			WriteTries::new(GoogleDocs::ID, document.as_str(), revision);
 		loop {
 			// 1. each is where it is said to be, before anything is sent
 			let opened = match mode {
@@ -324,10 +290,10 @@ impl GoogleDocsApi {
 				ReplaceMode::Suggest => self.open(document).await?.at(revision),
 			};
 			let passages = Passages::new(&opened, tab)?;
-			for GoogleDocsReplacement { find, every, .. } in &input.replacements
-			{
+			for GoogleReplacement { find, every, .. } in &input.replacements {
 				passages.find(find, *every)?;
 			}
+			passages.require_apart(&input.replacements)?;
 			// 2. all of them or none
 			let requests = input
 				.replacements
@@ -339,7 +305,7 @@ impl GoogleDocsApi {
 							"matchCase": true,
 							"searchByRegex": false,
 						},
-						"replaceText": replacement.replacement(),
+						"replaceText": replacement.text(),
 					});
 					// every tab, where none is named
 					if let Some(tab) = tab {
@@ -360,7 +326,12 @@ impl GoogleDocsApi {
 			let written = match written {
 				Ok(written) => written,
 				Err(err) => {
-					self.or_moved(document, &opened, revision, &mut tries, err)
+					tries
+						.or_moved(
+							opened.revision_id.as_ref(),
+							err,
+							self.revision(document),
+						)
 						.await?;
 					continue;
 				}
@@ -371,21 +342,14 @@ impl GoogleDocsApi {
 				.iter()
 				.map(|reply| reply.replace_all_text.occurrences_changed)
 				.collect::<Vec<_>>();
-			let missed = input
-				.replacements
-				.iter()
-				.enumerate()
-				.filter(|(index, _)| {
-					replaced.get(*index).copied().unwrap_or_default() == 0
-				})
-				.map(|(_, replacement)| format!("`{}`", replacement.find))
-				.collect::<Vec<_>>();
-			if !missed.is_empty() {
+			if let Some(missed) =
+				GoogleReplacement::missed(&input.replacements, &replaced)
+			{
 				return Err(Self::in_part(
 					format!(
 						"Google replaced nothing for {}, and whatever else was \
 						 asked for is done",
-						missed.join(", ")
+						missed
 					),
 					&"it counts none",
 				));
@@ -430,7 +394,8 @@ impl GoogleDocsApi {
 			.xok();
 		}
 		let on = input.on.as_deref().unwrap_or_default();
-		let mut tries = 1;
+		let mut tries =
+			WriteTries::new(GoogleDocs::ID, document.as_str(), None);
 		loop {
 			let opened = self.open(document).await?;
 			let range =
@@ -459,7 +424,12 @@ impl GoogleDocsApi {
 					.xok();
 				}
 				Err(err) => {
-					self.or_moved(document, &opened, None, &mut tries, err)
+					tries
+						.or_moved(
+							opened.revision_id.as_ref(),
+							err,
+							self.revision(document),
+						)
 						.await?
 				}
 			}
@@ -526,41 +496,12 @@ impl GoogleDocsApi {
 		opened.at(revision).xok()
 	}
 
-	/// Go on where a write was refused because the document moved on from
-	/// `opened`, which Google answers as it does a request that is wrong.
-	///
-	/// # Errors
-	/// Errors with `err` where it was not, or has been tried enough, and with
-	/// [`ApiFailureKind::Conflict`] where the caller named the revision.
-	async fn or_moved(
+	/// The revision it is at.
+	async fn revision(
 		&self,
 		document: &GoogleDocId,
-		opened: &WireDocument,
-		named: Option<&str>,
-		tries: &mut usize,
-		err: BevyError,
-	) -> Result {
-		// told by its status, a reply that does not read being of a write done
-		let is_refused = err
-			.downcast_ref::<ApiError>()
-			.is_some_and(|err| err.failure.status == 400);
-		if !is_refused || *tries >= Self::TRIES {
-			return Err(err);
-		}
-		*tries += 1;
-		match self.heading(document).await {
-			Ok(now) if now.revision_id == opened.revision_id => Err(err),
-			Ok(_) if named.is_some() => Err(Self::error(
-				"write document",
-				ApiFailureKind::Conflict,
-				format!(
-					"`{document}` changed since that revision, or it is over \
-					 a day old: read it again"
-				),
-			)),
-			Ok(_) => OK,
-			Err(_) => Err(err),
-		}
+	) -> Result<Option<SmolStr>> {
+		self.heading(document).await?.revision_id.xok()
 	}
 
 	/// The error of an act done in part, which asking again would do twice.
