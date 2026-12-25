@@ -129,7 +129,7 @@ pub struct GroupMember {
 
 /// How one address stands in a group once an act was asked for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct GroupStanding {
+pub struct GoogleGroupsStanding {
 	/// The group's id.
 	pub group: SmolStr,
 	pub address: SmolStr,

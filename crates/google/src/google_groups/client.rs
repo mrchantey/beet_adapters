@@ -300,7 +300,7 @@ impl GoogleGroupsClient {
 		&self,
 		group: &str,
 		member: &str,
-	) -> Result<GroupStanding> {
+	) -> Result<GoogleGroupsStanding> {
 		let address = Self::parse_address(member)?;
 		// one named by its id is only known to be there by reading it
 		let group = self.group(group).await?.id;
@@ -308,7 +308,7 @@ impl GoogleGroupsClient {
 			.membership(&group, &address)
 			.await?
 			.map(|(_, held)| GroupMember::from(held).role);
-		GroupStanding {
+		GoogleGroupsStanding {
 			group,
 			address,
 			role,
@@ -323,8 +323,8 @@ impl GoogleGroupsClient {
 		&self,
 		action: &'static str,
 		request: Request,
-		wanted: GroupStanding,
-	) -> Result<GroupStanding> {
+		wanted: GoogleGroupsStanding,
+	) -> Result<GoogleGroupsStanding> {
 		// lands on the same whoever sent it and however often
 		let answer = async {
 			self.api
@@ -334,7 +334,7 @@ impl GoogleGroupsClient {
 		};
 		let err = match answer.await {
 			Ok(written) => {
-				return GroupStanding {
+				return GoogleGroupsStanding {
 					is_pending: written.is_pending(),
 					..wanted
 				}
@@ -362,7 +362,7 @@ impl GoogleGroupsClient {
 		group: &str,
 		member: &str,
 		role: Option<GroupRole>,
-	) -> Result<GroupStanding> {
+	) -> Result<GoogleGroupsStanding> {
 		let held = self.standing(group, member).await?;
 		match (held.role, role) {
 			(Some(held_role), Some(role)) if held_role != role => bevybail!(
@@ -386,7 +386,7 @@ impl GoogleGroupsClient {
 				"preferredMemberKey": { "id": held.address },
 				"roles": roles,
 			}))?;
-		self.settle("add member", request, GroupStanding {
+		self.settle("add member", request, GoogleGroupsStanding {
 			role: Some(role),
 			..held
 		})
@@ -403,7 +403,7 @@ impl GoogleGroupsClient {
 		group: &str,
 		member: &str,
 		role: GroupRole,
-	) -> Result<GroupStanding> {
+	) -> Result<GoogleGroupsStanding> {
 		// 1. what they are now
 		let address = Self::parse_address(member)?;
 		let group = self.group(group).await?.id;
@@ -414,7 +414,7 @@ impl GoogleGroupsClient {
 			);
 		};
 		let raised = held.raised();
-		let wanted = GroupStanding {
+		let wanted = GoogleGroupsStanding {
 			group,
 			address,
 			role: Some(role),
@@ -454,11 +454,11 @@ impl GoogleGroupsClient {
 		&self,
 		group: &str,
 		member: &str,
-	) -> Result<GroupStanding> {
+	) -> Result<GoogleGroupsStanding> {
 		let address = Self::parse_address(member)?;
 		let group = self.group(group).await?.id;
 		let held = self.membership(&group, &address).await?;
-		let wanted = GroupStanding {
+		let wanted = GoogleGroupsStanding {
 			group,
 			address,
 			role: None,
