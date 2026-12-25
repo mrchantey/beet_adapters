@@ -178,8 +178,8 @@ impl ProductMount {
 		match &self.transport {
 			Some(transport) => client.with_transport(transport.clone()),
 			None => match &self.source {
-				MountSource::Address => client,
-				_ => self.account()?.transported(client),
+				MountSource::Address | MountSource::Browser(_) => client,
+				MountSource::Account(account) => account.transported(client),
 			},
 		}
 		.xok()
@@ -500,7 +500,8 @@ impl ProductMount {
 	}
 
 	/// What its rows and receipts are kept under.
-	fn account_name(&self) -> SmolStr {
+	/// What its feeds and its posts are addressed by.
+	pub fn account_name(&self) -> SmolStr {
 		match &self.source {
 			MountSource::Account(account) => account.name().into(),
 			MountSource::Browser(_) => "browser".into(),

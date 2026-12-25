@@ -21,6 +21,9 @@
 //!   [`MockFault`] on demand.
 //! - [`MockScene`]: a scene running over it, every account signed in.
 //! - [`MockFiles`]: a file at a public url, for a vendor that fetches it.
+//! - [`LettingMock`]: a letting site's invented pages, worked in a real browser
+//!   by the names its adapter knows it by, which [`MockHtml`] writes, and
+//!   [`LettingChecks`] what every adapter of one is checked for.
 //! - [`ContractSuite`]: a contract's suite, written with [`ContractChecks`].
 //! - [`ChangeChecks`]: the same for a feed and a hook.
 mod accounting_suite;
@@ -35,8 +38,11 @@ mod contract_checks;
 mod contract_suite;
 mod file_suite;
 mod form_suite;
+mod letting_checks;
+mod letting_mock;
 mod mail_suite;
 mod mock_files;
+mod mock_html;
 mod mock_scene;
 mod mock_secrets;
 mod mock_transport;
@@ -64,8 +70,11 @@ pub use contract_checks::*;
 pub use contract_suite::*;
 pub use file_suite::*;
 pub use form_suite::*;
+pub use letting_checks::*;
+pub use letting_mock::*;
 pub use mail_suite::*;
 pub use mock_files::*;
+pub use mock_html::*;
 pub use mock_scene::*;
 use mock_secrets::*;
 pub use mock_transport::*;

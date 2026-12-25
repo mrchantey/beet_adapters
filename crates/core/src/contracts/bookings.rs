@@ -84,7 +84,8 @@ pub struct Booking {
 	pub status: BookingStatus,
 	pub reserved: Reserved,
 	pub guest: Guest,
-	/// Where it was made, ie `airbnb`, `None` for one made directly.
+	/// Where else it was made, ie `airbnb`, `None` for one made with the
+	/// product itself.
 	pub channel: Option<SmolStr>,
 	pub total: Option<Money>,
 }

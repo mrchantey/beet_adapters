@@ -35,6 +35,10 @@ impl Plugin for AdaptersCorePlugin {
 			.register_type::<IcsFeed>()
 			.register_type::<ServeBusyFeed>()
 			.register_type::<BusyFeed>()
+			.register_type::<LettingThreadFor>()
 			.install_types::<VendorThreadPlugin>();
+		for function in SitePages::functions().chain(LettingSite::functions()) {
+			app.install(function);
+		}
 	}
 }

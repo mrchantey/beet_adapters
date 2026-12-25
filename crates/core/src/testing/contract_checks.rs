@@ -493,17 +493,29 @@ impl ContractChecks {
 		};
 		self.clean(what, &err)?;
 		match Self::failure(&err) {
-			Some(failure) if kinds.contains(&failure.kind) => {
-				failure.clone().xok()
-			}
+			Some(failure) if kinds.contains(&failure.kind) => failure.xok(),
 			_ => bevybail!(
 				"`{what}` met {met} and answered none of {kinds:?} but: {err}"
 			),
 		}
 	}
 
-	fn failure(err: &BevyError) -> Option<&ApiFailure> {
-		err.downcast_ref::<ApiError>().map(|err| &err.failure)
+	/// What an error means, a page that does not read being a reply that does
+	/// not.
+	fn failure(err: &BevyError) -> Option<ApiFailure> {
+		match err.downcast_ref::<BrowserError>() {
+			Some(BrowserError::SiteChanged { .. }) => {
+				ApiFailure::new(ApiFailureKind::Invalid, err.to_string())
+					.xsome()
+			}
+			Some(BrowserError::NeedsUser { .. }) => {
+				ApiFailure::new(ApiFailureKind::Unauthorized, err.to_string())
+					.xsome()
+			}
+			_ => err
+				.downcast_ref::<ApiError>()
+				.map(|err| err.failure.clone()),
+		}
 	}
 
 	/// Check 9, of an error: nothing of the credential in it, nor of a reply

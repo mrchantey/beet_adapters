@@ -406,6 +406,9 @@ impl CallOutcome {
 			return !matches!(err, SharedTablesError::PartlyWritten { .. });
 		}
 		err.is::<Unsupported>()
+			// what stops a page being worked before anything is pressed, one
+			// that follows being `SitePages::unknown`
+			|| err.is::<BrowserError>()
 			|| err.is::<VendorAccountError>()
 			|| err.is::<AccountingError>()
 			|| err.is::<BookingError>()
