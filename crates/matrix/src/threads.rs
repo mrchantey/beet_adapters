@@ -586,7 +586,7 @@ impl VendorThreadProvider for MatrixThreads {
 					Err(err) => {
 						warn!("a part of a send to Matrix failed: {err}");
 						return Err(
-							VendorThreadError::PartlySent { sent }.into()
+							VendorThreadError::partly_sent(sent, &err).into()
 						);
 					}
 				}

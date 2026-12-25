@@ -43,6 +43,8 @@ struct LettingState {
 	draft: String,
 	/// A thread that leads to another, and which.
 	moved: Option<(SmolStr, SmolStr)>,
+	/// A page that shows another's in its place without being loaded again.
+	drift: Option<(MockMoment, SmolStr, SmolStr)>,
 	/// A thread whose messages do not say who wrote them.
 	unsigned: Option<SmolStr>,
 	/// A thread that shows nothing the next time it is opened.
@@ -55,6 +57,17 @@ struct LettingState {
 	is_signed_out: bool,
 	/// Whether an answered request shows it without being loaded again.
 	shows_answers: bool,
+}
+
+/// What a page is in the middle of as it shows another's in its place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MockMoment {
+	/// Its rows are still to come, and come as the other's.
+	Loading,
+	/// Something was typed in it.
+	Typing,
+	/// The first button of an answer was pressed.
+	Answering,
 }
 
 struct MockThread {
@@ -196,13 +209,42 @@ impl LettingMock {
 		self.state().moved = Some((from.into(), to.into()));
 	}
 
+	/// Have the page of the thread or booking `from` become that of `to` once it
+	/// is at `moment`, by a script alone.
+	pub fn drift(&self, moment: MockMoment, from: &str, to: &str) {
+		self.state().drift = Some((moment, from.into(), to.into()));
+	}
+
+	/// Where and when the page of `id` becomes another's.
+	fn drift_of(&self, id: &str) -> Option<(MockMoment, SmolStr)> {
+		self.state()
+			.drift
+			.as_ref()
+			.filter(|(_, from, _)| from == id)
+			.map(|(moment, _, to)| (*moment, to.clone()))
+	}
+
+	fn drift_held(
+		moment: MockMoment,
+		path: &SitePath,
+		to: &str,
+		rows: &str,
+	) -> serde_json::Value {
+		serde_json::json!({
+			"moment": format!("{moment:?}"),
+			"url": path.url(&Url::ROOT, to).to_string(),
+			"rows": rows,
+		})
+	}
+
 	/// Leave out who wrote each message of the thread `id`.
 	pub fn unsign(&self, id: &str) { self.state().unsigned = Some(id.into()); }
 
 	/// Show nothing of the thread `id` the next time it is opened.
 	pub fn blank(&self, id: &str) { self.state().blank = Some(id.into()); }
 
-	/// Send what a box holds as a line of it is begun, or no longer.
+	/// Send what a box holds as a line of it is begun, showing nothing of it for
+	/// a while, or no longer.
 	pub fn send_eagerly(&self, is_eager: bool) {
 		self.state().is_eager = is_eager;
 	}
@@ -545,6 +587,14 @@ impl LettingMock {
 		let (rows, further) = self.thread_rows(id, 0);
 		let is_blank = self.state().blank.take_if(|blank| blank == id);
 		let rows = is_blank.map_or(rows, |_| default());
+		let drift = self.drift_of(id).map(|(moment, to)| {
+			let (rows, _) = self.thread_rows(&to, 0);
+			(moment, Self::drift_held(moment, &names.path, &to, &rows))
+		});
+		let rows = match &drift {
+			Some((MockMoment::Loading, _)) => default(),
+			_ => rows,
+		};
 		let unsent = MockHtml::row(&names.messages, &[
 			("author", "You"),
 			("sent", ""),
@@ -578,6 +628,7 @@ impl LettingMock {
 				"unsent": unsent,
 				"isEager": is_eager,
 				"reloads": reloads,
+				"drift": drift.map(|(_, held)| held),
 			}),
 		)
 		.xok()
@@ -627,7 +678,14 @@ impl LettingMock {
 
 	fn reservation(&self, id: &str, parts: &RequestParts) -> Result<Response> {
 		let page = &self.pages.reservation;
+		let drift = self.drift_of(id);
 		let mut state = self.state();
+		let drift = drift.and_then(|(moment, to)| {
+			let other =
+				state.bookings.iter().find(|booking| booking.id == to)?;
+			let row = self.booking_row(other, true);
+			(moment, Self::drift_held(moment, &page.path, &to, &row)).xsome()
+		});
 		let shows_answers = state.shows_answers;
 		let Some(booking) =
 			state.bookings.iter_mut().find(|booking| booking.id == id)
@@ -658,12 +716,19 @@ impl LettingMock {
 			}),
 			_ => serde_json::json!({}),
 		};
-		let row = self.booking_row(booking, true);
+		let row = match &drift {
+			Some((MockMoment::Loading, _)) => default(),
+			_ => self.booking_row(booking, true),
+		};
 		self.page(
 			format!(
 				"<div data-mock-booking>{row}</div><div data-mock-buttons></div>"
 			),
-			serde_json::json!({ "answers": answers, "inPlace": shows_answers }),
+			serde_json::json!({
+				"answers": answers,
+				"inPlace": shows_answers,
+				"drift": drift.map(|(_, held)| held),
+			}),
 		)
 		.xok()
 	}

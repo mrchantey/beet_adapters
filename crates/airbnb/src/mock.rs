@@ -57,3 +57,7 @@ async fn passes_over_a_thread() { CHECKS.passes_over().await.unwrap(); }
 async fn leaves_what_its_user_writes() {
 	CHECKS.leaves_drafts().await.unwrap();
 }
+
+#[beet::test(timeout_ms = 120_000)]
+#[ignore = "smoketest"]
+async fn tells_one_guest_from_another() { CHECKS.drifts().await.unwrap(); }

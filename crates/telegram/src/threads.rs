@@ -352,7 +352,7 @@ impl VendorThreadProvider for TelegramThreads {
 					Err(err) => {
 						warn!("a part of a send to Telegram failed: {err}");
 						return Err(
-							VendorThreadError::PartlySent { sent }.into()
+							VendorThreadError::partly_sent(sent, &err).into()
 						);
 					}
 				}

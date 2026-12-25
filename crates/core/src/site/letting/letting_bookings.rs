@@ -33,10 +33,11 @@ impl LettingSite {
 		page: Page,
 		booking: &BookingId,
 	) -> Result<(Booking, SiteRow)> {
-		let path = &self.pages.reservation.path;
-		self.check_address(&page, path, booking.as_str()).await?;
 		let names = &self.pages.reservation.booking;
 		let mut rows = self.site.find_rows(&page, names, None).await?;
+		// last, since a page may become another's as it is read
+		let path = &self.pages.reservation.path;
+		self.check_address(&page, path, booking.as_str()).await?;
 		if rows.len() != 1 {
 			return Err(self.site.changed(format!(
 				"{} alone, but {}",
@@ -165,7 +166,9 @@ impl LettingSite {
 		async {
 			first.click().await?;
 			for button in buttons {
-				self.site.find(&page, button).await?.click().await?;
+				let button = self.site.find(&page, button).await?;
+				self.check_address(&page, path, booking.as_str()).await?;
+				button.click().await?;
 			}
 			// shown in place, else once loaded again
 			let start = Instant::now();
