@@ -1,0 +1,29 @@
+<!--
+A home as commands: how each thing in it is, and a light once a person allows
+it, with a door followed as it opens. Make a personal access token, save it as
+`SMARTTHINGS_TOKEN` (`crates/smartthings/README.md`), name your own things
+below, then run it through this repo's binary:
+
+    just cli --entry=crates/smartthings/examples/home.bsx smartthings/things --can=lock
+    just cli --entry=crates/smartthings/examples/home.bsx smartthings/rooms
+    just cli --entry=crates/smartthings/examples/home.bsx changes/poll
+
+`smartthings/act` and `smartthings/run` read a JSON body, so they are for a tool
+or a server to call. What was done and what was seen is kept beneath
+`target/smartthings`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SmartThingsAccount bx:ref="samsung" name="samsung" secret="SMARTTHINGS_TOKEN"/>
+	<FsStore path="target/smartthings" {(JsonTableStore, PackageTableStore)}>
+		<SmartThings account=$entity:samsung
+			verbs=["smartthings/things", "smartthings/thing", "smartthings/rooms", "smartthings/scenes", "smartthings/history", "smartthings/capability", "smartthings/act", "smartthings/run"]
+			commands=["switch", "switchLevel"] scenes=["Good night"]
+			watch=["things"] follow=["e16098f0-08bd-4ecb-aecb-9f30902bb618"]
+			attributes=["contactSensor.contact"]/>
+	</FsStore>
+</Router>
+</CliServer>

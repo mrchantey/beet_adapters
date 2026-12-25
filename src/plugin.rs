@@ -123,6 +123,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::shopify::prelude::ShopifyPlugin);
 		#[cfg(feature = "slack")]
 		app.add_plugins(crate::slack::prelude::SlackPlugin);
+		#[cfg(feature = "smartthings")]
+		app.add_plugins(crate::smartthings::prelude::SmartThingsPlugin);
 		#[cfg(feature = "spotify")]
 		app.add_plugins(crate::spotify::prelude::SpotifyPlugin);
 		#[cfg(feature = "square")]
