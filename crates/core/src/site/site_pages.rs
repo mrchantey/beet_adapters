@@ -16,6 +16,7 @@ pub struct SitePages {
 	/// Where its user may be writing.
 	drafts: Vec<SiteName>,
 	timeout: Duration,
+	launch: Duration,
 }
 
 /// What a site puts in the way until its user has dealt with it.
@@ -30,6 +31,10 @@ impl SitePages {
 	/// [`Page`]'s own, since a site signed in to loads more slowly than it
 	/// answers.
 	pub const TIMEOUT: Duration = Duration::from_secs(15);
+
+	/// How long a browser is waited for unless said, one just declared being
+	/// started first.
+	pub const LAUNCH: Duration = Duration::from_secs(30);
 
 	const TYPED: PageFunction = PageFunction::new(
 		"beet-adapters/typed",
@@ -72,6 +77,7 @@ impl SitePages {
 			absent: None,
 			drafts: Vec::new(),
 			timeout: Self::TIMEOUT,
+			launch: Self::LAUNCH,
 		}
 	}
 
@@ -98,9 +104,15 @@ impl SitePages {
 		self
 	}
 
-	/// Wait this long for a browser, a tab or a name on a page.
+	/// Wait this long for a page, or for what is looked for in one.
 	pub fn with_timeout(mut self, timeout: Duration) -> Self {
 		self.timeout = timeout;
+		self
+	}
+
+	/// Wait this long for the browser to start.
+	pub fn with_launch(mut self, launch: Duration) -> Self {
+		self.launch = launch;
 		self
 	}
 
@@ -377,7 +389,7 @@ impl SitePages {
 
 	/// The browser, which lands some time after its declaration does.
 	async fn landed_browser(&self) -> Result<Browser> {
-		self.landed(|| {
+		self.landed(self.launch, || {
 			self.browser
 				.with(|browser| browser.get::<Browser>().cloned())
 		})
@@ -386,19 +398,23 @@ impl SitePages {
 
 	/// The tab `id`, whose entity follows its opening.
 	async fn landed_tab(&self, id: TabId) -> Result<(AsyncEntity, Page)> {
-		self.landed(|| SiteTab::opened(&self.browser, id.clone()))
+		self.landed(self.timeout, || SiteTab::opened(&self.browser, id.clone()))
 			.await
 	}
 
-	/// What `look` answers once it does, [`BrowserError::NoTab`] where it never
-	/// does.
-	async fn landed<T, Fut>(&self, look: impl Fn() -> Fut) -> Result<T>
+	/// What `look` answers once it does, [`BrowserError::NoTab`] where it has
+	/// not within `limit`.
+	async fn landed<T, Fut>(
+		&self,
+		limit: Duration,
+		look: impl Fn() -> Fut,
+	) -> Result<T>
 	where
 		Fut: Future<Output = Result<Option<T>>>,
 	{
 		let start = Instant::now();
 		loop {
-			let is_last = start.elapsed() >= self.timeout;
+			let is_last = start.elapsed() >= limit;
 			if let Some(landed) = look().await? {
 				return landed.xok();
 			}
@@ -639,10 +655,23 @@ mod test {
 	}
 
 	/// A browser whose user takes a tab back, and which knows of no roles.
-	#[derive(Clone, Default)]
+	#[derive(Clone)]
 	struct LentBrowser {
 		opened: Arc<Mutex<Vec<TabId>>>,
-		changes: Arc<Mutex<Option<async_channel::Sender<TabChange>>>>,
+		/// Every change, kept until somebody follows them.
+		sender: async_channel::Sender<TabChange>,
+		changes: async_channel::Receiver<TabChange>,
+	}
+
+	impl Default for LentBrowser {
+		fn default() -> Self {
+			let (sender, changes) = async_channel::unbounded();
+			Self {
+				opened: default(),
+				sender,
+				changes,
+			}
+		}
 	}
 
 	impl BrowserProvider for LentBrowser {
@@ -667,7 +696,7 @@ mod test {
 				},
 				page: Page::new(LentPage(url.clone())),
 			};
-			let sender = self.changes.lock().unwrap().clone().unwrap();
+			let sender = self.sender.clone();
 			Box::pin(async move {
 				sender.send(change).await?;
 				id.xok()
@@ -677,10 +706,8 @@ mod test {
 			Box::pin(async { OK })
 		}
 		fn changes(&self) -> SendBoxedFuture<Result<TabChanges>> {
-			let (sender, receiver) = async_channel::unbounded();
-			*self.changes.lock().unwrap() = Some(sender);
 			let changes: TabChanges =
-				Box::pin(receiver.map(|change| change.xok()));
+				Box::pin(self.changes.clone().map(|change| change.xok()));
 			Box::pin(async move { changes.xok() })
 		}
 	}
@@ -805,7 +832,7 @@ mod test {
 		// no browser
 		run((), async move |browser| {
 			SitePages::new(browser, "house")
-				.with_timeout(Duration::from_millis(100))
+				.with_launch(Duration::from_millis(100))
 				.with_page("https://house.example", loaded)
 				.await
 				.unwrap_err()
@@ -813,6 +840,26 @@ mod test {
 				.xpect_eq(BrowserError::NoTab {
 					site: "house".into(),
 				});
+			OK
+		})
+		.await;
+	}
+
+	/// How long a page may take says nothing of a browser still starting.
+	#[beet::test]
+	async fn waits_for_a_browser_to_start() {
+		run((), async move |browser| {
+			// far sooner than the browser is there
+			let site = SitePages::new(browser.clone(), "house")
+				.with_timeout(Duration::from_millis(100));
+			let starts = async {
+				time_ext::sleep(Duration::from_millis(400)).await;
+				browser.insert(Browser::new(LentBrowser::default())).await?;
+				OK
+			};
+			let url = "https://house.example/inbox";
+			let work = site.with_page(url, async |page| page.xok());
+			beet::exports::futures_lite::future::try_zip(starts, work).await?;
 			OK
 		})
 		.await;
