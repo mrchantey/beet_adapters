@@ -1,0 +1,28 @@
+<!--
+The nights a room is taken on Booking.com, and a calendar for it to read of those
+taken anywhere else. It needs no browser, the extranet exporting the one and
+importing the other. Serve it through this repo's binary, where Booking.com can reach it:
+
+    just cli --entry=crates/booking_com/examples/calendar.bsx
+
+Three secrets, each read from the launch's environment or the secrets document
+beside this file:
+
+- `BOATHOUSE_CALENDAR`, the address the extranet exports
+- `HARBOUR_CALENDAR`, the address another place exports for the same room
+- `BOATHOUSE_FEED`, 16 letters or more of your own
+
+What the extranet is to import is then `/feeds/booking_com/<BOATHOUSE_FEED>.ics` at
+this server's address.
+-->
+<HttpServer {CallOnReady}>
+<Secrets/>
+<FsStore path="target/booking_com" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<ServeBusyFeed subscriber="booking_com" secret="BOATHOUSE_FEED" grace="3h">
+			<Route path="booking_com"><IcsFeed place="booking_com" url="BOATHOUSE_CALENDAR" zone="Australia/Sydney"/></Route>
+			<Route path="harbour"><IcsFeed place="harbour-stays" url="HARBOUR_CALENDAR" zone="Australia/Sydney"/></Route>
+		</ServeBusyFeed>
+	</Router>
+</FsStore>
+</HttpServer>

@@ -1,0 +1,9 @@
+<!--
+The thread `inbox.bsx` holds open for each guest: what they write is kept in it,
+and nobody answers.
+-->
+<Thread {Sequence}>
+	<Repeat>
+		<Entity {UserInput}/>
+	</Repeat>
+</Thread>

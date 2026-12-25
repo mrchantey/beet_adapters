@@ -1,0 +1,24 @@
+<!--
+A host's inbox on Booking.com kept as posts, answered by nobody: what each guest
+writes becomes a post of a thread kept here. Run it through this repo's binary:
+
+    just cli --entry=crates/booking_com/examples/inbox.bsx
+
+`watch=["posts"]` keeps the inbox open in the browser and tells of what comes,
+and `{PostArrivals{answer:Nobody}}` keeps it without waking any agent. The
+threads and the feed's place are kept under `target/booking_com`, so what came while
+this was not running is read when it next does.
+-->
+<ChangeServer {CallOnReady}>
+<WebDriverBrowser bx:ref="browser" profile="booking_com"/>
+<FsStore path="target/booking_com" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<BookingCom browser=$entity:browser watch=["posts"] {PostArrivals{answer:Nobody}}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>
