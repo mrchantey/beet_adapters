@@ -23,6 +23,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`airbnb`](https://github.com/mrchantey/beet_adapters/tree/main/crates/airbnb) | a host's guests and bookings on Airbnb on the `vendor-threads` and `bookings` contracts, through the host's own browser, mocked, and of no use on the real site until its pages' names are read |
 | [`airtable`](https://github.com/mrchantey/beet_adapters/tree/main/crates/airtable) | the tables of an Airtable base on the `table` contract, mocked |
 | [`asana`](https://github.com/mrchantey/beet_adapters/tree/main/crates/asana) | the projects of an Asana account on the `tasks` contract, mocked |
+| [`booking_com`](https://github.com/mrchantey/beet_adapters/tree/main/crates/booking_com) | the guests of a property on Booking.com and their bookings on the `vendor-threads` and `bookings` contracts, through the host's own browser, mocked, and of no use on the real site until its pages' names are read |
 | [`caldav`](https://github.com/mrchantey/beet_adapters/tree/main/crates/caldav) | any calendar that speaks CalDAV on the `calendars` contract, mocked |
 | [`calendly`](https://github.com/mrchantey/beet_adapters/tree/main/crates/calendly) | the meetings one person holds by Calendly on the `bookings` and `appointments` contracts, mocked |
 | [`campaign_monitor`](https://github.com/mrchantey/beet_adapters/tree/main/crates/campaign_monitor) | the lists and campaigns of a Campaign Monitor client on the `newsletter` contract, mocked |

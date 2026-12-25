@@ -12,6 +12,7 @@ beet_adapters_core = { path = "crates/core", version = "0.1.0" }
 beet_adapters_airbnb = { path = "crates/airbnb", version = "0.1.0" }
 beet_adapters_airtable = { path = "crates/airtable", version = "0.1.0" }
 beet_adapters_asana = { path = "crates/asana", version = "0.1.0" }
+beet_adapters_booking_com = { path = "crates/booking_com", version = "0.1.0" }
 beet_adapters_caldav = { path = "crates/caldav", version = "0.1.0" }
 beet_adapters_calendly = { path = "crates/calendly", version = "0.1.0" }
 beet_adapters_campaign_monitor = { path = "crates/campaign_monitor", version = "0.1.0" }
@@ -118,6 +119,7 @@ default = []
 airbnb = ["dep:beet_adapters_airbnb"]
 airtable = ["dep:beet_adapters_airtable"]
 asana = ["dep:beet_adapters_asana"]
+booking_com = ["dep:beet_adapters_booking_com"]
 caldav = ["dep:beet_adapters_caldav"]
 calendly = ["dep:beet_adapters_calendly"]
 campaign_monitor = ["dep:beet_adapters_campaign_monitor"]
@@ -225,6 +227,7 @@ beet_adapters_core = { workspace = true }
 beet_adapters_airbnb = { workspace = true, optional = true }
 beet_adapters_airtable = { workspace = true, optional = true }
 beet_adapters_asana = { workspace = true, optional = true }
+beet_adapters_booking_com = { workspace = true, optional = true }
 beet_adapters_caldav = { workspace = true, optional = true }
 beet_adapters_calendly = { workspace = true, optional = true }
 beet_adapters_campaign_monitor = { workspace = true, optional = true }

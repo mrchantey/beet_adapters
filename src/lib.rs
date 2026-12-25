@@ -10,6 +10,8 @@ pub use beet_adapters_airbnb as airbnb;
 pub use beet_adapters_airtable as airtable;
 #[cfg(feature = "asana")]
 pub use beet_adapters_asana as asana;
+#[cfg(feature = "booking_com")]
+pub use beet_adapters_booking_com as booking_com;
 #[cfg(feature = "caldav")]
 pub use beet_adapters_caldav as caldav;
 #[cfg(feature = "calendly")]
@@ -159,6 +161,8 @@ pub mod prelude {
 	pub use crate::airtable::prelude::*;
 	#[cfg(feature = "asana")]
 	pub use crate::asana::prelude::*;
+	#[cfg(feature = "booking_com")]
+	pub use crate::booking_com::prelude::*;
 	#[cfg(feature = "caldav")]
 	pub use crate::caldav::prelude::*;
 	#[cfg(feature = "calendly")]
