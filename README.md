@@ -49,6 +49,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`google_meet`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the calls a person held on Google Meet, who came and what was said, and a meeting made or ended, mocked |
 | [`google_photos`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the pictures a person picks from Google Photos, and those uploaded to it, mocked |
 | [`google_sheets`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the tables of a Google spreadsheet on the `table` contract, mocked |
+| [`google_slides`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the presentations of a person in Google Slides, what is on each slide read and written as Markdown by routes of its own, mocked |
 | [`google_tasks`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the task lists of a person in Google Tasks on the `tasks` contract, mocked |
 | [`google_translate`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | texts and documents in another language by Google Translate, which charges for them, mocked |
 | [`home_assistant`](https://github.com/mrchantey/beet_adapters/tree/main/crates/home_assistant) | a home by its Home Assistant: how each thing in it is, acting on it and what changes, by verbs of its own, mocked |

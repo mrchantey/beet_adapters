@@ -34,6 +34,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GooglePhotos>();
 		#[cfg(feature = "google_sheets")]
 		app.register_type::<GoogleSheets>();
+		#[cfg(feature = "google_slides")]
+		app.register_type::<GoogleSlides>();
 		#[cfg(feature = "google_tasks")]
 		app.register_type::<GoogleTasks>();
 		#[cfg(feature = "google_translate")]
@@ -73,6 +75,8 @@ mod test {
 			include_str!("../examples/google_photos_pick.bsx"),
 			#[cfg(feature = "google_sheets")]
 			include_str!("../examples/google_sheets_table.bsx"),
+			#[cfg(feature = "google_slides")]
+			include_str!("../examples/google_slides_deck.bsx"),
 			#[cfg(feature = "google_tasks")]
 			include_str!("../examples/google_tasks_tasks.bsx"),
 			#[cfg(feature = "google_translate")]

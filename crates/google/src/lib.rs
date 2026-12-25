@@ -31,6 +31,8 @@ pub mod google_meet;
 pub mod google_photos;
 #[cfg(feature = "google_sheets")]
 pub mod google_sheets;
+#[cfg(feature = "google_slides")]
+pub mod google_slides;
 #[cfg(feature = "google_tasks")]
 pub mod google_tasks;
 #[cfg(feature = "google_translate")]
@@ -72,6 +74,8 @@ pub mod prelude {
 	pub use crate::google_photos::*;
 	#[cfg(feature = "google_sheets")]
 	pub use crate::google_sheets::*;
+	#[cfg(feature = "google_slides")]
+	pub use crate::google_slides::*;
 	#[cfg(feature = "google_tasks")]
 	pub use crate::google_tasks::*;
 	#[cfg(feature = "google_translate")]

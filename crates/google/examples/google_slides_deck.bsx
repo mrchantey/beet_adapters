@@ -1,0 +1,29 @@
+<!--
+Google Slides from the command line: a deck made of Markdown, a slide at a
+time, and a picture of how one of them looks. In the `.env` beside this file,
+or the environment, put the secret of a client of the type `Desktop app` that
+you registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, make a deck, read it for the ids of its slides, and look at one:
+
+just cli --entry=crates/google/examples/google_slides_deck.bsx accounts/login office
+just cli --entry=crates/google/examples/google_slides_deck.bsx google_slides/create --body='{"title":"Spring firing","slides":[{"title":"What we made","document":"- 12 cups\n- 3 bowls","notes":"Pass the blue one around"}]}'
+just cli --entry=crates/google/examples/google_slides_deck.bsx google_slides/read/1DeckOfThePottery
+just cli --entry=crates/google/examples/google_slides_deck.bsx google_slides/picture/1DeckOfThePottery/slide-1 > slide.png
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleSlides account=$entity:office verbs=[
+			"google_slides/list", "google_slides/read",
+			"google_slides/picture", "google_slides/create",
+			"google_slides/add"
+		]/>
+	</Router>
+</CliServer>

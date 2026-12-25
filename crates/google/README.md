@@ -17,6 +17,7 @@ This crate is not Google's, nor endorsed by it. Google's names say what it works
 | `google_meet` | [Google Meet](src/google_meet/README.md) | verbs of its own | mocked |
 | `google_photos` | [Google Photos](src/google_photos/README.md) | verbs of its own | mocked |
 | `google_sheets` | [Google Sheets](src/google_sheets/README.md) | `table` | mocked |
+| `google_slides` | [Google Slides](src/google_slides/README.md) | verbs of its own | mocked |
 | `google_tasks` | [Google Tasks](src/google_tasks/README.md) | `tasks` | mocked |
 | `google_translate` | [Google Translate](src/google_translate/README.md) | verbs of its own | mocked |
 | `youtube` | [YouTube](src/youtube/README.md) | `social` | mocked |
