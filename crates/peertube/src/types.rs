@@ -294,12 +294,22 @@ mod test {
 			(1, 2, json!({}), SocialPostState::Processing),
 			(1, 13, json!({}), SocialPostState::Processing),
 			(1, 5, json!({}), SocialPostState::Unknown("state 5".into())),
-			(1, 99, json!({}), SocialPostState::Unknown("state 99".into())),
+			(
+				1,
+				99,
+				json!({}),
+				SocialPostState::Unknown("state 99".into()),
+			),
 			(1, 7, json!({}), SocialPostState::Rejected("state 7".into())),
 			(3, 1, waits.clone(), scheduled.clone()),
 			(3, 2, waits.clone(), scheduled),
 			(3, 7, waits, SocialPostState::Rejected("state 7".into())),
-			(3, 1, json!({}), SocialPostState::Unknown("privacy 3".into())),
+			(
+				3,
+				1,
+				json!({}),
+				SocialPostState::Unknown("privacy 3".into()),
+			),
 			// out for the platform's own members alone
 			(
 				3,

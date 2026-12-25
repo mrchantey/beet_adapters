@@ -11,7 +11,7 @@ use beet_adapters_core::prelude::*;
 #[derive(Debug, Clone)]
 pub(crate) struct PeerTubeApi {
 	pub api: ApiClient,
-	/// Its name, ie `garden_talks`.
+	/// Its handle, ie `garden_talks`.
 	pub channel: SmolStr,
 }
 
@@ -67,8 +67,8 @@ impl PeerTubeApi {
 	pub async fn videos(&self, start: usize) -> Result<PeerTubePage<Video>> {
 		let request = Request::get(self.channel_path().push("videos"))
 			.with_param("sort", "-publishedAt")
-			.with_param("start", start.to_string())
-			.with_param("count", Self::PAGE.to_string());
+			.with_param("start", &start.to_string())
+			.with_param("count", &Self::PAGE.to_string());
 		self.api
 			.send("list videos", request, Resend::Safe)
 			.await?
@@ -166,7 +166,11 @@ impl PeerTubeApi {
 
 	/// By [Initialize the resumable upload](https://docs.joinpeertube.org/api-rest-reference/api/operations/uploadresumableinit.html),
 	/// answering its id.
-	async fn open(&self, about: &NewVideo, file: &VideoFile) -> Result<SmolStr> {
+	async fn open(
+		&self,
+		about: &NewVideo,
+		file: &VideoFile,
+	) -> Result<SmolStr> {
 		let request = Request::post(Self::upload_path())
 			.with_header_raw(
 				"x-upload-content-length",
@@ -180,7 +184,7 @@ impl PeerTubeApi {
 		answer
 			.headers
 			.first_raw("location")
-			.and_then(|url| Url::parse(url).ok())
+			.map(Url::coerce)
 			.and_then(|url| url.get_param("upload_id").map(SmolStr::new))
 			.ok_or_else(|| {
 				bevyhow!("the platform names no upload to send a video to")
@@ -198,9 +202,8 @@ impl PeerTubeApi {
 		let end = file.bytes.len().saturating_sub(1) / piece * piece;
 		while upload.held < end {
 			let range = upload.held..(upload.held + piece).min(end);
-			let answer = self
-				.put(upload, file, range.clone(), Resend::Safe)
-				.await?;
+			let answer =
+				self.put(upload, file, range.clone(), Resend::Safe).await?;
 			let held = Self::held(&answer, range.end)?;
 			if held <= upload.held {
 				bevybail!("the platform takes no more of `{}`", file.path);
@@ -230,15 +233,13 @@ impl PeerTubeApi {
 					look: Self::LOOK,
 				})
 				.await
-				.and_then(|answer| {
-					match answer.parts.status.as_u16() {
-						PeerTubeReader::INCOMPLETE => {
-							Self::held(&answer, upload.held).map(Err)
-						}
-						_ => answer
-							.json::<Uploaded>()
-							.map(|made| Ok(made.video.uuid)),
+				.and_then(|answer| match answer.parts.status.as_u16() {
+					PeerTubeReader::INCOMPLETE => {
+						Self::held(&answer, upload.held).map(Err)
 					}
+					_ => answer
+						.json::<Uploaded>()
+						.map(|made| Ok(made.video.uuid)),
 				});
 			match sent {
 				Ok(Ok(uuid)) => return uuid.xok(),

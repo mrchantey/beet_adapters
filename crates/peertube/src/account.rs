@@ -177,8 +177,8 @@ impl TokenTrade for PasswordLogin {
 				.json::<WireClient>()?;
 			// 3. their token, a refusal quoting nothing of what was sent
 			let form = Request::get("")
-				.with_param("client_id", client.client_id)
-				.with_param("client_secret", client.client_secret)
+				.with_param("client_id", &client.client_id)
+				.with_param("client_secret", &client.client_secret)
 				.with_param("grant_type", "password")
 				.with_param("username", username)
 				.with_param("password", password)

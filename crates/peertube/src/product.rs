@@ -18,8 +18,8 @@ pub struct PeerTube {
 	/// The account the channel is of.
 	#[entities]
 	pub account: Entity,
-	/// The channel's name, ie the `garden_talks` of
-	/// `https://videos.example.org/c/garden_talks`, and not what it is shown as.
+	/// The channel's handle, ie `garden_talks`, and not the name it is shown
+	/// under.
 	pub channel: SmolStr,
 	/// As [`ProductTag::verbs`].
 	#[reflect(default)]
@@ -58,8 +58,8 @@ impl ProductTag for PeerTube {
 	fn land(&self, mount: &mut ProductMount) -> Result {
 		if !Self::is_channel(&self.channel) {
 			bevybail!(
-				"`{}` is no channel's name, ie the `garden_talks` of \
-				 `https://videos.example.org/c/garden_talks`",
+				"`{}` is no handle of a channel on the account's platform, ie \
+				 `garden_talks`",
 				self.channel
 			);
 		}
