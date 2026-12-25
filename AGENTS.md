@@ -27,4 +27,4 @@ This repository builds on Beet, which sits beside it at `../beet`. Before workin
 - `just cli --entry=crates/<name>/examples/<example>.bsx`: run an example
 - `just test`: every crate's native suite, `just test-crate <package>` for one
 - `just test-browser`: the suites that drive a real browser, which the others leave out
-- `just fmt`: the pinned nightly format, never `cargo fmt`
+- `just fmt`: the pinned nightly format
