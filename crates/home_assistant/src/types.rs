@@ -39,7 +39,8 @@ pub struct HomeThingDetails {
 pub struct HomeRoom {
 	pub id: SmolStr,
 	pub name: SmolStr,
-	/// The id of each thing in it, those turned off in Home Assistant too.
+	/// The id of each thing in it, those hidden or turned off in Home Assistant
+	/// too.
 	pub things: Vec<SmolStr>,
 }
 
@@ -79,8 +80,8 @@ pub struct HomeActionField {
 /// What came of an act.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct HomeActed {
-	/// Each thing whose state it had changed by the time it was over. A device
-	/// that is slow to say so is not among them.
+	/// Each thing whose state or attributes it had changed by the time it was
+	/// over. A device that is slow to say so is not among them.
 	pub changed: Vec<HomeThing>,
 	/// What the action answers of its own.
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -189,19 +190,42 @@ impl WireState {
 			.filter(|text| !text.is_empty())
 			.map(SmolStr::new)
 	}
+}
 
-	/// Its attributes but for each that lets whoever holds it see a camera or
-	/// a player, by `homeassistant/components/{camera,image,media_player}`.
-	fn told(self) -> Map<String, Json> {
-		self.attributes
-			.into_iter()
-			.filter(|(name, value)| {
-				name != "access_token"
-					&& !value.as_str().is_some_and(|value| {
-						value.contains("?token=") || value.contains("&token=")
-					})
-			})
+/// Strips what lets whoever holds it see a camera or a player: each
+/// `access_token` and each address carrying a key, by
+/// `homeassistant/components/{camera,image,media_player}`, at any depth.
+pub(crate) struct Keyless;
+
+impl Keyless {
+	pub fn map(map: Map<String, Json>) -> Map<String, Json> {
+		map.into_iter()
+			.filter(|(name, _)| name != "access_token")
+			.filter_map(|(name, value)| Some((name, Self::value(value)?)))
 			.collect()
+	}
+
+	/// `None` where the whole of it is a key.
+	fn value(value: Json) -> Option<Json> {
+		match value {
+			Json::String(text) if Self::holds_key(&text) => None,
+			Json::Array(list) => Some(Json::Array(
+				list.into_iter().filter_map(Self::value).collect(),
+			)),
+			Json::Object(map) => Some(Json::Object(Self::map(map))),
+			other => Some(other),
+		}
+	}
+
+	/// Whether a query of `text` has a `token`, or the `authSig` of a signed
+	/// path.
+	fn holds_key(text: &str) -> bool {
+		text.split(['?', '&']).skip(1).any(|param| {
+			param.split_once('=').is_some_and(|(name, _)| {
+				let name = name.to_ascii_lowercase();
+				name.contains("token") || name == "authsig"
+			})
+		})
 	}
 }
 
@@ -229,7 +253,7 @@ impl From<WireState> for HomeThingDetails {
 	fn from(wire: WireState) -> Self {
 		Self {
 			thing: (&wire).into(),
-			attributes: wire.told(),
+			attributes: Keyless::map(wire.attributes),
 		}
 	}
 }
@@ -402,6 +426,8 @@ impl From<WireEvent> for HomeEvent {
 /// `homeassistant/components/todo/services.py`.
 #[derive(Deserialize)]
 pub(crate) struct WireItem {
+	/// Left out where its list names none.
+	#[serde(default)]
 	summary: String,
 	#[serde(default)]
 	uid: Option<SmolStr>,

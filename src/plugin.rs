@@ -36,6 +36,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::employment_hero::prelude::EmploymentHeroPlugin);
 		#[cfg(feature = "eventbrite")]
 		app.add_plugins(crate::eventbrite::prelude::EventbritePlugin);
+		#[cfg(feature = "feeds")]
+		app.add_plugins(crate::feeds::prelude::FeedsPlugin);
 		#[cfg(any(
 			feature = "gmail",
 			feature = "google_calendar",
@@ -69,6 +71,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::linkedin::prelude::LinkedInPlugin);
 		#[cfg(feature = "mailchimp")]
 		app.add_plugins(crate::mailchimp::prelude::MailchimpPlugin);
+		#[cfg(feature = "matrix")]
+		app.add_plugins(crate::matrix::prelude::MatrixPlugin);
 		#[cfg(any(
 			feature = "facebook_pages",
 			feature = "instagram",

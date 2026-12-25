@@ -34,6 +34,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`eventbrite`](https://github.com/mrchantey/beet_adapters/tree/main/crates/eventbrite) | an organization's events on Eventbrite on the `ticketing` and `orders` contracts, and making one, mocked |
 | [`excel`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the tables of an Excel workbook on the `table` contract, mocked |
 | [`facebook_pages`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | a Facebook Page's posts on the `social` contract, mocked |
+| [`feeds`](https://github.com/mrchantey/beet_adapters/tree/main/crates/feeds) | news, blogs and podcasts by their RSS, Atom and JSON feeds, read and watched, mocked |
 | [`gmail`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a Gmail mailbox on the `mail` contract, mocked |
 | [`google_calendar`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a person's Google calendars on the `calendars` contract, mocked |
 | [`google_chat`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the spaces and chats of a person in Google Chat on the `vendor-threads` contract, mocked |
@@ -55,6 +56,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`klaviyo`](https://github.com/mrchantey/beet_adapters/tree/main/crates/klaviyo) | the lists, campaigns and profiles of a Klaviyo account on the `newsletter` and `contacts` contracts, mocked |
 | [`linkedin`](https://github.com/mrchantey/beet_adapters/tree/main/crates/linkedin) | the posts of a LinkedIn page or person on the `social` contract, mocked |
 | [`mailchimp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mailchimp) | the audiences, campaigns and contacts of a Mailchimp account on the `newsletter` and `contacts` contracts, mocked |
+| [`matrix`](https://github.com/mrchantey/beet_adapters/tree/main/crates/matrix) | the rooms and direct messages of a Matrix account, as Element shows them, on the `vendor-threads` contract, mocked |
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |
 | [`microsoft_teams`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the chats and channels of a person in Microsoft Teams on the `vendor-threads` contract, mocked |
 | [`mindbody`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mindbody) | the appointments and classes of a business by Mindbody on the `bookings` and `appointments` contracts, mocked |

@@ -21,6 +21,9 @@ impl HomeAssistantReader {
 	pub(crate) const ACT: &'static str = "act";
 	/// What a picture is asked for as.
 	pub(crate) const PICTURE: &'static str = "take picture";
+	/// What a bare `400` says.
+	pub(crate) const NO_SUCH_VALUE: &'static str =
+		"it takes no such value, or was not given one it needs";
 }
 
 impl ReplyReader for HomeAssistantReader {
@@ -36,10 +39,7 @@ impl ReplyReader for HomeAssistantReader {
 			.ok()
 			.map(|body| body.message);
 		let (kind, message) = match (status.as_u16(), said) {
-			(400, None) => (
-				failure.kind,
-				"it takes no such value, or was not given one it needs".into(),
-			),
+			(400, None) => (failure.kind, Self::NO_SUCH_VALUE.into()),
 			(401, _) => (
 				failure.kind,
 				"the token is no good, or its user may not do this".into(),

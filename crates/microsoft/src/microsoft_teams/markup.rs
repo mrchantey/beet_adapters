@@ -3,6 +3,7 @@ use super::ids::*;
 use super::types::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
+use std::cell::RefCell;
 
 /// The elements Teams shows, by
 /// [Send chatMessage](https://learn.microsoft.com/en-us/graph/api/chatmessage-post)
@@ -88,20 +89,66 @@ impl TeamsMarkup {
 			}
 			.xok();
 		}
-		let nodes = Self::nodes(body.content());
-		let mut reader = MarkupReader {
-			mentions,
-			me,
-			markup: default(),
-			has_line: false,
-			owes_break: false,
-			depth: 0,
-			pictures: Vec::new(),
+		let pictures = RefCell::new(Vec::new());
+		let own = |element: &BsxElement,
+		           reader: &mut PostHtml|
+		 -> Result<bool> {
+			let children = element.children.as_slice();
+			match element.tag.as_str() {
+				"pre" | "codeblock" => {
+					let language = PostHtml::attribute(element, "class")
+						.filter(|class| {
+							!class.is_empty() && *class != Self::NO_LANGUAGE
+						});
+					reader.code_block(language, children)?;
+				}
+				"at" => {
+					let name = format!("@{}", PostHtml::raw(children).trim());
+					match Self::mentioned(element, mentions) {
+						Some(user) if user == me => {}
+						Some(user) => {
+							let user = TeamsIds::actor(&user)?;
+							reader.span(PostMark::Mention(user), |reader| {
+								reader.words(&name);
+								OK
+							})?;
+						}
+						None => reader.words(&name),
+					}
+				}
+				"emoji" => {
+					if let Some(emoji) = PostHtml::attribute(element, "alt") {
+						reader.words(emoji);
+					}
+				}
+				// one kept with the message is one of its files, and any other
+				// is where it is
+				"img" => {
+					let source =
+						PostHtml::attribute(element, "src").unwrap_or_default();
+					match Self::hosted(source) {
+						Some(id) => {
+							let mut pictures = pictures.borrow_mut();
+							if !pictures.contains(&id) {
+								pictures.push(id);
+							}
+						}
+						None if source.starts_with("https://") => {
+							reader.words(source);
+						}
+						None => {}
+					}
+				}
+				// each stands for something of the message's own
+				"attachment" | "systemEventMessage" => {}
+				_ => return false.xok(),
+			}
+			true.xok()
 		};
-		reader.read_all(&nodes)?;
+		let markup = PostMarkup::from_html(&Self::nodes(body.content()), &own)?;
 		TeamsRead {
-			markdown: reader.markup.to_markdown().trim().to_string(),
-			pictures: reader.pictures,
+			markdown: markup.to_markdown().trim().to_string(),
+			pictures: pictures.into_inner(),
 		}
 		.xok()
 	}
@@ -138,7 +185,7 @@ impl TeamsMarkup {
 			let BsxNode::Element(element) = node else {
 				continue;
 			};
-			match (element.tag.as_str(), Self::attribute(element, "id")) {
+			match (element.tag.as_str(), PostHtml::attribute(element, "id")) {
 				("attachment", Some(id)) if Some(id) == quoted => {
 					before.push_str(&Self::attachment(id));
 				}
@@ -146,7 +193,8 @@ impl TeamsMarkup {
 					after.push_str(&Self::attachment(id));
 				}
 				("img", _)
-					if let Some(source) = Self::attribute(element, "src") =>
+					if let Some(source) =
+						PostHtml::attribute(element, "src") =>
 				{
 					after.push_str(&Self::picture(source));
 				}
@@ -167,106 +215,26 @@ impl TeamsMarkup {
 		format!("<img src=\"{}\">", html_ext::escape_xml_attribute(source))
 	}
 
-	fn attribute<'a>(element: &'a BsxElement, key: &str) -> Option<&'a str> {
-		element
-			.attributes
-			.iter()
-			.find(|attribute| attribute.key == key)
-			.and_then(|attribute| match &attribute.value {
-				AttrValue::Str(value) => Some(value.as_str()),
-				_ => None,
-			})
-	}
-
 	/// Markdown as Teams takes it. Whatever only looks like a mark of its is
 	/// escaped, so `<at>` typed by hand rings nobody.
 	pub fn write(markdown: &str) -> TeamsWritten {
-		let markup = PostMarkup::parse(markdown);
 		let mut mentions = Vec::new();
-		let html = Self::write_range(
-			&markup.text,
-			0..markup.text.len(),
-			&markup.spans,
-			&mut mentions,
-		);
-		TeamsWritten { html, mentions }
-	}
-
-	/// The words of `range` with `spans`, which are within it.
-	fn write_range(
-		text: &str,
-		range: core::ops::Range<usize>,
-		mut spans: &[PostMarkupSpan],
-		mentions: &mut Vec<serde_json::Value>,
-	) -> String {
-		let mut written = String::new();
-		let mut offset = range.start;
-		while let Some((span, rest)) = spans.split_first() {
-			let inside = rest
-				.iter()
-				.take_while(|inner| inner.range.start < span.range.end)
-				.count();
-			let (inner, after) = rest.split_at(inside);
-			// a block begins and ends its own lines
-			let is_block = matches!(
-				span.mark,
-				PostMark::CodeBlock { .. } | PostMark::Quote
-			);
-			let before = &text[offset..span.range.start];
-			let before = match is_block {
-				true => before.strip_suffix('\n').unwrap_or(before),
-				false => before,
-			};
-			written.push_str(&Self::escape(before));
-			written.push_str(&Self::write_span(text, span, inner, mentions));
-			offset = span.range.end;
-			if is_block && text[offset..range.end].starts_with('\n') {
-				offset += 1;
-			}
-			spans = after;
-		}
-		written.push_str(&Self::escape(&text[offset..range.end]));
-		written
-	}
-
-	fn write_span(
-		text: &str,
-		span: &PostMarkupSpan,
-		inner: &[PostMarkupSpan],
-		mentions: &mut Vec<serde_json::Value>,
-	) -> String {
-		// what holds no mark of its own
-		let words = &text[span.range.clone()];
-		let mut within = |tag: &str| {
-			let held =
-				Self::write_range(text, span.range.clone(), inner, mentions);
-			format!("<{tag}>{held}</{tag}>")
-		};
-		match &span.mark {
-			PostMark::Bold => within("strong"),
-			PostMark::Italic => within("em"),
-			PostMark::Strike => within("s"),
-			PostMark::Quote => within("blockquote"),
-			PostMark::Code => {
-				format!("<code>{}</code>", html_ext::escape_xml_text(words))
-			}
-			PostMark::CodeBlock { language } => {
-				let language = language
-					.as_deref()
-					.filter(|language| Self::LANGUAGES.contains(language))
-					.unwrap_or(Self::NO_LANGUAGE);
-				format!(
-					"<codeblock class=\"{language}\"><code>{}</code></codeblock>",
-					Self::escape(words)
-				)
-			}
-			PostMark::Link(url) => format!(
-				"<a href=\"{}\">{}</a>",
-				html_ext::escape_xml_attribute(&url.to_string()),
-				Self::escape(words)
-			),
-			PostMark::Mention(actor) => match TeamsIds::user(actor) {
-				Ok(user) => {
+		let html = PostMarkup::parse(markdown).to_html(|mark, words| {
+			match mark {
+				PostMark::CodeBlock { language } => {
+					let language = language
+						.as_deref()
+						.filter(|language| Self::LANGUAGES.contains(language))
+						.unwrap_or(Self::NO_LANGUAGE);
+					Some(format!(
+						"<codeblock class=\"{language}\"><code>{}</code>\
+						 </codeblock>",
+						PostHtml::escape(words)
+					))
+				}
+				PostMark::Mention(actor) => {
+					// one of another product stays its name
+					let user = TeamsIds::user(actor).ok()?;
 					let name = words.strip_prefix('@').unwrap_or(words);
 					let id = mentions.len();
 					mentions.push(serde_json::json!({
@@ -278,319 +246,38 @@ impl TeamsMarkup {
 							"userIdentityType": "aadUser",
 						}},
 					}));
-					format!("<at id=\"{id}\">{}</at>", Self::escape(name))
+					Some(format!(
+						"<at id=\"{id}\">{}</at>",
+						PostHtml::escape(name)
+					))
 				}
-				// one of another product stays its name
-				Err(_) => Self::escape(words),
-			},
-		}
+				_ => None,
+			}
+		});
+		TeamsWritten { html, mentions }
 	}
 
-	fn escape(text: &str) -> String {
-		html_ext::escape_xml_text(text).replace('\n', "<br>")
-	}
-}
-
-struct MarkupReader<'a> {
-	mentions: &'a [TeamsMention],
-	me: &'a str,
-	markup: PostMarkup,
-	/// Whether the last line holds anything, if only a space that shows.
-	has_line: bool,
-	/// Whether a block began or ended, so what comes next is on its own line.
-	owes_break: bool,
-	/// How many lists this is within.
-	depth: usize,
-	pictures: Vec<SmolStr>,
-}
-
-impl MarkupReader<'_> {
-	/// Written by Teams in an empty paragraph, which shows as an empty line.
-	const NO_BREAK: char = '\u{a0}';
-
-	fn read_all(&mut self, nodes: &[BsxNode]) -> Result {
-		for node in nodes {
-			match node {
-				BsxNode::Text(text) => self.words(text),
-				BsxNode::Element(element) => self.read_element(element)?,
-				_ => {}
-			}
-		}
-		OK
-	}
-
-	fn read_element(&mut self, element: &BsxElement) -> Result {
-		let children = element.children.as_slice();
-		match element.tag.as_str() {
-			"br" => {
-				self.begin();
-				self.markup.text.push('\n');
-				self.has_line = false;
-			}
-			"strong" | "b" => self.marked(PostMark::Bold, children)?,
-			"em" | "i" => self.marked(PostMark::Italic, children)?,
-			"s" | "strike" | "del" => {
-				self.marked(PostMark::Strike, children)?;
-			}
-			"code" => {
-				let code = Self::raw(children);
-				self.span(PostMark::Code, |reader| {
-					reader.markup.text.push_str(&code);
-					OK
-				})?;
-				self.has_line |= !code.is_empty();
-			}
-			"pre" | "codeblock" => {
-				let language = TeamsMarkup::attribute(element, "class")
-					.filter(|class| {
-						!class.is_empty() && *class != TeamsMarkup::NO_LANGUAGE
-					})
-					.map(SmolStr::new);
-				let code = Self::raw(children);
-				self.block(|reader| {
-					reader.span(PostMark::CodeBlock { language }, |reader| {
-						reader.markup.text.push_str(code.trim_matches('\n'));
-						reader.has_line = true;
-						OK
-					})
-				})?;
-			}
-			"blockquote" => {
-				self.block(|reader| reader.marked(PostMark::Quote, children))?
-			}
-			"a" => self.read_link(element)?,
-			"at" => self.read_mention(element)?,
-			"emoji" => {
-				if let Some(emoji) = TeamsMarkup::attribute(element, "alt") {
-					self.words(emoji);
-				}
-			}
-			"img" => self.read_picture(element),
-			// each stands for something of the message's own
-			"attachment" | "systemEventMessage" => {}
-			"ul" | "ol" => self.read_list(element)?,
-			"h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
-				let level = element.tag[1..].parse::<usize>()?;
-				self.block(|reader| {
-					reader.lead(&format!("{} ", "#".repeat(level)));
-					reader.read_all(children)
-				})?;
-			}
-			"tr" => self.block(|reader| {
-				let mut cells = 0;
-				for node in children {
-					if let BsxNode::Element(cell) = node {
-						if cells > 0 {
-							reader.lead(" | ");
-						}
-						cells += 1;
-						reader.read_all(&cell.children)?;
-					}
-				}
-				OK
-			})?,
-			// written `<p>&nbsp;</p>`, whose space the parser takes for one
-			// between tags
-			"p" if children.is_empty() => {
-				self.block(|reader| {
-					reader.lead("");
-					OK
-				})?;
-			}
-			"p" | "div" | "table" => {
-				self.block(|reader| reader.read_all(children))?;
-			}
-			_ => self.read_all(children)?,
-		}
-		OK
-	}
-
-	/// Each item on a line of its own, those of a list within one further in.
-	fn read_list(&mut self, element: &BsxElement) -> Result {
-		self.depth += 1;
-		let mut number = 0;
-		for node in &element.children {
-			let BsxNode::Element(item) = node else {
-				continue;
-			};
-			number += 1;
-			let mark = match element.tag.as_str() {
-				"ol" => format!("{number}. "),
-				_ => "- ".to_string(),
-			};
-			let indent = "  ".repeat(self.depth - 1);
-			self.block(|reader| {
-				reader.lead(&format!("{indent}{mark}"));
-				// its own first paragraph is on the same line
-				match item.children.as_slice() {
-					[BsxNode::Element(first), rest @ ..]
-						if matches!(first.tag.as_str(), "p" | "div") =>
-					{
-						reader.read_all(&first.children)?;
-						reader.owes_break = !rest.is_empty();
-						reader.read_all(rest)
-					}
-					children => reader.read_all(children),
-				}
-			})?;
-		}
-		self.depth -= 1;
-		OK
-	}
-
-	/// A link, its address alone where that is what it says.
-	fn read_link(&mut self, element: &BsxElement) -> Result {
-		let url = TeamsMarkup::attribute(element, "href")
-			.and_then(|url| Url::parse_absolute(url).ok());
-		let words = Self::raw(&element.children);
-		match url {
-			Some(url) if words.trim().is_empty() => {
-				self.words(&url.to_string());
-				OK
-			}
-			Some(url)
-				if words.trim() != url.to_string()
-					&& TeamsMarkup::attribute(element, "href")
-						!= Some(words.trim()) =>
-			{
-				self.marked(PostMark::Link(url), &element.children)
-			}
-			_ => self.read_all(&element.children),
-		}
-	}
-
-	/// Whoever `<at id="0">` names, by the message's own list of them.
-	fn read_mention(&mut self, element: &BsxElement) -> Result {
-		let user = TeamsMarkup::attribute(element, "id")
-			.and_then(|id| id.parse::<i64>().ok())
-			.and_then(|id| {
-				self.mentions.iter().find(|mention| mention.id == id)
-			})
+	/// Whom `<at id="0">` names, by the message's own list of them, `None` for a
+	/// channel, a team or a tag.
+	fn mentioned(
+		element: &BsxElement,
+		mentions: &[TeamsMention],
+	) -> Option<SmolStr> {
+		let id = PostHtml::attribute(element, "id")?.parse::<i64>().ok()?;
+		mentions
+			.iter()
+			.find(|mention| mention.id == id)
 			.and_then(TeamsMention::user)
-			.and_then(|user| user.id.clone());
-		let name = format!("@{}", Self::raw(&element.children).trim());
-		match user {
-			Some(user) if user == self.me => OK,
-			Some(user) => self.span(
-				PostMark::Mention(TeamsIds::actor(&user)?),
-				|reader| {
-					reader.words(&name);
-					OK
-				},
-			),
-			// a channel, a team or a tag
-			None => {
-				self.words(&name);
-				OK
-			}
-		}
+			.and_then(|user| user.id.clone())
 	}
 
-	/// A picture kept with the message is one of its files, and any other is
-	/// where it is.
-	fn read_picture(&mut self, element: &BsxElement) {
-		let Some(source) = TeamsMarkup::attribute(element, "src") else {
-			return;
-		};
-		let hosted = source
+	/// The id of a picture kept with the message, `None` for one elsewhere.
+	fn hosted(source: &str) -> Option<SmolStr> {
+		source
 			.split_once("/hostedContents/")
 			.and_then(|(_, rest)| rest.strip_suffix("/$value"))
-			.filter(|id| !id.is_empty() && !id.contains('/'));
-		match hosted {
-			Some(id) => {
-				let id = SmolStr::new(id);
-				if !self.pictures.contains(&id) {
-					self.pictures.push(id);
-				}
-			}
-			None if source.starts_with("https://") => self.words(source),
-			None => {}
-		}
-	}
-
-	// ---- what is written of it ----
-
-	/// Put whatever comes next on its own line, where a block came before.
-	fn begin(&mut self) {
-		if core::mem::take(&mut self.owes_break) {
-			self.markup.text.push('\n');
-			self.has_line = false;
-		}
-	}
-
-	/// `text` as HTML shows it, any run of spaces being one.
-	fn words(&mut self, text: &str) {
-		for char in text.chars() {
-			let is_space = char.is_ascii_whitespace();
-			let is_first = !self.has_line || self.owes_break;
-			if is_space && (is_first || self.markup.text.ends_with([' ', '\n']))
-			{
-				continue;
-			}
-			self.begin();
-			self.has_line = true;
-			self.markup.text.push(match char {
-				Self::NO_BREAK => ' ',
-				_ if is_space => ' ',
-				char => char,
-			});
-		}
-	}
-
-	/// What a line opens with, as it is.
-	fn lead(&mut self, text: &str) {
-		self.begin();
-		self.markup.text.push_str(text);
-		self.has_line = true;
-	}
-
-	/// Whatever `read` adds, on lines of its own.
-	fn block(&mut self, read: impl FnOnce(&mut Self) -> Result) -> Result {
-		self.owes_break |= self.has_line;
-		read(self)?;
-		self.owes_break |= self.has_line;
-		OK
-	}
-
-	fn marked(&mut self, mark: PostMark, children: &[BsxNode]) -> Result {
-		self.span(mark, |reader| reader.read_all(children))
-	}
-
-	/// Mark everything `read` adds to the text but the spaces around it.
-	fn span(
-		&mut self,
-		mark: PostMark,
-		read: impl FnOnce(&mut Self) -> Result,
-	) -> Result {
-		self.begin();
-		let start = self.markup.text.len();
-		let index = self.markup.spans.len();
-		read(self)?;
-		let held = &self.markup.text[start..];
-		let end = start + held.trim_end().len();
-		let start = start + held.len() - held.trim_start().len();
-		if start < end {
-			self.markup.spans.insert(index, PostMarkupSpan {
-				range: start..end,
-				mark,
-			});
-		}
-		OK
-	}
-
-	/// The words of `nodes` as they were typed.
-	fn raw(nodes: &[BsxNode]) -> String {
-		nodes
-			.iter()
-			.map(|node| match node {
-				BsxNode::Text(text) => {
-					text.replace(Self::NO_BREAK, " ").replace('\r', "")
-				}
-				BsxNode::Element(element) if element.tag == "br" => "\n".into(),
-				BsxNode::Element(element) => Self::raw(&element.children),
-				_ => String::new(),
-			})
-			.collect()
+			.filter(|id| !id.is_empty() && !id.contains('/'))
+			.map(SmolStr::new)
 	}
 }
 

@@ -117,6 +117,30 @@ impl HomeAssistantMock {
 				json!({"friendly_name": "Front door lock"}),
 			),
 			thing("lock.shed", "locked", json!({"friendly_name": "Shed"})),
+			// `code_format` of `homeassistant/components/lock/entity.py`
+			thing(
+				"lock.safe",
+				"locked",
+				json!({"friendly_name": "Safe", "code_format": "^\\d{4}$"}),
+			),
+			thing(
+				"group.locks",
+				"locked",
+				json!({"entity_id": ["lock.front_door", "lock.safe"]}),
+			),
+			// a signed path (`async_process_play_media_url` of
+			// `homeassistant/components/media_player/browse_media.py`) and a
+			// picture another server keeps behind its own key
+			thing(
+				"media_player.tv",
+				"playing",
+				json!({"friendly_name": "Television",
+					"media_content_id":
+						"http://homeassistant.local:8123/media/a.mp3?authSig=k3y",
+					"entity_picture":
+						"http://media.lan/art?X-Plex-Token=k3y",
+					"queue": [{"art": "/art?size=1&token=k3y"}, {"title": "A"}]}),
+			),
 			thing(
 				"scene.evening",
 				"unknown",
@@ -309,6 +333,12 @@ impl HomeAssistantMock {
 	fn services() -> Json {
 		let target = |kind: &str| json!({"entity": [{"domain": [kind]}]});
 		json!([
+			// `homeassistant/components/bond/services.yaml`
+			{"domain": "bond", "services": {
+				"start_increasing_brightness": {"target": {"entity": [
+					{"integration": "bond", "domain": ["light"]},
+				]}, "fields": {}},
+			}},
 			{"domain": "light", "services": {
 				"turn_on": {"target": target("light"), "fields": {
 					"brightness_pct": {"selector": {"number":
@@ -321,6 +351,10 @@ impl HomeAssistantMock {
 						{"min": 0, "max": 300}}},
 				}},
 			}},
+			// `homeassistant/components/homeassistant/services.yaml`
+			{"domain": "homeassistant", "services": {
+				"turn_off": {"target": null, "fields": {}},
+			}},
 			{"domain": "lock", "services": {
 				"unlock": {"target": target("lock"), "fields": {
 					"code": {"example": 1234, "selector": {"text": null}},
@@ -332,6 +366,10 @@ impl HomeAssistantMock {
 			{"domain": "script", "services": {
 				"good_night": {"name": "Good night",
 					"description": "Turns everything off", "fields": {},
+					"response": {"optional": true}},
+				"half_done": {"name": "Half done", "fields": {},
+					"response": {"optional": true}},
+				"half_allowed": {"name": "Half allowed", "fields": {},
 					"response": {"optional": true}},
 			}},
 			{"domain": "todo", "services": {
@@ -439,10 +477,31 @@ impl HomeState {
 		if data.get("area_id") == Some(&json!(["kitchen"])) {
 			ids.push("light.kitchen".into());
 		}
+		// a group is what is in it (`TargetSelection`'s expansion of
+		// `homeassistant/helpers/target.py`)
+		if let Some(place) = ids.iter().position(|id| id == "group.locks") {
+			ids.splice(place..=place, [
+				"lock.front_door".to_string(),
+				"lock.safe".to_string(),
+			]);
+		}
+		// `homeassistant.turn_off` hands each kind to its own action, and
+		// passes over a kind with none
+		// (`homeassistant/components/homeassistant/services.py`)
+		let has_own = |kind: &str| {
+			services.as_array().unwrap().iter().any(|known| {
+				known["domain"] == kind
+					&& known["services"].get(service).is_some()
+			})
+		};
 		let ids = ids
 			.into_iter()
 			.filter(|id| {
-				HomeId::kind(id) == domain
+				let is_reached = match domain {
+					"homeassistant" => has_own(HomeId::kind(id)),
+					_ => HomeId::kind(id) == domain,
+				};
+				is_reached
 					&& self
 						.find(id)
 						.is_some_and(|thing| thing["state"] != "unavailable")
@@ -459,9 +518,21 @@ impl HomeState {
 				};
 				Self::answer(domain, id, &data)
 			}
+			// a step it cannot take, after one it did, which
+			// `APIDomainServicesView` answers as a bare `400`
+			("script", "half_done") => {
+				self.set("light.hall", "off");
+				Err(HomeRefusal::BAD)
+			}
+			// and one its user may not have
+			("script", "half_allowed") => {
+				self.set("light.hall", "off");
+				Err(HomeRefusal::UNAUTHORIZED)
+			}
 			_ => {
+				let has_code = data.contains_key("code");
 				self.done.push((format!("{domain}.{service}"), data.into()));
-				self.change(service, ids, answers)
+				self.change(service, ids, has_code, answers)
 			}
 		}
 	}
@@ -470,10 +541,22 @@ impl HomeState {
 		&mut self,
 		service: &str,
 		ids: Vec<String>,
+		has_code: bool,
 		answers: bool,
 	) -> Answered {
 		let mut changed = Vec::new();
+		let mut refused = None;
 		for id in &ids {
+			// each is done apart, and the first refusal answered once all are
+			// (`_async_handle_entity_calls` of
+			// `homeassistant/helpers/service.py`)
+			if id == "lock.safe" && !has_code {
+				refused = Some(HomeRefusal::said(
+					400,
+					"The code for lock.safe doesn't match pattern ^\\d{4}$.",
+				));
+				continue;
+			}
 			if id == "lock.shed" {
 				return Err(HomeRefusal::said(500, "The lock is jammed"));
 			}
@@ -490,10 +573,18 @@ impl HomeState {
 				}
 			}
 		}
+		if let Some(refused) = refused {
+			return Err(refused);
+		}
 		HomeAssistantMock::json(&match answers {
 			true => json!({
 				"changed_states": changed,
-				"service_response": {"lights_left_on": 2},
+				"service_response": {
+					"lights_left_on": 2,
+					// `get_browse_image_url` of
+					// `homeassistant/components/media_player/entity.py`
+					"thumbnail": "/api/media_player_proxy/media_player.tv/browse_media/a/b?token=k3y",
+				},
 			}),
 			false => changed.into(),
 		})
@@ -527,13 +618,18 @@ impl HomeState {
 						"status": "needs_action", "due": "2026-05-02"}),
 					json!({"summary": "Bread", "uid": "it-2",
 						"status": "completed"}),
+					// `api_items_factory` of
+					// `homeassistant/components/todo/entity.py` leaves out
+					// what a list did not say
+					json!({"uid": "it-3"}),
 				];
 				let wanted = data.get("status").and_then(Json::as_array);
 				let items = items
 					.into_iter()
 					.filter(|item| {
 						wanted.is_none_or(|wanted| {
-							wanted.contains(&item["status"])
+							item.get("status")
+								.is_some_and(|status| wanted.contains(status))
 						})
 					})
 					.collect::<Vec<_>>();
@@ -804,6 +900,10 @@ async fn lists_what_is_there() {
 		.kind
 		.xpect_eq(ApiFailureKind::NotFound);
 		get(&scene, "rooms").await?[1]["name"].xpect_eq(json!("Living room"));
+		let player = get(&scene, "thing/media_player.tv").await?;
+		player["attributes"].xpect_eq(json!({
+			"friendly_name": "Television", "queue": [{}, {"title": "A"}],
+		}));
 		// one whole, with no key to its picture
 		let camera = get(&scene, "thing/camera.garden").await?;
 		camera["attributes"].xpect_eq(json!({"friendly_name": "Garden"}));
@@ -923,12 +1023,14 @@ async fn tells_what_is_ahead() {
 			.message
 			.xpect_contains("server is away");
 		// 3. what is to do
+		// one that says neither what it is nor whether it is done is to do
 		get(&scene, "items/todo.shopping_list?done=false")
 			.await?
-			.xpect_eq(json!([{
-				"id": "it-1", "title": "Milk", "is_done": false,
-				"due": "2026-05-02",
-			}]));
+			.xpect_eq(json!([
+				{"id": "it-1", "title": "Milk", "is_done": false,
+					"due": "2026-05-02"},
+				{"id": "it-3", "title": "", "is_done": false},
+			]));
 		get(&scene, "items/todo.shopping_list?done=true").await?[0]["title"]
 			.xpect_eq(json!("Bread"));
 		OK
@@ -1090,6 +1192,86 @@ async fn consent_is_to_what_is_named() {
 		})
 		.await;
 	}
+}
+
+/// What Home Assistant would answer as done, and pass over, is refused.
+#[beet::test]
+async fn acts_on_nothing_it_would_pass_over() {
+	let house = HomeAssistantMock::new();
+	with_scene(&house.clone(), "", |scene| async move {
+		let home = scene.own::<HomeAssistantClient>().await?;
+		let receipts =
+			CallReceipts::new(scene.tables().await?, HomeAssistant::ID, "home");
+		for body in [
+			// a script is done to nothing it is handed
+			json!({"action": "script.good_night", "things": ["light.hall"]}),
+			json!({"action": "script.good_night", "rooms": ["Kitchen"]}),
+			// a kind with no such action of its own, one out of reach, and
+			// nothing at all
+			json!({
+				"action": "homeassistant.turn_off",
+				"things": ["lock.front_door"],
+			}),
+			json!({
+				"action": "homeassistant.turn_off", "things": ["light.attic"],
+			}),
+			json!({"action": "homeassistant.turn_off"}),
+			// one out of reach, by another domain's action
+			json!({
+				"action": "bond.start_increasing_brightness",
+				"things": ["light.attic"],
+			}),
+			// rooms with nothing in them it is done to
+			json!({"action": "light.turn_on", "rooms": ["salotto_1"]}),
+			json!({"action": "lock.unlock", "rooms": ["Kitchen"]}),
+		] {
+			failed(home.act(&receipts, input(body), CallToken::mint()).await)
+				.kind
+				.xpect_eq(ApiFailureKind::Invalid);
+		}
+		house.state().done.is_empty().xpect_true();
+		OK
+	})
+	.await;
+}
+
+/// A refusal after some of it was done is not one that nothing happened.
+#[beet::test]
+async fn owns_that_some_may_be_done() {
+	let house = HomeAssistantMock::new();
+	with_scene(&house.clone(), "", |scene| async move {
+		let home = scene.own::<HomeAssistantClient>().await?;
+		let receipts =
+			CallReceipts::new(scene.tables().await?, HomeAssistant::ID, "home");
+		let ask = async |body: Json| {
+			failed(home.act(&receipts, input(body), CallToken::mint()).await)
+				.kind
+		};
+		ask(json!({
+			"action": "lock.unlock",
+			"things": ["lock.front_door", "lock.safe"],
+		}))
+		.await
+		.xpect_eq(ApiFailureKind::OutcomeUnknown);
+		house.state().find("lock.front_door").unwrap()["state"]
+			.clone()
+			.xpect_eq(json!("unlocked"));
+		// a group is several things, however it is named
+		ask(json!({"action": "lock.unlock", "things": ["group.locks"]}))
+			.await
+			.xpect_eq(ApiFailureKind::OutcomeUnknown);
+		for script in ["script.half_done", "script.half_allowed"] {
+			ask(json!({"action": script}))
+				.await
+				.xpect_eq(ApiFailureKind::OutcomeUnknown);
+		}
+		// one thing alone, refused, was not done
+		ask(json!({"action": "lock.unlock", "things": ["lock.safe"]}))
+			.await
+			.xpect_eq(ApiFailureKind::Invalid);
+		OK
+	})
+	.await;
 }
 
 #[beet::test]

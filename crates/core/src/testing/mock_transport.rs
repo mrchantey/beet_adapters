@@ -171,10 +171,12 @@ impl MockTransport {
 		self.state.lock().unwrap_or_else(PoisonError::into_inner)
 	}
 
-	async fn answer(&self, request: Request) -> Result<Response> {
-		// 1. the request, its body read whole
-		let (parts, body) = request.into_parts();
-		let body = body.into_bytes().await?;
+	async fn answer(&self, mut request: Request) -> Result<Response> {
+		// 1. the request, its body read whole and all else of it kept, ie
+		// whether its redirects are followed
+		let body = core::mem::take(&mut request.body).into_bytes().await?;
+		request.body = body.clone().into();
+		let parts = request.request_parts().clone();
 		// 2. a token, answered as RFC 6749 has it, or as the vendor does
 		if MockToken::is_asked(&parts, &body) {
 			let count = {
@@ -195,10 +197,7 @@ impl MockTransport {
 				body: default(),
 				..self.call(&parts, &body)
 			});
-			return self
-				.mock
-				.answer(Request::from_parts(parts, body.into()))
-				.await;
+			return self.mock.answer(request).await;
 		}
 		// 3. the fault it meets
 		let fault = {
@@ -207,7 +206,6 @@ impl MockTransport {
 			state.next_fault()
 		};
 		let url = parts.url().to_string();
-		let request = Request::from_parts(parts, body.into());
 		match fault {
 			None => self.mock.answer(request).await,
 			Some(MockFault::Refuse(refusal)) => {

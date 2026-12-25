@@ -797,6 +797,7 @@ dependencies = [
  "beet_adapters_dropbox",
  "beet_adapters_employment_hero",
  "beet_adapters_eventbrite",
+ "beet_adapters_feeds",
  "beet_adapters_google",
  "beet_adapters_home_assistant",
  "beet_adapters_hubspot",
@@ -807,6 +808,7 @@ dependencies = [
  "beet_adapters_klaviyo",
  "beet_adapters_linkedin",
  "beet_adapters_mailchimp",
+ "beet_adapters_matrix",
  "beet_adapters_meta",
  "beet_adapters_microsoft",
  "beet_adapters_mindbody",
@@ -979,6 +981,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "beet_adapters_feeds"
+version = "0.1.0"
+dependencies = [
+ "async-lock",
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "beet_adapters_google"
 version = "0.1.0"
 dependencies = [
@@ -1076,6 +1089,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_mailchimp"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_matrix"
 version = "0.1.0"
 dependencies = [
  "beet",

@@ -8,6 +8,7 @@ mod kept_rows;
 mod linked_files;
 mod paged;
 mod product_provider;
+mod secret_address;
 mod unsupported;
 
 pub use call_token::*;
@@ -17,4 +18,5 @@ pub(crate) use kept_rows::*;
 pub use linked_files::*;
 pub use paged::*;
 pub use product_provider::*;
+pub use secret_address::*;
 pub use unsupported::*;

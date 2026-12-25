@@ -30,6 +30,9 @@ pub struct HomeAssistantActInput {
 /// An act that can be sent: its action, things and rooms are all there.
 struct ReadyAct {
 	action: HomeAction,
+	/// Whether it may hand part of itself on, so that a refusal can follow
+	/// what was done.
+	runs_others: bool,
 	things: Vec<HomeThing>,
 	rooms: Vec<HomeRoom>,
 	data: Map<String, Json>,
@@ -74,9 +77,21 @@ impl HomeAssistantActInput {
 			}
 		}
 		// 2. the action
-		let action = client
-			.actions(Some(HomeId::kind(&self.action)))
-			.await?
+		let kind = HomeId::kind(&self.action);
+		let domains = client.domains().await?;
+		let mut known = Vec::new();
+		// the kinds having an action of its name, which a generic one needs
+		let mut kinds_alike = Vec::new();
+		for domain in domains {
+			let name = &self.action[kind.len() + 1..];
+			if domain.services.contains_key(name) {
+				kinds_alike.push(domain.domain.clone());
+			}
+			if domain.domain == kind {
+				known = domain.into_actions()?;
+			}
+		}
+		let action = known
 			.into_iter()
 			.find(|action| action.id == self.action)
 			.ok_or_else(|| {
@@ -89,7 +104,29 @@ impl HomeAssistantActInput {
 					),
 				)
 			})?;
-		// 3. what it is done to
+		// 3. what it is done to, which one done to nothing passes over
+		for (named, field, what) in [
+			(&self.things, "entity_id", "things"),
+			(&self.rooms, "area_id", "rooms"),
+		] {
+			if !named.is_empty() && !action.takes(field) {
+				return Err(HomeAssistantClient::invalid(
+					ACT,
+					format!(
+						"`{}` does not say it is done to `{what}`, and may pass \
+						 over them: see `home_assistant/actions`",
+						action.id
+					),
+				));
+			}
+		}
+		let is_generic = HomeAction::GENERIC.contains(&action.id.as_str());
+		if is_generic && self.things.is_empty() && self.rooms.is_empty() {
+			return Err(HomeAssistantClient::invalid(
+				ACT,
+				format!("`{}` needs `things` or `rooms`", action.id),
+			));
+		}
 		let mut things = Vec::with_capacity(self.things.len());
 		if !self.things.is_empty() {
 			let states = client.states().await?;
@@ -103,6 +140,20 @@ impl HomeAssistantActInput {
 					));
 				};
 				action.check(state)?;
+				let kind = HomeId::kind(&state.entity_id);
+				if is_generic
+					&& kind != "group"
+					&& !kinds_alike.iter().any(|alike| alike == kind)
+				{
+					return Err(HomeAssistantClient::invalid(
+						ACT,
+						format!(
+							"`{}` passes over `{id}`, a `{kind}` having no such \
+							 action",
+							action.id
+						),
+					));
+				}
 				things.push(state.into());
 			}
 		}
@@ -113,8 +164,29 @@ impl HomeAssistantActInput {
 				rooms.push(HomeAssistantClient::room_of(ACT, &known, room)?);
 			}
 		}
+		// rooms holding nothing it is done to are answered as done
+		if things.is_empty()
+			&& !rooms.is_empty()
+			&& !action.kinds.is_empty()
+			&& !rooms.iter().flat_map(|room| &room.things).any(|id| {
+				let kind = HomeId::kind(id);
+				kind == "group"
+					|| action.kinds.iter().any(|known| known == kind)
+			}) {
+			return Err(HomeAssistantClient::invalid(
+				ACT,
+				format!(
+					"nothing in those `rooms` is a `{}`, so `{}` would do \
+					 nothing",
+					action.kinds.join("` or `"),
+					action.id
+				),
+			));
+		}
+		let runs_others = ["script", "automation", "scene"].contains(&kind);
 		ReadyAct {
 			action,
+			runs_others,
 			things,
 			rooms,
 			data: self.data,
@@ -124,6 +196,19 @@ impl HomeAssistantActInput {
 }
 
 impl HomeAction {
+	/// Those handing each thing to the action of its own kind, by
+	/// `homeassistant/components/homeassistant/services.py`.
+	const GENERIC: [&'static str; 3] = [
+		"homeassistant.turn_on",
+		"homeassistant.turn_off",
+		"homeassistant.toggle",
+	];
+
+	/// Whether a thing or a room sent as `field` reaches it.
+	fn takes(&self, field: &str) -> bool {
+		self.has_target || self.fields.iter().any(|known| known.name == field)
+	}
+
 	/// Whether this is ever done to `thing`, by the function cited above.
 	fn check(&self, thing: &WireState) -> Result {
 		let id = &thing.entity_id;
@@ -142,8 +227,13 @@ impl HomeAction {
 				),
 			));
 		}
-		// what another kind does may be to reach it again
-		if thing.state == "unavailable" && kind == HomeId::kind(&self.id) {
+		// an action on things passes over one out of reach, whatever its kind,
+		// where another, ie `homeassistant.update_entity`, may reach it again
+		if thing.state == "unavailable"
+			&& (kind == HomeId::kind(&self.id)
+				|| self.kinds.iter().any(|known| known == kind)
+				|| Self::GENERIC.contains(&self.id.as_str()))
+		{
 			return Err(HomeAssistantClient::invalid(
 				HomeAssistantReader::ACT,
 				format!(
@@ -157,6 +247,41 @@ impl HomeAction {
 }
 
 impl ReadyAct {
+	/// `err`, unless it is a refusal that some of this may have come before:
+	/// one thing of several refused once the rest were done, or a step of a
+	/// script, for its values or its permission, by `APIDomainServicesView` and
+	/// `request_handler_factory` of `homeassistant/helpers/http.py`.
+	fn judge(&self, err: BevyError) -> BevyError {
+		let Some(api) = err.downcast_ref::<ApiError>() else {
+			return err;
+		};
+		// the server refuses a whole request it cannot read with no words
+		let is_bare = api.failure.message == HomeAssistantReader::NO_SUCH_VALUE;
+		let is_several = !self.rooms.is_empty()
+			|| self.things.len() > 1
+			|| self
+				.things
+				.iter()
+				.any(|thing| HomeId::kind(&thing.id) == "group");
+		let is_partial = match api.failure.status {
+			400 => self.runs_others || (is_several && !is_bare),
+			// the token was good a moment ago, when the action was looked for
+			401 => self.runs_others,
+			_ => false,
+		};
+		if !is_partial {
+			return err;
+		}
+		HomeAssistantClient::failure(
+			HomeAssistantReader::ACT,
+			ApiFailureKind::OutcomeUnknown,
+			format!(
+				"it failed, and may have been done in part: {}",
+				api.failure.message
+			),
+		)
+	}
+
 	/// The body it is sent as.
 	fn body(&self) -> Json {
 		let mut body = self.data.clone();
@@ -221,13 +346,17 @@ impl HomeAssistantClient {
 						.send(HomeAssistantReader::ACT, request, Resend::Once {
 							look: "`home_assistant/thing` says how each is now",
 						})
-						.await?;
+						.await
+						.map_err(|err| ready.judge(err))?;
 					let (changed, answer) = match answers {
 						true => {
 							let answer = answer.json::<WireAnswered>()?;
 							(
 								answer.changed_states,
-								Json::from(answer.service_response).xsome(),
+								Json::from(Keyless::map(
+									answer.service_response,
+								))
+								.xsome(),
 							)
 						}
 						false => (answer.json::<Vec<WireState>>()?, None),

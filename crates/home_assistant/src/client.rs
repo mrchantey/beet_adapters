@@ -153,10 +153,7 @@ impl HomeAssistantClient {
 		kind: Option<&str>,
 	) -> Result<Vec<HomeAction>> {
 		let mut actions = Vec::new();
-		for domain in self
-			.read::<Vec<WireDomain>>("read actions", Request::get("services"))
-			.await?
-		{
+		for domain in self.domains().await? {
 			if kind.is_none_or(|kind| domain.domain == kind) {
 				actions.extend(domain.into_actions()?);
 			}
@@ -164,6 +161,12 @@ impl HomeAssistantClient {
 		actions.retain(|action| self.allows(&action.id));
 		actions.sort_by(|one, other| one.id.cmp(&other.id));
 		actions.xok()
+	}
+
+	/// Everything the home can be asked to do, by kind, whatever may be done
+	/// here.
+	pub(crate) async fn domains(&self) -> Result<Vec<WireDomain>> {
+		self.read("read actions", Request::get("services")).await
 	}
 
 	/// Whether the tag lets `action` be done.
@@ -278,15 +281,13 @@ impl HomeAssistantClient {
 	) -> Result<Vec<HomeItem>> {
 		const ACTION: &str = "read items";
 		self.state_of(id, &["todo"]).await?;
-		let wanted = match is_done {
-			None => json!({}),
-			Some(true) => json!({"status": ["completed"]}),
-			Some(false) => json!({"status": ["needs_action"]}),
-		};
-		let items = self.answer(ACTION, "todo.get_items", id, wanted).await?;
+		// all are asked for, a `status` sent passing over what has none
+		let items =
+			self.answer(ACTION, "todo.get_items", id, json!({})).await?;
 		Self::list::<WireItem>(ACTION, id, items, "items")?
 			.into_iter()
 			.map(HomeItem::from)
+			.filter(|item| is_done.is_none_or(|done| item.is_done == done))
 			.collect::<Vec<_>>()
 			.xok()
 	}

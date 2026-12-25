@@ -65,6 +65,10 @@ impl HomeAssistantAccount {
 	}
 
 	/// Whether `host` is one only its own network can mean.
+	///
+	/// A name is taken only as written plainly, since a resolver or a browser
+	/// reads `3405803783`, `0xCB007107` or `203%2E0%2E113%2E7` as an address
+	/// anywhere.
 	fn is_at_home(host: &str) -> bool {
 		let host = host
 			.strip_prefix('[')
@@ -82,8 +86,16 @@ impl HomeAssistantAccount {
 				host.is_unique_local() || host.is_unicast_link_local()
 			}
 			Err(_) => {
-				!host.contains('.')
-					|| Self::HOME_NAMES.iter().any(|name| host.ends_with(name))
+				let is_plain = host.chars().all(|char| {
+					char.is_ascii_alphanumeric() || ".-_".contains(char)
+				});
+				let is_number = host.starts_with("0x")
+					|| host.chars().all(|char| char.is_ascii_digit());
+				is_plain
+					&& ((!host.contains('.') && !is_number)
+						|| Self::HOME_NAMES
+							.iter()
+							.any(|name| host.ends_with(name)))
 			}
 		}
 	}
@@ -209,6 +221,12 @@ mod test {
 		}
 		for address in [
 			"http://home.example.com:8123",
+			// `203.0.113.7` written so a resolver still reads it
+			"http://3405803783:8123",
+			"http://0xCB007107",
+			"http://203%2E0%2E113%2E7",
+			"http://203。0。113。7",
+			"http://example.com\\a.local",
 			"http://203.0.113.7:8123",
 			"http://172.32.0.1",
 			"http://[2001:db8::5]:8123",

@@ -1,0 +1,32 @@
+[package]
+name = "beet_adapters_feeds"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "News and podcast feeds for Beet: RSS, Atom and JSON Feed, read and watched"
+
+[dependencies]
+beet = { workspace = true }
+beet_adapters_core = { workspace = true }
+serde = { workspace = true }
+async-lock = "3"
+
+[dev-dependencies]
+# the tests load every example scene over a mock
+beet = { workspace = true, features = [
+	"testing",
+	"compile",
+	"scene",
+	"serde_plain",
+	"style",
+	"template",
+	"vault",
+	"fs",
+] }
+beet_adapters_core = { workspace = true, features = ["testing"] }
+serde_json = { workspace = true }
+
+# the beet harness main is `beet::test_main!()` in `lib.rs`
+[lib]
+harness = false
