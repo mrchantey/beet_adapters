@@ -47,6 +47,6 @@ impl ProductTag for Airbnb {
 		LettingSite::new(mount, AirbnbNames::pages(), self.site.as_deref())?
 			.with_every(self.every)
 			.with_wait(self.wait)
-			.land(mount, "airbnb/thread-for/:booking")
+			.land(mount, "airbnb/thread-for")
 	}
 }

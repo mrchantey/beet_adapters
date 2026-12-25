@@ -4,7 +4,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// How long the bot has been connected.
-#[action(route = "uptime")]
+#[action(exchange)]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn Uptime(cx: ActionContext<Request>) -> Result<MediaBytes> {
@@ -23,7 +23,7 @@ pub async fn Uptime(cx: ActionContext<Request>) -> Result<MediaBytes> {
 }
 
 /// Roll a die.
-#[action(route = "roll")]
+#[action(exchange)]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn Roll(
@@ -37,7 +37,7 @@ pub async fn Roll(
 }
 
 /// Who you are to Discord.
-#[action(route = "whoami")]
+#[action(exchange)]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn WhoAmI(cx: ActionContext<Request>) -> Result<MediaBytes> {
@@ -54,7 +54,7 @@ pub async fn WhoAmI(cx: ActionContext<Request>) -> Result<MediaBytes> {
 }
 
 /// Count the messages in this channel, up to ten thousand.
-#[action(route = "count")]
+#[action(exchange)]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn MessageCount(cx: ActionContext<Request>) -> Result<MediaBytes> {
@@ -70,7 +70,7 @@ pub async fn MessageCount(cx: ActionContext<Request>) -> Result<MediaBytes> {
 }
 
 /// Show the first message ever sent in this channel.
-#[action(route = "first")]
+#[action(exchange)]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn FirstMessage(cx: ActionContext<Request>) -> Result<MediaBytes> {

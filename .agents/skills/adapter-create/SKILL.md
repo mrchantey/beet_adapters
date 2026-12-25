@@ -83,6 +83,7 @@ In this order, a test beside each: the account, the reader, the product's tag an
 - **What one reading leaves out, all of them do**: the listing, the lookup, the feed and the hook. Where one cannot tell, the README says so.
 - **What a write leaves out**, and what a vendor may quietly not keep, is read back from its answer, and is an error rather than a success. What it cannot hold is refused before anything is sent.
 - **`Resend`** is said for each request, from what the notes say of repeating it. Anything that acts and may have happened ends in `OutcomeUnknown`, by a reply that does not read and a second request that fails as much as by a lost one, and `look` says where to see. An act that lands on the same result however often it is asked, ie voiding a ticket, reads that result back before it says so. Any other takes a `CallToken` and goes through `CallReceipts`. Where no page says how long the vendor keeps a key, `until` is a few minutes and `assumed`.
+- **A verb** is an `#[action(exchange)]` that takes its input as arguments: what it is about is a `#[param(path)]`, the rest a `#[param]`, and a long text or a file is in a JSON body. The product names it, `Verb::read::<TrelloCard>("trello/card")`, and its route is that name and then its path params in argument order, here `trello/card/:card`.
 - **An act** that reaches people, spends money or cannot be undone has the `VerbLabel` that says so, and `shows` what it is about to do.
 
 Then its scopes and its changes:

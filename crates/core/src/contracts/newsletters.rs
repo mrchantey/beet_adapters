@@ -287,12 +287,10 @@ impl Contract for NewsletterClient {
 		vec![
 			Verb::read::<NewsletterAudiences>("newsletter/audiences"),
 			Verb::read::<NewsletterSubscription>("newsletter/subscription"),
-			Verb::read::<NewsletterSubscriptions>(
-				"newsletter/subscriptions/:audience",
-			),
+			Verb::read::<NewsletterSubscriptions>("newsletter/subscriptions"),
 			Verb::read::<NewsletterCampaigns>("newsletter/campaigns"),
 			Verb::read::<NewsletterCampaignReport>(
-				"newsletter/campaign-report/:campaign",
+				"newsletter/campaign-report",
 			),
 			Verb::shared::<NewsletterSubscribe>("newsletter/subscribe")
 				.shows(describe_subscribed),
@@ -308,7 +306,7 @@ impl Contract for NewsletterClient {
 }
 
 /// Every audience there is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterAudiences(
@@ -319,7 +317,7 @@ pub async fn NewsletterAudiences(
 }
 
 /// Whether an address may be mailed.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterSubscription(
@@ -343,12 +341,12 @@ pub struct NewsletterAddressInput {
 }
 
 /// Everyone an audience knows, whatever their state.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterSubscriptions(
 	/// The audience's id.
-	#[param]
+	#[param(path)]
 	audience: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -363,7 +361,7 @@ pub async fn NewsletterSubscriptions(
 }
 
 /// The campaigns, newest first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterCampaigns(
@@ -380,12 +378,12 @@ pub async fn NewsletterCampaigns(
 }
 
 /// How a campaign did.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterCampaignReport(
 	/// The campaign's id.
-	#[param]
+	#[param(path)]
 	campaign: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -397,7 +395,7 @@ pub async fn NewsletterCampaignReport(
 }
 
 /// Subscribe somebody who agreed.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterSubscribe(
@@ -434,7 +432,7 @@ pub struct NewsletterSubscribeInput {
 }
 
 /// Take an address out of an audience.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn NewsletterUnsubscribe(

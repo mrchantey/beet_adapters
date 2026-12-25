@@ -118,7 +118,7 @@ impl ProductTag for Shopify {
 		mount.contract(ContactBook::new(client.clone()))?;
 		mount.contract(NewsletterClient::new(client.clone()))?;
 		mount.own(client.clone());
-		mount.verb(Verb::read::<ShopifyStock>("shopify/stock/:variant"));
+		mount.verb(Verb::read::<ShopifyStock>("shopify/stock"));
 
 		// 3. what brings its changes
 		mount.feed(client.changed_products());

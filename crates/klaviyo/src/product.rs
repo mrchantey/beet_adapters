@@ -69,11 +69,9 @@ impl ProductTag for Klaviyo {
 		mount.contract(ContactBook::new(client.clone()))?;
 		mount.own(client.clone());
 		mount.verb(
-			Verb::shared::<KlaviyoSendCampaign>(
-				"klaviyo/send-campaign/:campaign",
-			)
-			.and(VerbLabel::Permanent)
-			.shows(KlaviyoSendCampaign::describe),
+			Verb::shared::<KlaviyoSendCampaign>("klaviyo/send-campaign")
+				.and(VerbLabel::Permanent)
+				.shows(KlaviyoSendCampaign::describe),
 		);
 		mount.feed(client.changed_subscriptions());
 		mount.feed(client.changed_contacts());

@@ -108,12 +108,8 @@ impl ProductTag for Humanitix {
 		mount.contract(TicketingClient::new(client.clone()))?;
 		mount.contract(Orders::new(client.clone()))?;
 		mount.own(client.clone());
-		mount.verb(Verb::write::<HumanitixCheckIn>(
-			"humanitix/check-in/:attendee",
-		));
-		mount.verb(Verb::write::<HumanitixCheckOut>(
-			"humanitix/check-out/:attendee",
-		));
+		mount.verb(Verb::write::<HumanitixCheckIn>("humanitix/check-in"));
+		mount.verb(Verb::write::<HumanitixCheckOut>("humanitix/check-out"));
 		mount.verb(
 			Verb::shared::<HumanitixTransfer>("humanitix/transfer")
 				.and(VerbLabel::Permanent)

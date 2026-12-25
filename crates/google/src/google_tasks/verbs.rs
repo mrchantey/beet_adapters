@@ -9,7 +9,7 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// Make a task list, answered as `tasks/boards` has one.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleTasksCreateList(
@@ -36,12 +36,12 @@ pub async fn GoogleTasksCreateList(
 ///
 /// With nothing but the task it goes to the top of its list. Its subtasks go
 /// with it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleTasksMove(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// The id of the task to go beneath, the top level where left out.
 	#[param]

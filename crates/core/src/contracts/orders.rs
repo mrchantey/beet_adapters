@@ -105,7 +105,7 @@ impl Contract for Orders {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<OrdersList>("orders/list"),
-			Verb::read::<OrdersGet>("orders/get/:order"),
+			Verb::read::<OrdersGet>("orders/get"),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
@@ -116,7 +116,7 @@ impl Contract for Orders {
 }
 
 /// The orders changed in a range, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn OrdersList(
@@ -139,12 +139,12 @@ pub async fn OrdersList(
 }
 
 /// One order, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn OrdersGet(
 	/// The order's id.
-	#[param]
+	#[param(path)]
 	order: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

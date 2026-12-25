@@ -5,12 +5,12 @@ use beet_adapters_core::prelude::*;
 
 /// How many of a variant there are to sell, `null` where the store counts no
 /// such variant, ie of a gift card or a download.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SquarespaceStock(
 	/// The variant's id, as the catalog and a line of an order name it.
-	#[param]
+	#[param(path)]
 	variant: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

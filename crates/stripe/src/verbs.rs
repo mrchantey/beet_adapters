@@ -6,12 +6,12 @@ use beet_adapters_core::prelude::*;
 /// One payment as Stripe has it, ie its method, metadata and why it was
 /// refused, `null` where there is none. The secret its buyer pays by is left
 /// out.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StripePayment(
 	/// The payment's id, ie `pi_3MtwBw`.
-	#[param]
+	#[param(path)]
 	payment: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

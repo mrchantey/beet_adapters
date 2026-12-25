@@ -124,16 +124,16 @@ impl Contract for MailClient {
 		vec![
 			Verb::read::<MailFolders>("mail/folders"),
 			Verb::read::<MailList>("mail/list"),
-			Verb::read::<MailRead>("mail/read/:id"),
-			Verb::read::<MailReadAttachment>("mail/attachment/:id/:index"),
-			Verb::read::<MailReadThread>("mail/thread/:thread"),
-			Verb::write::<MailSetMark>("mail/mark/:id"),
-			Verb::write::<MailMove>("mail/move/:id"),
+			Verb::read::<MailRead>("mail/read"),
+			Verb::read::<MailReadAttachment>("mail/attachment"),
+			Verb::read::<MailReadThread>("mail/thread"),
+			Verb::write::<MailSetMark>("mail/mark"),
+			Verb::write::<MailMove>("mail/move"),
 			Verb::write::<MailDraft>("mail/draft"),
 			Verb::shared::<MailSend>("mail/send")
 				.and(VerbLabel::Permanent)
 				.shows(super::mail_verbs::describe_mail),
-			Verb::shared::<MailSendDraft>("mail/send-draft/:draft")
+			Verb::shared::<MailSendDraft>("mail/send-draft")
 				.and(VerbLabel::Permanent),
 		]
 	}

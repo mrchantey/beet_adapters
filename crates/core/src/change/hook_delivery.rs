@@ -12,12 +12,12 @@ use beet::prelude::*;
 /// `HEAD`, by which a vendor asks whether the address is served before it posts
 /// there, is answered `200` where the product has a hook, saying no more than
 /// the `401` does.
-#[action(route)]
+#[action]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesHook(
 	/// The product it is of, ie `stripe`.
-	#[param]
+	#[param(path)]
 	product: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<Response> {
@@ -176,7 +176,7 @@ mod test {
 		world.spawn((ChildOf(tag.id()), hook));
 		world.spawn((
 			ChildOf(router),
-			PathPartial::new("changes/hook/:product"),
+			PathPartial::new("changes/hook"),
 			ChangesHook::default(),
 		));
 		world.flush();

@@ -4,7 +4,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// The feeds of this scene, and what each says of itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FeedsList(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
@@ -16,12 +16,12 @@ pub async fn FeedsList(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
 }
 
 /// The items of a feed, most often the newest first, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FeedsItems(
 	/// The feed by its name, ie `news`.
-	#[param]
+	#[param(path)]
 	feed: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -36,12 +36,12 @@ pub async fn FeedsItems(
 }
 
 /// One item whole, `null` where its feed no longer holds it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FeedsItem(
 	/// The item by its id, ie `news:3jzfcijpj2z2a`.
-	#[param]
+	#[param(path)]
 	item: SmolStr,
 	/// The page it was listed on, where that was not the first.
 	#[param]

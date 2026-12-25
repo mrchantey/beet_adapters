@@ -373,7 +373,7 @@ impl ProductMount {
 			.find(|offer| offer.own && !offer.verb.is_under(self.product))
 		{
 			bevybail!(
-				"the verb `{}` is `{}`'s own, so its path starts `{}/`",
+				"the verb `{}` is `{}`'s own, so its name starts `{}/`",
 				stray.verb.name(),
 				self.product,
 				self.product
@@ -405,7 +405,7 @@ impl ProductMount {
 			.into_iter()
 			.filter(|need| match need.used_by.strip_prefix("watch/") {
 				Some(resource) => watch.iter().any(|named| named == resource),
-				None => verbs.iter().any(|verb| verb.is_named(need.used_by)),
+				None => verbs.iter().any(|verb| verb.name() == need.used_by),
 			})
 			.collect::<Vec<_>>();
 		let mut tag = world.entity_mut(product);
@@ -417,7 +417,7 @@ impl ProductMount {
 		// 3. its verbs, whatever brings the changes watched, and the clearing of
 		// the rows all of them keep
 		for verb in &verbs {
-			verb.mount(world, product)?;
+			verb.mount(world, product);
 		}
 		let feeds = self.watched_feeds(
 			&offers.sockets,
@@ -652,7 +652,7 @@ mod test {
 		}
 	}
 
-	#[action(route)]
+	#[action(exchange)]
 	#[derive(Debug, Default, Clone, Component, Reflect)]
 	#[reflect(Component, Default)]
 	async fn Ran(_cx: ActionContext<RequestParts>) -> Result<MediaBytes> {

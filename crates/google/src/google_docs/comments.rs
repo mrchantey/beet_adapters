@@ -43,12 +43,12 @@ pub struct GoogleDocCommented {
 }
 
 /// The comments on a document and their answers, those resolved among them.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsComments(
 	/// Its id, the part of its address between `/d/` and `/edit`.
-	#[param]
+	#[param(path)]
 	document: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -68,13 +68,16 @@ pub async fn GoogleDocsComments(
 
 /// Comment on some words of a document, or answer a comment, of which Google
 /// tells whoever it would of one written there.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsComment(
+	/// The id of the document to comment in.
+	#[param(path)]
+	document: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<MediaBytes> {
-	let document = GoogleDocId::parse(&Verb::argument(&cx.input, "document")?)?;
+	let document = GoogleDocId::parse(&document)?;
 	let (api, receipts) = GoogleDocsApi::with_receipts(&cx.caller).await?;
 	let input = cx.input.body.into_json::<GoogleDocsCommentInput>().await?;
 	input.validate()?;

@@ -4,7 +4,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// Texts in another language, for which Google charges by the character.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleTranslateText(
@@ -64,7 +64,7 @@ impl GoogleTranslateText {
 }
 
 /// The language a text is in, for which Google charges as for translating it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleTranslateDetect(
@@ -106,7 +106,7 @@ impl GoogleTranslateDetect {
 }
 
 /// The languages Google translates from and to.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleTranslateLanguages(
@@ -126,7 +126,7 @@ pub async fn GoogleTranslateLanguages(
 /// A pdf, docx, pptx or xlsx in another language, its layout kept, for which
 /// Google charges by the page, or an xlsx by the character. Answers the
 /// document itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleTranslateDocument(

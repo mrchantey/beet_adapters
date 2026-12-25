@@ -89,7 +89,7 @@ impl ProductTag for GoogleTasks {
 		mount.verb(Verb::write::<GoogleTasksCreateList>(
 			"google_tasks/create-list",
 		));
-		mount.verb(Verb::write::<GoogleTasksMove>("google_tasks/move/:task"));
+		mount.verb(Verb::write::<GoogleTasksMove>("google_tasks/move"));
 
 		let lists = match self.lists.is_empty() {
 			true => vec![Self::DEFAULT.into()],

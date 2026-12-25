@@ -93,19 +93,15 @@ impl ProductTag for GoogleGroups {
 		// access to whatever is shared with it
 		for verb in [
 			Verb::read::<GoogleGroupsGroups>("google_groups/groups"),
-			Verb::read::<GoogleGroupsGroup>("google_groups/group/:group"),
-			Verb::read::<GoogleGroupsMembers>("google_groups/members/:group"),
+			Verb::read::<GoogleGroupsGroup>("google_groups/group"),
+			Verb::read::<GoogleGroupsMembers>("google_groups/members"),
 			Verb::read::<GoogleGroupsSearch>("google_groups/search"),
-			Verb::shared::<GoogleGroupsAddMember>(
-				"google_groups/add-member/:group/:member",
-			)
-			.shows(GoogleGroupsAddMember::describe),
-			Verb::shared::<GoogleGroupsSetRole>(
-				"google_groups/set-role/:group/:member",
-			)
-			.shows(GoogleGroupsSetRole::describe),
+			Verb::shared::<GoogleGroupsAddMember>("google_groups/add-member")
+				.shows(GoogleGroupsAddMember::describe),
+			Verb::shared::<GoogleGroupsSetRole>("google_groups/set-role")
+				.shows(GoogleGroupsSetRole::describe),
 			Verb::shared::<GoogleGroupsRemoveMember>(
-				"google_groups/remove-member/:group/:member",
+				"google_groups/remove-member",
 			)
 			.shows(GoogleGroupsRemoveMember::describe),
 		] {

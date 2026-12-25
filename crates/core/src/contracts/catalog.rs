@@ -83,7 +83,7 @@ impl Contract for Catalog {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<CatalogList>("catalog/list"),
-			Verb::read::<CatalogGet>("catalog/get/:product"),
+			Verb::read::<CatalogGet>("catalog/get"),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
@@ -94,7 +94,7 @@ impl Contract for Catalog {
 }
 
 /// What the shop sells, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CatalogList(
@@ -115,12 +115,12 @@ pub async fn CatalogList(
 }
 
 /// One product, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CatalogGet(
 	/// The product's id.
-	#[param]
+	#[param(path)]
 	product: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

@@ -8,7 +8,7 @@ use serde_json::json;
 
 /// The rooms the account is asked into, which it reads nothing of until it
 /// joins.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MatrixInvites(
@@ -23,7 +23,7 @@ pub async fn MatrixInvites(
 
 /// Join a room, everybody in it seeing that the account did, and answer its
 /// thread.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MatrixJoin(
@@ -41,12 +41,12 @@ pub async fn MatrixJoin(
 }
 
 /// Leave a room, or refuse to join one.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MatrixLeave(
 	/// Its thread, as `matrix/invites` or `vendor-threads/list` has it.
-	#[param]
+	#[param(path)]
 	thread: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result {

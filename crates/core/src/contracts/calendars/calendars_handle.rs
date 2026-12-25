@@ -148,22 +148,18 @@ impl Contract for Calendars {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<CalendarsList>("calendars/list"),
-			Verb::read::<CalendarsEvents>("calendars/events/:calendar"),
-			Verb::read::<CalendarsEvent>("calendars/event/:calendar/:event"),
-			Verb::read::<CalendarsBusy>("calendars/busy/:calendar"),
+			Verb::read::<CalendarsEvents>("calendars/events"),
+			Verb::read::<CalendarsEvent>("calendars/event"),
+			Verb::read::<CalendarsBusy>("calendars/busy"),
 			Verb::read::<CalendarsBusyOf>("calendars/busy-of"),
 			Verb::shared::<CalendarsCreate>("calendars/create")
 				.shows(describe_new_event),
 			Verb::shared::<CalendarsUpdate>("calendars/update")
 				.shows(describe_updated_event),
-			Verb::shared::<CalendarsRemove>(
-				"calendars/remove/:calendar/:event",
-			)
-			.shows(describe_event),
-			Verb::shared::<CalendarsRespond>(
-				"calendars/respond/:calendar/:event",
-			)
-			.shows(describe_event),
+			Verb::shared::<CalendarsRemove>("calendars/remove")
+				.shows(describe_event),
+			Verb::shared::<CalendarsRespond>("calendars/respond")
+				.shows(describe_event),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }

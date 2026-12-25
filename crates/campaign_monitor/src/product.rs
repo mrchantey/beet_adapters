@@ -51,7 +51,7 @@ impl ProductTag for CampaignMonitor {
 		mount.own(client.clone());
 		mount.verb(
 			Verb::shared::<CampaignMonitorSendCampaign>(
-				"campaign_monitor/send-campaign/:campaign",
+				"campaign_monitor/send-campaign",
 			)
 			.and(VerbLabel::Permanent)
 			.shows(CampaignMonitorSendCampaign::describe),

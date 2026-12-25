@@ -82,7 +82,7 @@ impl ProductTag for Square {
 		mount.contract(Appointments::new(client.clone()))?;
 		mount.contract(StaffClient::new(client.clone()))?;
 		mount.own(client.clone());
-		mount.verb(Verb::read::<SquareStock>("square/stock/:variant"));
+		mount.verb(Verb::read::<SquareStock>("square/stock"));
 
 		// 3. what brings its changes
 		mount.feed(client.changed_catalog());

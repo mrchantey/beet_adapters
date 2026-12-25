@@ -9,7 +9,7 @@ use serde_json::json;
 
 /// The meetings the user hosts within a time, those that repeat at no fixed
 /// time left out.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ZoomMeetings(
@@ -34,7 +34,7 @@ pub async fn ZoomMeetings(
 
 /// The meetings within a time that were recorded to Zoom's cloud, each with
 /// where its recording is seen.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ZoomRecordings(
@@ -59,7 +59,7 @@ pub async fn ZoomRecordings(
 
 /// Schedule a meeting for the user to host at a time to come, answering how to
 /// join it. Nobody is told of it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ZoomCreateMeeting(

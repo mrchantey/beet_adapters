@@ -5,7 +5,7 @@ through this repo's binary:
 
     just cli --entry=crates/twilio/examples/threads.bsx accounts/check shop
     just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/list
-    just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/history --thread=<conversation>
+    just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/history <conversation>
     just cli --entry=crates/twilio/examples/threads.bsx vendor-threads/send --thread=<conversation> --text="hello"
 
 Put the SID of a key of yours in `key` and a number of yours in `number`. The
