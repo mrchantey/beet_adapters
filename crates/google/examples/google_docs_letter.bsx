@@ -1,0 +1,28 @@
+<!--
+Google Docs from the command line: a letter made of a template, which holds
+words to replace, ie `Dear {{name}}`. In the `.env` beside this file, or the
+environment, put the secret of a client of the type `Desktop app` that you
+registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, find the template and copy it, and fill the copy in by its id:
+
+just cli --entry=crates/google/examples/google_docs_letter.bsx accounts/login office
+just cli --entry=crates/google/examples/google_docs_letter.bsx google_docs/list --title=Letter
+just cli --entry=crates/google/examples/google_docs_letter.bsx google_docs/copy/1LetterOfThePottery --title="Letter to Ann"
+just cli --entry=crates/google/examples/google_docs_letter.bsx google_docs/replace/1LetterToAnn --body='{"replacements":[{"find":"{{name}}","with":"Ann","every":true}]}'
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleDocs account=$entity:office verbs=[
+			"google_docs/list", "google_docs/read", "google_docs/copy",
+			"google_docs/replace"
+		]/>
+	</Router>
+</CliServer>

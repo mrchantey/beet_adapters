@@ -38,6 +38,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`google_calendar`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | a person's Google calendars on the `calendars` contract, mocked |
 | [`google_chat`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the spaces and chats of a person in Google Chat on the `vendor-threads` contract, mocked |
 | [`google_contacts`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the contacts of a Google account, and what changes among them, mocked |
+| [`google_docs`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the documents of a person in Google Docs, read and written as Markdown by routes of its own, mocked |
 | [`google_drive`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the files of a person's Google Drive on the `files` contract, mocked |
 | [`google_forms`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the Google forms of a person and their answers on the `forms` contract, mocked |
 | [`google_meet`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the calls a person held on Google Meet, who came and what was said, and a meeting made or ended, mocked |
