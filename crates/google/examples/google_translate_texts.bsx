@@ -1,0 +1,26 @@
+<!--
+Google Translate from the command line. Turn on billing and the Cloud
+Translation API for a Google Cloud project of yours, and put its id below. In
+the `.env` beside this file, or the environment, put the secret of a client of
+the type `Desktop app` that you registered in it:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, list the languages there are, and have a text in another. Google
+charges for the last beyond 500,000 characters a month:
+
+just cli --entry=crates/google/examples/google_translate_texts.bsx accounts/login office
+just cli --entry=crates/google/examples/google_translate_texts.bsx google_translate/languages --named-in=en
+just cli --entry=crates/google/examples/google_translate_texts.bsx google_translate/translate --body='{"texts": ["The kiln is hot."], "to": "fr"}'
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GoogleTranslate account=$entity:office project="pottery-1234"
+			verbs=["google_translate/translate", "google_translate/languages"]/>
+	</Router>
+</CliServer>

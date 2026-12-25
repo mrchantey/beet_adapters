@@ -37,6 +37,7 @@ pub use beet_adapters_eventbrite as eventbrite;
 	feature = "google_forms",
 	feature = "google_meet",
 	feature = "google_sheets",
+	feature = "google_translate",
 	feature = "youtube"
 ))]
 pub use beet_adapters_google as google;
@@ -161,6 +162,7 @@ pub mod prelude {
 		feature = "google_forms",
 		feature = "google_meet",
 		feature = "google_sheets",
+		feature = "google_translate",
 		feature = "youtube"
 	))]
 	pub use crate::google::prelude::*;
