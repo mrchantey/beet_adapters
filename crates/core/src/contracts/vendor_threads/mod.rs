@@ -20,6 +20,7 @@
 //! What arrives ([`PostArrival`]), the window it lands in ([`VendorWindow`])
 //! and what is sent back ([`SentPost`]) follow.
 mod arrival;
+mod html;
 mod markup;
 mod provider;
 mod sent;
@@ -28,6 +29,7 @@ mod verbs;
 mod window;
 
 pub use arrival::*;
+pub use html::*;
 pub use markup::*;
 pub use provider::*;
 pub use sent::*;
