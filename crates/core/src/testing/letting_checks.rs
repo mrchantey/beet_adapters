@@ -438,6 +438,10 @@ impl LettingChecks {
 		};
 		// 1. its help, which ends
 		start("--help").await?;
+		while scene.exits().await.is_empty() {
+			time_ext::sleep_millis(1).await;
+		}
+		scene.exits().await.xpect_eq(vec![AppExit::Success]);
 		opened().xpect_eq(0);
 		router
 			.exchange_str(Request::from_cli_str("--help"))
