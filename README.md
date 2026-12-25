@@ -41,6 +41,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`google_contacts`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the contacts of a Google account, and what changes among them, mocked |
 | [`google_drive`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the files of a person's Google Drive on the `files` contract, mocked |
 | [`google_forms`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the Google forms of a person and their answers on the `forms` contract, mocked |
+| [`google_groups`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | who is in the Google Groups of an organization, and somebody added, raised or taken out, mocked |
 | [`google_meet`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the calls a person held on Google Meet, who came and what was said, and a meeting made or ended, mocked |
 | [`google_photos`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the pictures a person picks from Google Photos, and those uploaded to it, mocked |
 | [`google_sheets`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the tables of a Google spreadsheet on the `table` contract, mocked |

@@ -19,6 +19,8 @@ pub mod google_contacts;
 pub mod google_drive;
 #[cfg(feature = "google_forms")]
 pub mod google_forms;
+#[cfg(feature = "google_groups")]
+pub mod google_groups;
 #[cfg(feature = "google_meet")]
 pub mod google_meet;
 #[cfg(feature = "google_photos")]
@@ -56,6 +58,8 @@ pub mod prelude {
 	pub use crate::google_drive::*;
 	#[cfg(feature = "google_forms")]
 	pub use crate::google_forms::*;
+	#[cfg(feature = "google_groups")]
+	pub use crate::google_groups::*;
 	#[cfg(feature = "google_meet")]
 	pub use crate::google_meet::*;
 	#[cfg(feature = "google_photos")]
