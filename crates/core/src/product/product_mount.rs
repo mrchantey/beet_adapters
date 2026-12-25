@@ -128,6 +128,17 @@ impl ProductMount {
 		}
 	}
 
+	/// What the account is told once and must give back later, kept for as
+	/// long as the product may keep anything.
+	pub fn notes(&self) -> KeptNotes {
+		KeptNotes::new(
+			self.tag.clone(),
+			self.product,
+			self.account_name(),
+			self.kept.unwrap_or(CallReceipts::KEPT),
+		)
+	}
+
 	/// The secret of this name in the store nearest the tag.
 	pub fn secret(&self, name: &str) -> StoredSecret {
 		StoredSecret::new(self.secrets.clone(), SecretRef::new(name))
