@@ -26,6 +26,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GoogleForms>();
 		#[cfg(feature = "google_meet")]
 		app.register_type::<GoogleMeet>();
+		#[cfg(feature = "google_photos")]
+		app.register_type::<GooglePhotos>();
 		#[cfg(feature = "google_sheets")]
 		app.register_type::<GoogleSheets>();
 		#[cfg(feature = "google_translate")]
@@ -57,6 +59,8 @@ mod test {
 			include_str!("../examples/google_forms_responses.bsx"),
 			#[cfg(feature = "google_meet")]
 			include_str!("../examples/google_meet_meetings.bsx"),
+			#[cfg(feature = "google_photos")]
+			include_str!("../examples/google_photos_pick.bsx"),
 			#[cfg(feature = "google_sheets")]
 			include_str!("../examples/google_sheets_table.bsx"),
 			#[cfg(feature = "google_translate")]

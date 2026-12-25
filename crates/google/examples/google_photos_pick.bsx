@@ -1,0 +1,29 @@
+<!--
+Pick pictures in Google Photos and download them from the command line. In the
+`.env` beside this file, or the environment, put the secret of a client of the
+type `Desktop app` that you registered, and its id in place of the one below:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, begin a session, open its address to pick, and read what was
+picked:
+
+just cli --entry=crates/google/examples/google_photos_pick.bsx accounts/login office
+just cli --entry=crates/google/examples/google_photos_pick.bsx google_photos/pick --body='{"most": 5}'
+just cli --entry=crates/google/examples/google_photos_pick.bsx google_photos/session/<session>
+just cli --entry=crates/google/examples/google_photos_pick.bsx google_photos/picked/<session>
+just cli --entry=crates/google/examples/google_photos_pick.bsx google_photos/picked-file/<session>/<photo> > photo.jpg
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<GooglePhotos account=$entity:office
+			verbs=["google_photos/pick", "google_photos/session",
+				"google_photos/picked", "google_photos/picked-file",
+				"google_photos/end-session"]/>
+	</Router>
+</CliServer>
