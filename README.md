@@ -50,6 +50,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`klaviyo`](https://github.com/mrchantey/beet_adapters/tree/main/crates/klaviyo) | the lists, campaigns and profiles of a Klaviyo account on the `newsletter` and `contacts` contracts, mocked |
 | [`linkedin`](https://github.com/mrchantey/beet_adapters/tree/main/crates/linkedin) | the posts of a LinkedIn page or person on the `social` contract, mocked |
 | [`mailchimp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mailchimp) | the audiences, campaigns and contacts of a Mailchimp account on the `newsletter` and `contacts` contracts, mocked |
+| [`matrix`](https://github.com/mrchantey/beet_adapters/tree/main/crates/matrix) | the rooms and direct messages of a Matrix account, as Element shows them, on the `vendor-threads` contract, mocked |
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |
 | [`microsoft_teams`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the chats and channels of a person in Microsoft Teams on the `vendor-threads` contract, mocked |
 | [`mindbody`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mindbody) | the appointments and classes of a business by Mindbody on the `bookings` and `appointments` contracts, mocked |
