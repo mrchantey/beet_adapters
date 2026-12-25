@@ -115,6 +115,8 @@ pub use beet_adapters_telegram as telegram;
 pub use beet_adapters_ticket_tailor as ticket_tailor;
 #[cfg(feature = "tiktok")]
 pub use beet_adapters_tiktok as tiktok;
+#[cfg(feature = "transport_nsw")]
+pub use beet_adapters_transport_nsw as transport_nsw;
 #[cfg(feature = "trello")]
 pub use beet_adapters_trello as trello;
 #[cfg(feature = "twilio")]
@@ -250,6 +252,8 @@ pub mod prelude {
 	pub use crate::ticket_tailor::prelude::*;
 	#[cfg(feature = "tiktok")]
 	pub use crate::tiktok::prelude::*;
+	#[cfg(feature = "transport_nsw")]
+	pub use crate::transport_nsw::prelude::*;
 	#[cfg(feature = "trello")]
 	pub use crate::trello::prelude::*;
 	#[cfg(feature = "twilio")]
