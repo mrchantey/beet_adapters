@@ -122,6 +122,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::ticket_tailor::prelude::TicketTailorPlugin);
 		#[cfg(feature = "tiktok")]
 		app.add_plugins(crate::tiktok::prelude::TikTokPlugin);
+		#[cfg(feature = "transport_nsw")]
+		app.add_plugins(crate::transport_nsw::prelude::TransportNswPlugin);
 		#[cfg(feature = "trello")]
 		app.add_plugins(crate::trello::prelude::TrelloPlugin);
 		#[cfg(feature = "twilio")]

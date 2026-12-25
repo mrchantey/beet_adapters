@@ -79,6 +79,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`telegram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/telegram) | a Telegram bot's chats, groups and channels on the `vendor-threads` contract, mocked |
 | [`ticket_tailor`](https://github.com/mrchantey/beet_adapters/tree/main/crates/ticket_tailor) | a box office's events on Ticket Tailor on the `ticketing` contract, the door, and giving or voiding a ticket, mocked |
 | [`tiktok`](https://github.com/mrchantey/beet_adapters/tree/main/crates/tiktok) | the posts of a TikTok account on the `social` contract, mocked |
+| [`transport_nsw`](https://github.com/mrchantey/beet_adapters/tree/main/crates/transport_nsw) | public transport across New South Wales, its trips, departures and alerts, by verbs of its own, mocked |
 | [`trello`](https://github.com/mrchantey/beet_adapters/tree/main/crates/trello) | the boards of a Trello account on the `tasks` contract, mocked |
 | [`twilio`](https://github.com/mrchantey/beet_adapters/tree/main/crates/twilio) | what people text to a number, write to it on WhatsApp or say in an account's own chat on the `vendor-threads` contract, mocked |
 | [`typeform`](https://github.com/mrchantey/beet_adapters/tree/main/crates/typeform) | the forms of a Typeform account and their answers on the `forms` contract, mocked |

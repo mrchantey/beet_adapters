@@ -52,6 +52,7 @@ beet_adapters_surveymonkey = { path = "crates/surveymonkey", version = "0.1.0" }
 beet_adapters_telegram = { path = "crates/telegram", version = "0.1.0" }
 beet_adapters_ticket_tailor = { path = "crates/ticket_tailor", version = "0.1.0" }
 beet_adapters_tiktok = { path = "crates/tiktok", version = "0.1.0" }
+beet_adapters_transport_nsw = { path = "crates/transport_nsw", version = "0.1.0" }
 beet_adapters_trello = { path = "crates/trello", version = "0.1.0" }
 beet_adapters_twilio = { path = "crates/twilio", version = "0.1.0" }
 beet_adapters_typeform = { path = "crates/typeform", version = "0.1.0" }
@@ -167,6 +168,7 @@ surveymonkey = ["dep:beet_adapters_surveymonkey"]
 telegram = ["dep:beet_adapters_telegram"]
 ticket_tailor = ["dep:beet_adapters_ticket_tailor"]
 tiktok = ["dep:beet_adapters_tiktok"]
+transport_nsw = ["dep:beet_adapters_transport_nsw"]
 trello = ["dep:beet_adapters_trello"]
 twilio = ["dep:beet_adapters_twilio"]
 typeform = ["dep:beet_adapters_typeform"]
@@ -248,6 +250,7 @@ beet_adapters_surveymonkey = { workspace = true, optional = true }
 beet_adapters_telegram = { workspace = true, optional = true }
 beet_adapters_ticket_tailor = { workspace = true, optional = true }
 beet_adapters_tiktok = { workspace = true, optional = true }
+beet_adapters_transport_nsw = { workspace = true, optional = true }
 beet_adapters_trello = { workspace = true, optional = true }
 beet_adapters_twilio = { workspace = true, optional = true }
 beet_adapters_typeform = { workspace = true, optional = true }

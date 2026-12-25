@@ -1,0 +1,28 @@
+<!--
+What is wrong at the stops somebody uses, each alert as it comes, changes or is
+over. Make a key of your own first (`crates/transport_nsw/README.md`), and find
+the ids of your own stops by `transport_nsw/places`, then run it through this
+repo's binary:
+
+    just cli --entry=crates/transport_nsw/examples/alerts.bsx accounts/login transport
+    just cli --entry=crates/transport_nsw/examples/alerts.bsx transport_nsw/alerts --stop=10101331
+    just cli --entry=crates/transport_nsw/examples/alerts.bsx changes/poll
+
+What was wrong when it last looked is kept beneath `target/transport_nsw`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<TransportNswAccount bx:ref="transport" name="transport" secret="TRANSPORT_NSW"/>
+	<FsStore path="target/transport_nsw" {(JsonTableStore, PackageTableStore)}>
+		<TransportNsw
+			account=$entity:transport
+			verbs=["transport_nsw"]
+			watch=["alerts"]
+			stops=["10101331"]
+		/>
+	</FsStore>
+</Router>
+</CliServer>

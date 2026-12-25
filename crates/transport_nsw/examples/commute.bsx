@@ -1,0 +1,18 @@
+<!--
+Getting about New South Wales as commands: finding a stop, planning a trip and
+what leaves next. Make a key of your own first
+(`crates/transport_nsw/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/transport_nsw/examples/commute.bsx accounts/login transport
+    just cli --entry=crates/transport_nsw/examples/commute.bsx transport_nsw/places --search="Domestic Airport"
+    just cli --entry=crates/transport_nsw/examples/commute.bsx transport_nsw/trips --from=10101331 --to=-33.8841,151.2063
+    just cli --entry=crates/transport_nsw/examples/commute.bsx transport_nsw/departures --stop=10101331
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TransportNswAccount bx:ref="transport" name="transport" secret="TRANSPORT_NSW"/>
+	<TransportNsw account=$entity:transport verbs=["transport_nsw"]/>
+</Router>
+</CliServer>
