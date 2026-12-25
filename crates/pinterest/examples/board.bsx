@@ -1,0 +1,18 @@
+<!--
+The pins of one Pinterest board as posts. Put the app id and the board's id of
+your own below (`crates/pinterest/README.md`), and the app's secret key in the
+environment as `GARDEN_PINTEREST_CLIENT` or in the secrets document beside this
+file, then run it through this repo's binary:
+
+    just cli --entry=crates/pinterest/examples/board.bsx accounts/login garden
+    just cli --entry=crates/pinterest/examples/board.bsx social/list
+    just cli --entry=crates/pinterest/examples/board.bsx social/publish --help
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<PinterestAccount bx:ref="garden" name="garden" client_id="YOUR_APP_ID" client_secret="GARDEN_PINTEREST_CLIENT" secret="GARDEN_PINTEREST"/>
+	<Pinterest account=$entity:garden board="549755885175" verbs=["social", "social/publish", "social/remove"]/>
+</Router>
+</CliServer>

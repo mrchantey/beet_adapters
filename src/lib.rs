@@ -89,6 +89,8 @@ pub use beet_adapters_myob as myob;
 pub use beet_adapters_notion as notion;
 #[cfg(feature = "paypal")]
 pub use beet_adapters_paypal as paypal;
+#[cfg(feature = "pinterest")]
+pub use beet_adapters_pinterest as pinterest;
 #[cfg(feature = "quickbooks")]
 pub use beet_adapters_quickbooks as quickbooks;
 #[cfg(feature = "raisely")]
@@ -225,6 +227,8 @@ pub mod prelude {
 	pub use crate::notion::prelude::*;
 	#[cfg(feature = "paypal")]
 	pub use crate::paypal::prelude::*;
+	#[cfg(feature = "pinterest")]
+	pub use crate::pinterest::prelude::*;
 	pub use crate::plugin::*;
 	#[cfg(feature = "quickbooks")]
 	pub use crate::quickbooks::prelude::*;
