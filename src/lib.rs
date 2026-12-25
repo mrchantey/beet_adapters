@@ -29,6 +29,8 @@ pub use beet_adapters_dropbox as dropbox;
 pub use beet_adapters_employment_hero as employment_hero;
 #[cfg(feature = "eventbrite")]
 pub use beet_adapters_eventbrite as eventbrite;
+#[cfg(feature = "feeds")]
+pub use beet_adapters_feeds as feeds;
 #[cfg(any(
 	feature = "gmail",
 	feature = "google_calendar",
@@ -161,6 +163,8 @@ pub mod prelude {
 	pub use crate::employment_hero::prelude::*;
 	#[cfg(feature = "eventbrite")]
 	pub use crate::eventbrite::prelude::*;
+	#[cfg(feature = "feeds")]
+	pub use crate::feeds::prelude::*;
 	#[cfg(any(
 		feature = "gmail",
 		feature = "google_calendar",

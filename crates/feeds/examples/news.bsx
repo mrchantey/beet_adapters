@@ -1,0 +1,28 @@
+<!--
+A few feeds as commands, and what is new in them. Put the addresses of your own
+feeds below, then run it through this repo's binary:
+
+    just cli --entry=crates/feeds/examples/news.bsx feeds/list
+    just cli --entry=crates/feeds/examples/news.bsx feeds/items/news
+    just cli --entry=crates/feeds/examples/news.bsx changes/poll
+
+The first poll begins from now, and each after it tells of what came since. A
+feed whose address is your own, ie a paid podcast's, is named by the secret that
+holds it: {name:"members", secret:"MEMBERS_FEED"}.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<ChangeRoutes/>
+	<FsStore path="target/feeds" {(JsonTableStore, PackageTableStore)}>
+		<Feeds
+			feeds=[
+				{name:"news", url:"https://www.example.com/news.xml"},
+				{name:"podcast", url:"https://www.example.com/podcast.xml"}
+			]
+			verbs=["feeds"]
+			watch=["feed-items"]
+		/>
+	</FsStore>
+</Router>
+</CliServer>
