@@ -106,7 +106,8 @@ impl SmartThingsMock {
 			"Back door",
 			Self::HOME,
 			"ContactSensor",
-			"ONLINE",
+			// Check Your Device's Health
+			"UNHEALTHY",
 			json!([
 				{"id": "contactSensor", "version": 1,
 					"status": {"contact": told(json!("closed"))}},
@@ -267,15 +268,21 @@ impl SmartThingsMock {
 			}
 			(HttpMethod::Get, ["devices", id]) => find(&state, id)
 				.map(|device| Self::told_as(&device, parts))
-				// a device it may not know of, by Troubleshoot
+				// assumed: no page says what an unknown id answers
 				.ok_or(NONE),
 			// Control Devices
 			(HttpMethod::Post, ["devices", id, "commands"]) => {
 				find(&state, id).ok_or(NONE)?;
 				let sent = sent();
 				let commands = sent["commands"].as_array().unwrap().clone();
+				// Rate Limits, its guardrail
+				if commands.len() > 10 {
+					return Err((422, "Too many commands."));
+				}
 				let fate = core::mem::take(&mut state.fate);
 				let results = (0..commands.len())
+					// `NONE` standing for a command no result tells of
+					.filter(|index| fate.get(*index) != Some(&"NONE"))
 					.map(|index| {
 						json!({
 							"id": "5eb69bcf-1405-4c4a-8a32-0c3ed42ac357",
@@ -305,19 +312,26 @@ impl SmartThingsMock {
 			}
 			// `endpoint/scenes.d.ts`
 			(HttpMethod::Get, ["scenes"]) => {
-				if !is_home(parts.get_param("locationId")) {
+				let home = parts.get_param("locationId");
+				if home.is_some() && !is_home(home) {
 					return Err(NONE);
 				}
 				let scene =
 					|id: &str, name| json!({"sceneId": id, "sceneName": name});
-				Ok(json!({"items": [
+				let mut scenes = vec![
 					scene(Self::EVENING, "Evening"),
 					scene(Self::NIGHT, "Good night"),
 					scene(Self::NIGHT_TOO, "Good night"),
-				]}))
+				];
+				// every home's where none is named, by its file
+				if home.is_none() {
+					scenes.push(scene(Self::CABIN, "Cabin away"));
+				}
+				Ok(json!({ "items": scenes }))
 			}
 			(HttpMethod::Post, ["scenes", id, "execute"]) => {
 				state.ran.push(id.to_string());
+				// assumed: its file types a `status` and names no word
 				Ok(json!({"status": "success"}))
 			}
 			// `endpoint/capabilities.d.ts`, and
@@ -367,6 +381,10 @@ impl SmartThingsMock {
 				}
 				let limit =
 					parts.get_param("limit").unwrap().parse::<usize>().unwrap();
+				// no page gives the order where none is asked, so the worst
+				let oldest_first =
+					parts.get_param("oldestFirst") != Some("false");
+				let of = parts.get_param("deviceId");
 				let before =
 					parts.get_param("pagingBeforeEpoch").map(|epoch| {
 						let hash = parts.get_param("pagingBeforeHash").unwrap();
@@ -375,7 +393,7 @@ impl SmartThingsMock {
 							hash.parse::<i64>().unwrap(),
 						)
 					});
-				Ok(Self::history(limit, before))
+				Ok(Self::history(of, limit, before, oldest_first))
 			}
 			// Subscribe to Server-Sent Events
 			(HttpMethod::Post, ["sse", "subscriptions"]) => {
@@ -418,7 +436,15 @@ impl SmartThingsMock {
 	}
 
 	/// Three of the lamp's events, two of them of one time.
-	fn history(limit: usize, before: Option<(i64, i64)>) -> Json {
+	///
+	/// `endpoint/history.d.ts` calls the page before an epoch the previous
+	/// one, and the page after it the next.
+	fn history(
+		of: Option<&str>,
+		limit: usize,
+		before: Option<(i64, i64)>,
+		oldest_first: bool,
+	) -> Json {
 		let event = |ago: i64, hash: i64, attribute: (&str, &str), value| {
 			json!({
 				"deviceId": Self::LAMP, "deviceName": "Kitchen lamp",
@@ -434,8 +460,9 @@ impl SmartThingsMock {
 			event(0, -3, ("switch", "switch"), json!("on")),
 			event(60_000, 9, ("lockCodes", "lockCodes"), json!("secret")),
 		];
-		let left = events
+		let mut left = events
 			.iter()
+			.filter(|event| of.is_none_or(|of| event["deviceId"] == of))
 			.filter(|event| {
 				before.is_none_or(|(epoch, hash)| {
 					let own = event["epoch"].as_i64().unwrap();
@@ -445,13 +472,21 @@ impl SmartThingsMock {
 				})
 			})
 			.collect::<Vec<_>>();
+		if oldest_first {
+			left.reverse();
+		}
+		let link = json!({
+			"href": "https://api.smartthings.com/v1/history/devices?page",
+		});
 		let mut answer = json!({
 			"items": left.iter().take(limit).collect::<Vec<_>>(),
+			"_links": {},
 		});
 		if left.len() > limit {
-			answer["_links"] = json!({"next": {
-				"href": "https://api.smartthings.com/v1/history/devices?next",
-			}});
+			answer["_links"]["previous"] = link.clone();
+		}
+		if before.is_some() {
+			answer["_links"]["next"] = link;
 		}
 		answer
 	}
@@ -812,7 +847,8 @@ async fn tells_what_was() {
 		let path = format!("history/{}?limit=1", SmartThingsMock::LAMP);
 		let mut told = Vec::new();
 		let mut next = Json::Null;
-		for _ in 0..3 {
+		// a page more than there are events, so one that never ends shows
+		for _ in 0..5 {
 			let more = match next.as_str() {
 				Some(next) => format!("{path}&before={next}"),
 				None => path.clone(),
@@ -822,6 +858,9 @@ async fn tells_what_was() {
 				told.push(event["attribute"].as_str().unwrap().to_string());
 			}
 			next = page["next"].clone();
+			if next.is_null() {
+				break;
+			}
 		}
 		next.xpect_eq(Json::Null);
 		// the third is a lock's codes, and left out
@@ -829,6 +868,11 @@ async fn tells_what_was() {
 		get(&scene, &format!("{path}&before=yesterday"))
 			.await
 			.xpect_err();
+		// one in another home has no history here, rather than an empty one
+		let home = scene.own::<SmartThingsHome>().await?;
+		failed(home.history(SmartThingsMock::HEATER, None, None).await)
+			.kind
+			.xpect_eq(ApiFailureKind::NotFound);
 		OK
 	})
 	.await;
@@ -970,6 +1014,10 @@ async fn owns_what_failed() {
 		for (fate, kind) in [
 			(vec!["FAILED", "FAILED"], ApiFailureKind::Unknown),
 			(vec!["ACCEPTED", "FAILED"], ApiFailureKind::OutcomeUnknown),
+			// a word nobody documented, and a command left unanswered
+			(vec!["ACCEPTED", "REJECTED"], ApiFailureKind::OutcomeUnknown),
+			(vec!["ACCEPTED", "NONE"], ApiFailureKind::OutcomeUnknown),
+			(vec!["NONE", "NONE"], ApiFailureKind::OutcomeUnknown),
 		] {
 			mock.state().fate = fate;
 			let input = input(json!({
@@ -1134,6 +1182,15 @@ async fn shows_what_it_would_do() {
 		)
 		.await?
 		.xpect_contains("which SmartThings cannot reach now");
+		tag.call_detached(
+			SmartThingsAct::describe.into_action(),
+			Request::post("act").with_json_body(&json!({
+				"thing": SmartThingsMock::DOOR,
+				"commands": [{"command": "contactSensor.open"}],
+			}))?,
+		)
+		.await?
+		.xpect_contains("which has been silent too long");
 		tag.call_detached(
 			SmartThingsRun::describe.into_action(),
 			Request::post("run")

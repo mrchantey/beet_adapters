@@ -22,8 +22,9 @@ pub struct SmartThing {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub room: Option<SmolStr>,
 	/// Whether SmartThings can reach it: `ONLINE`, `UNHEALTHY` where it has
-	/// said nothing for too long, or `OFFLINE`
-	/// ([Check Your Device's Health](https://developer.smartthings.com/docs/devices/health)).
+	/// said nothing for too long, `OFFLINE`
+	/// ([Check Your Device's Health](https://developer.smartthings.com/docs/devices/health)),
+	/// or `UNKNOWN`, by `DeviceHealthState` of `endpoint/devices.d.ts`.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub health: Option<SmolStr>,
 	/// What it is now in the one respect asked for, by its part and then by
@@ -112,8 +113,8 @@ pub struct SmartThingsArgument {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SmartThingsHistory {
 	pub events: Vec<SmartThingEvent>,
-	/// What to give as `before` for those before these, none where these are
-	/// the last.
+	/// What to give as `before` for those before these, none where there are
+	/// no more, though an answer after may still be empty.
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub next: Option<SmolStr>,
 }
@@ -164,16 +165,18 @@ impl SmartThingsId {
 }
 
 /// What is told to nobody who only asked how a thing is: how to see or hear a
-/// home, to join its network or to open its locks.
+/// home, to join its network or to open its locks, by the attributes of
+/// [Production Capabilities](https://developer.smartthings.com/docs/devices/capabilities/capabilities-reference).
 pub(crate) struct Withheld;
 
 impl Withheld {
-	/// Those holding the address of a picture, a recording or a call, by
-	/// [Production Capabilities](https://developer.smartthings.com/docs/devices/capabilities/capabilities-reference).
-	const CAPABILITIES: [&'static str; 12] = [
+	/// Those holding the address of a picture, a recording or a call, or a
+	/// key.
+	const CAPABILITIES: [&'static str; 13] = [
 		"audioCapture",
 		"audioStream",
 		"bufferedVideoCapture",
+		"endToEndEncryption",
 		"imageCapture",
 		"lockAliro",
 		"lockCodes",
@@ -188,10 +191,24 @@ impl Withheld {
 	pub fn is(capability: &str, attribute: &str) -> bool {
 		let name = attribute.to_ascii_lowercase();
 		Self::CAPABILITIES.contains(&capability)
-			|| name.ends_with("key")
+			|| ["key", "image", "url", "uri"]
+				.iter()
+				.any(|end| name.ends_with(end))
 			|| ["password", "passcode", "secret", "token"]
 				.iter()
 				.any(|word| name.contains(word))
+	}
+
+	/// The `data` beside a value, without what is withheld, ie the picture of
+	/// what a camera saw.
+	pub fn data(capability: &str, data: Option<Json>) -> Option<Json> {
+		match data? {
+			Json::Object(mut fields) => {
+				fields.retain(|name, _| !Self::is(capability, name));
+				(!fields.is_empty()).then_some(Json::Object(fields))
+			}
+			other => Some(other),
+		}
 	}
 }
 
@@ -301,7 +318,7 @@ impl WireDeviceCapability {
 				(name.clone(), SmartThingState {
 					value: held.value.clone(),
 					unit: held.unit.clone(),
-					data: held.data.clone(),
+					data: Withheld::data(&self.id, held.data.clone()),
 					since: held.timestamp,
 				})
 			})
@@ -474,13 +491,14 @@ impl WireActivity {
 		if Withheld::is(&self.capability, &self.attribute) {
 			return None;
 		}
+		let data = Withheld::data(&self.capability, self.data);
 		SmartThingEvent {
 			time: Timestamp::from_millis(self.epoch),
 			part: self.component,
 			attribute: format!("{}.{}", self.capability, self.attribute).into(),
 			value: self.value,
 			unit: self.unit,
-			data: self.data,
+			data,
 			text: self.text,
 		}
 		.xsome()
@@ -491,6 +509,21 @@ impl WireActivity {
 mod test {
 	use super::*;
 	use serde_json::json;
+
+	/// A history tells a picture's address no more than a thing does.
+	#[beet::test]
+	fn tells_no_address_in_a_history() {
+		let event = serde_json::from_value::<WireActivity>(json!({
+			"component": "main", "capability": "cameraEvent",
+			"attribute": "event", "value": "person",
+			"data": {"imageUrl": "https://cam.example/i", "zone": "porch"},
+			"epoch": 1, "hash": 2,
+		}))
+		.unwrap()
+		.into_event()
+		.unwrap();
+		event.data.xpect_eq(Some(json!({"zone": "porch"})));
+	}
 
 	#[beet::test]
 	fn knows_an_id() {
@@ -526,6 +559,16 @@ mod test {
 							"timestamp": "2026-04-28T18:48:24.934Z"},
 						"type": {"value": null},
 					}},
+					{"id": "cameraEvent", "version": 1, "status": {
+						"event": {"value": "person",
+							"data": {"imageUrl": "https://cam.example/i"}},
+					}},
+					{"id": "vehicleInformation", "version": 1, "status": {
+						"vehicleImage": {"value": "https://cam.example/v"},
+					}},
+					{"id": "endToEndEncryption", "version": 1, "status": {
+						"encryptedKek": {"value": {"kek": "k3y"}},
+					}},
 					{"id": "videoStream", "version": 1, "status": {
 						"stream": {"value": {"uri": "https://cam.example/s"}},
 					}},
@@ -545,6 +588,9 @@ mod test {
 			"parts": {"main": {
 				"battery": {"battery": {"value": 80, "unit": "%",
 					"since": "2026-04-28T18:48:24.934Z"}},
+				"cameraEvent": {"event": {"value": "person"}},
+				"vehicleInformation": {},
+				"endToEndEncryption": {},
 				"videoStream": {},
 				"acme.pairing": {"pairing": {"value": "done"}},
 			}},

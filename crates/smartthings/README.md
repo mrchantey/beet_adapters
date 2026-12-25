@@ -13,13 +13,13 @@ State: `mocked`. Every verb is tested against a mock written from the [developer
 
 There are two ways in.
 
-**A personal access token** is free, reaches every home of its owner and [lasts 24 hours](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions), so it is for trying this out.
+**A personal access token** needs no plan, being [meant for testing and light scripts](https://developer.smartthings.com/smartthingsapi). It reaches every home of its owner and [lasts 24 hours](https://developer.smartthings.com/docs/getting-started/authorization-and-permissions), so it is for trying this out.
 
-1. Make one at [account.smartthings.com/tokens](https://account.smartthings.com/tokens), ticking to read and control all devices, to read all locations, and to read and run all scenes, or as few of these as the verbs you mount need.
+1. Make one at [account.smartthings.com/tokens](https://account.smartthings.com/tokens), ticking to read and control all devices, to read all locations, and to read and run all scenes, or as few of these as the verbs you mount need. With a token the home is found by listing them all, so every verb but `smartthings/capability` needs to read locations.
 2. Keep it as the secret the account's `secret` names, in the environment or in the entry's secrets document by `secrets/set SMARTTHINGS_TOKEN`. Do both again each day.
 3. Name the `home` on the tag, by its name or id, where the owner has more than one.
 
-**An app of your own** stays signed in, and is what tells of a change as it happens. It takes a [plan](https://developer.smartthings.com/smartthingsapi): Developer is US$4.99 a month for one household, 100,000 calls a month and ten installations, and was sold in the United States, Korea, Belgium, France, Germany, Italy, the Netherlands, Poland and the United Kingdom alone when read in December 2026. No other country is offered it, Australia among them. The Business plans name no country.
+**An app of your own** stays signed in, and is what tells of a change as it happens. It takes a [plan](https://developer.smartthings.com/smartthingsapi): Developer is US$4.99 a month for a person's own homes, 100,000 calls a month and ten installations, and was sold in the United States, Korea, Belgium, France, Germany, Italy, the Netherlands, Poland and the United Kingdom alone when read in December 2026. No other country is offered it, Australia among them. The Business plans are not held to a list of countries.
 
 1. Make an app in the [developer console](https://developer.smartthings.com/console), with an `https` redirect address of yours and the scopes below.
 2. Give the account its `client_id`, the name of the secret holding its client secret, and that `redirect`, exactly as registered:
@@ -31,7 +31,7 @@ There are two ways in.
 
 3. Run `accounts/login samsung`, open the address it prints, choose the one home the app may reach, and paste back the address the browser ends at. Nothing need answer there.
 
-A sign in lapses once it is left unused for 30 days. An app is removed in the SmartThings app, no page telling of a request that does it.
+A sign in lapses once it is left unused for 30 days. Remove an app in the SmartThings app: this adapter makes no request that does it.
 
 | Verbs | Scopes |
 |---|---|
@@ -42,7 +42,7 @@ A sign in lapses once it is left unused for 30 days. An app is removed in the Sm
 | `smartthings/run` | `r:scenes:*` and `x:scenes:*` |
 | `watch=["things"]` | `r:devices:*`, and `sse` for an app |
 
-That history and capabilities need no more is assumed. Each scope is for the whole home: SmartThings has none for one room or one thing.
+That history and capabilities need no more is assumed. `accounts/check` asks for one thing, so needs `r:devices:*` whatever is mounted. Each scope this adapter asks for is for the whole home. SmartThings can [narrow one to the things a person picks](https://developer.smartthings.com/docs/service-integrations/query-and-list-devices), `r:devices:$`, which it does not ask for.
 
 ## Reading
 
@@ -54,7 +54,7 @@ A thing is what SmartThings calls a device, and its id is a uuid. What it can do
 - `smartthings/capability/<id>`, ie `switchLevel`, is what a thing that can do it is told and tells, with what each command takes.
 - `smartthings/history/<id>` is what one told, the latest first, 50 at a time, `next` in an answer being the `--before` of those before it. Samsung's package alone documents it, and nothing says how far back it goes.
 
-What opens the home or shows it is left out of every one of these: a lock's codes and keys, the address of a picture, a recording or a call, a network's key, and any attribute named as a password, a token or a key.
+What opens the home or shows it is left out of every one of these: a lock's codes and keys, the address of a picture, a recording or a call, a network's key, and any attribute, or detail beside one, named as a password, a token, a key, an image or an address. What is named some other way, or held within a value, is told, ie the album art of what is playing.
 
 ## Acting
 
@@ -68,11 +68,13 @@ A `part` beside a command names one of a thing's parts, ie an outlet of a power 
 
 **A command may be anything, a door unlocked among them.** So an agent's every call is asked about by default. `commands` on the tag names those that may be, all of a capability or single ones, and refuses any other from whoever asks. Consent to one of those may then be given for every later call, as [`VerbRules`](https://github.com/mrchantey/beet_adapters/tree/main/crates/core) have it. `scenes` does the same for `smartthings/run`. A scene does whatever its owner put in it, whatever `commands` says.
 
+The line whoever consents is shown holds everything sent, a door's new code among it where that is what is set.
+
 The thing is looked for first, and an act on one in another home, without that part or not able to do it, is refused with nothing sent.
 
-**`ACCEPTED` is not done.** SmartThings answers once it has [taken a command](https://developer.smartthings.com/docs/service-integrations/control-devices), before the thing has heard it, and never says whether it did it. `smartthings/thing` a moment later does. A thing out of reach may answer the same, so `health` in the answer, and the line whoever consents is shown, say so.
+**`ACCEPTED` is not done.** SmartThings answers once it has [taken a command](https://developer.smartthings.com/docs/service-integrations/control-devices), before it is done, so the answer never says whether it was. `smartthings/thing` a moment later says how the thing is, and a followed one tells of its change. A thing out of reach may answer the same, so `health` in the answer, and the line whoever consents is shown, say so.
 
-A command that failed among others that did not is told as one whose outcome is unknown. One whose reply was lost is never sent again by itself, SmartThings honoring no key for one.
+A command that failed among others that did not is told as one whose outcome is unknown, as is one answered by a word no page gives, or not answered at all. One whose reply was lost is never sent again by itself, no page telling of a key that would make that safe.
 
 ## Changes
 
@@ -84,7 +86,7 @@ A command that failed among others that did not is told as one whose outcome is 
 
 It asks every five minutes, or as `every` says. Served, an app holds SmartThings' [event stream](https://developer.smartthings.com/docs/service-integrations/sse-subscriptions) open too, and asks as soon as something is told there. The stream is part of a plan. Without one it is refused, and only the asking is left.
 
-- An attribute told again as it was is a change too, so a button pressed twice is two. A plug that tells its power every few seconds is as many, so name what you want in `attributes`.
+- An attribute told again as it was is a change too, so a button pressed twice is two. That SmartThings dates it anew then is assumed. A plug that tells its power every few seconds is as many, so name what you want in `attributes`.
 - What is told twice between two looks is told once, as it was last: a door opened and shut within a second may be told as shut alone.
 - **Each look is a call of the month's 100,000.** Asking every five minutes takes about 9,000 of them, and each event of a followed attribute one more.
 - A thing taken out of the home is told by a resync alone, a warning saying meanwhile that it is gone.
@@ -99,7 +101,8 @@ It asks every five minutes, or as `every` says. Served, an app holds SmartThings
 
 ## What it does not promise
 
-- How often each request may be made is by its kind, and SmartThings' pages disagree on the numbers and on whether its header counts seconds or milliseconds. One asked too often is waited for, and never too briefly.
-- A month's calls spent, or a plan lapsed, is one refusal, `402`, and is never asked again by itself.
+- How often each request may be made is by its kind, and SmartThings' pages disagree on the numbers and on whether its header counts seconds or milliseconds. A request refused for it is sent again no sooner than SmartThings names, or answered with that time. A watch asks again by its own pause.
+- A month's calls spent, or a plan lapsed, is one refusal, `402`, and the request is not sent again. A watch goes on asking, ever more slowly, up to every quarter of an hour, which SmartThings asks an app not to do: stop it until the plan is mended.
+- SmartThings lets an app have [two event streams at once, and a token one](https://developer.smartthings.com/docs/service-integrations/sse-subscriptions), so of an app's installations no more than two are told of things as they happen.
 - The stream repeats its welcome `periodically`. One silent for half an hour is taken for gone, which is assumed.
 - That an app may read which home it was let into without a scope of its own is assumed, from the page that says to ask for it so.

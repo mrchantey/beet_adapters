@@ -57,7 +57,9 @@ struct WireResult {
 	status: SmolStr,
 }
 
-/// By `Status` of `types.d.ts`, whose one value is `success`.
+/// By `Status` of `types.d.ts`. No page says what `status` reads after a
+/// scene, so `success` is assumed, the word the package itself answers where
+/// it has none.
 #[derive(Deserialize)]
 struct WireStatus {
 	status: SmolStr,
@@ -223,7 +225,7 @@ impl SmartThingsHome {
 						.into_iter()
 						.map(|result| result.status)
 						.collect::<Vec<_>>();
-					Self::judge(&commands)?;
+					Self::judge(input.commands.len(), &commands)?;
 					SmartThingsActed { thing, commands }.xok()
 				})
 			},
@@ -250,26 +252,35 @@ impl SmartThingsHome {
 	}
 
 	/// # Errors
-	/// Errors where any command failed, though the request did not.
-	fn judge(statuses: &[SmolStr]) -> Result {
-		let failed =
-			statuses.iter().filter(|status| *status == "FAILED").count();
-		match failed {
-			0 => OK,
-			failed if failed == statuses.len() => Err(Self::failure(
+	/// Errors unless each of the `sent` commands is answered as taken or done,
+	/// though the request did not fail.
+	fn judge(sent: usize, statuses: &[SmolStr]) -> Result {
+		let count = |words: &[&str]| {
+			statuses
+				.iter()
+				.filter(|status| words.contains(&status.as_str()))
+				.count()
+		};
+		let is_all = statuses.len() == sent;
+		if is_all && count(&["ACCEPTED", "COMPLETED"]) == sent {
+			OK
+		} else if is_all && count(&["FAILED"]) == sent {
+			Err(Self::failure(
 				Self::ACT,
 				ApiFailureKind::Unknown,
 				"SmartThings failed to do it",
-			)),
-			_ => Err(Self::failure(
+			))
+		} else {
+			Err(Self::failure(
 				Self::ACT,
 				ApiFailureKind::OutcomeUnknown,
 				format!(
-					"it was done in part, what became of each command being \
-					 `{}`",
+					"it may have been done in part, what became of each of \
+					 {sent} commands being `{}`: `smartthings/thing` says how \
+					 it is now",
 					statuses.join("`, `")
 				),
-			)),
+			))
 		}
 	}
 
@@ -356,6 +367,7 @@ impl SmartThingsAct {
 			.join(", then ");
 		let reached = match thing.health.as_deref() {
 			Some("OFFLINE") => ", which SmartThings cannot reach now",
+			Some("UNHEALTHY") => ", which has been silent too long",
 			_ => "",
 		};
 		format!(

@@ -35,6 +35,8 @@ struct WireList<T> {
 struct WireLinks {
 	#[serde(default)]
 	next: Option<WireLink>,
+	#[serde(default)]
+	previous: Option<WireLink>,
 }
 
 #[derive(Deserialize)]
@@ -43,6 +45,13 @@ struct WireLink {
 }
 
 impl<T> WireList<T> {
+	/// Whether it links a page to either side.
+	fn has_link(&self) -> bool {
+		self.links.as_ref().is_some_and(|links| {
+			links.next.is_some() || links.previous.is_some()
+		})
+	}
+
 	/// Where the next page is.
 	fn next(&self) -> Option<String> {
 		self.links
@@ -326,13 +335,16 @@ impl SmartThingsHome {
 		before: Option<&str>,
 	) -> Result<SmartThingsHistory> {
 		const ACTION: &str = "read history";
-		Self::check_id(ACTION, id)?;
+		// one there is none of here would answer as one that told nothing
+		self.device(ACTION, id, false).await?;
 		let home = self.tenant.get().await?.id;
-		let limit = limit.unwrap_or(Self::EVENTS).to_string();
+		let limit = limit.unwrap_or(Self::EVENTS);
 		let mut request = Request::get("history/devices")
 			.with_param("locationId", &home)
 			.with_param("deviceId", id)
-			.with_param("limit", &limit);
+			.with_param("limit", &limit.to_string())
+			// no page gives its default
+			.with_param("oldestFirst", "false");
 		if let Some(before) = before {
 			let place = before.split_once(':').filter(|(epoch, hash)| {
 				epoch.parse::<i64>().is_ok() && hash.parse::<i64>().is_ok()
@@ -352,9 +364,13 @@ impl SmartThingsHome {
 			.send(ACTION, request, Resend::Safe)
 			.await?
 			.json::<WireList<WireActivity>>()?;
-		let next = told
-			.next()
-			.and(told.items.last())
+		// `endpoint/history.d.ts` calls the older page the previous one, where
+		// `endpoint/history.js` offers a walk by `next`, so either link, or a
+		// full page, is taken to say there may be more
+		let has_more = told.items.len() >= limit as usize || told.has_link();
+		let next = has_more
+			.then(|| told.items.last())
+			.flatten()
 			.map(|last| SmolStr::from(format!("{}:{}", last.epoch, last.hash)));
 		SmartThingsHistory {
 			events: told

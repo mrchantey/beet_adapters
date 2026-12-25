@@ -52,17 +52,20 @@ impl SmartThingsReader {
 	/// How long until a limit lets go.
 	///
 	/// API Overview has it in milliseconds, Rate Limits and Troubleshoot in
-	/// seconds. No window but that of rooms is longer than 900 seconds, so a
-	/// greater number is taken for milliseconds, and a lesser for seconds,
-	/// which never asks again too soon.
-	fn reset(headers: &HeaderMap) -> Option<Duration> {
-		const LONGEST: u64 = 900;
+	/// seconds. A number no greater than the longest window of what was asked
+	/// is taken for seconds, and a greater one for milliseconds: rooms are
+	/// counted by the hour, all else asked here by 900 seconds at the most.
+	fn reset(action: &str, headers: &HeaderMap) -> Option<Duration> {
+		let longest = match action {
+			"read rooms" => 60 * 60,
+			_ => 900,
+		};
 		let left = headers
 			.first_raw("x-ratelimit-reset")?
 			.trim()
 			.parse::<u64>()
 			.ok()?;
-		match left > LONGEST {
+		match left > longest {
 			true => Duration::from_millis(left),
 			false => Duration::from_secs(left),
 		}
@@ -88,7 +91,8 @@ impl ReplyReader for SmartThingsReader {
 		}
 		failure.code = error.code;
 		match status.as_u16() {
-			// a plan that lapsed or whose month is spent, never asked again
+			// a plan that lapsed or whose month is spent, this request never
+			// sent again
 			402 => {
 				failure.kind = ApiFailureKind::QuotaSpent;
 				failure.message = format!(
@@ -100,7 +104,7 @@ impl ReplyReader for SmartThingsReader {
 			// flagged, by the pages on events
 			418 => failure.kind = ApiFailureKind::Forbidden,
 			429 => {
-				if let Some(wait) = Self::reset(headers) {
+				if let Some(wait) = Self::reset(action, headers) {
 					failure.retry_at = Some(Timestamp::now() + wait);
 				}
 			}
@@ -150,6 +154,19 @@ mod test {
 		failure.kind.xpect_eq(ApiFailureKind::QuotaSpent);
 		failure.message.xpect_contains("developer console");
 		read(418, None, "").kind.xpect_eq(ApiFailureKind::Forbidden);
+	}
+
+	/// Rooms are counted by the hour, so a wait of most of one is in seconds.
+	#[beet::test]
+	fn waits_out_an_hour_of_rooms() {
+		let mut headers = HeaderMap::default();
+		headers.set_raw("x-ratelimit-reset", "3000");
+		let failure = SmartThingsReader
+			.read("read rooms", StatusCode::new(429), &headers, b"")
+			.unwrap();
+		let told =
+			failure.retry_at.unwrap().millis() - Timestamp::now().millis();
+		(2_998_000..=3_000_000).contains(&told).xpect_true();
 	}
 
 	/// Whichever unit it is told in, it is not asked again too soon.
