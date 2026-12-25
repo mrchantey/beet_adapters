@@ -64,11 +64,6 @@ impl ProductTag for Mastodon {
 	}
 
 	fn land(&self, mount: &mut ProductMount) -> Result {
-		if self.longest_text == Some(0) {
-			bevybail!(
-				"`longest_text` is the characters a post may have, ie 500"
-			);
-		}
 		let base = mount.vendor::<MastodonAccount>()?.base()?;
 		let api = mount.api(base, Audience::Account, MastodonReader)?;
 		let api = MastodonApi {

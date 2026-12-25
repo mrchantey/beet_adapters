@@ -932,13 +932,12 @@ async fn removes_a_post() {
 		scene.mock.fail_next(MockFault::LoseReply);
 		social.remove(posts[0].clone()).await?;
 		is_there(&posts[0]).xpect_false();
-		// the call itself lost before it was met
-		let before = scene.mock.calls().len();
+		// not removed, and asked again
 		scene
 			.mock
 			.fail_next(MockFault::Refuse(MockRefusal::Unavailable));
-		social.remove(posts[1].clone()).await.ok();
-		scene.mock.calls().len().xpect_greater_than(before);
+		social.remove(posts[1].clone()).await?;
+		is_there(&posts[1]).xpect_false();
 
 		let other = SocialPostId::parse(&other)?;
 		let err = social.remove(other.clone()).await.unwrap_err();
@@ -1018,6 +1017,32 @@ async fn says_why_a_post_is_refused() {
 			scene.mock.fail_next(MockFault::Refuse(refusal));
 			reason(publish().await.unwrap_err()).xpect_eq(expected);
 		}
+		OK
+	})
+	.await;
+}
+
+/// One published again with its token is the post it was, whoever remembers.
+#[beet::test]
+async fn publishes_once_for_a_token() {
+	let mock = MastodonMock::new();
+	let state = mock.clone();
+	with_scene(&mock, async move |social, _| {
+		let count = state.server().statuses.len();
+		let new = post("Come along", None);
+		let prepared = social.prepare(new, PublishTime::Now).await?;
+		let token = CallToken::mint();
+		let first = social.publish(prepared.clone(), token.clone()).await?;
+		social
+			.publish(prepared.clone(), token)
+			.await?
+			.xpect_eq(first.clone());
+		state.server().statuses.len().xpect_eq(count + 1);
+		social
+			.publish(prepared, CallToken::mint())
+			.await?
+			.id
+			.xpect_not_eq(first.id);
 		OK
 	})
 	.await;

@@ -875,6 +875,10 @@ mod test {
 			(ability == SocialAbility::Schedule).then_some("a test account")
 		}
 		fn text_limit(&self) -> TextLimit { TextLimit::BSKY_POST_TEXT }
+		/// A `~` is not counted.
+		fn counted<'a>(&self, post: &'a SocialPost) -> Cow<'a, str> {
+			post.text.replace('~', "").into()
+		}
 		fn check(&self, _: &SocialPost, _: PublishTime) -> Result { Ok(()) }
 		fn prepare(
 			&self,
@@ -981,6 +985,9 @@ mod test {
 		let client = Account::new("one", false, &asked);
 		client.check(&text("Open day"), PublishTime::Now).xpect_ok();
 		client.check(&text(" "), PublishTime::Now).xpect_err();
+		client
+			.check(&text(&"a~".repeat(300)), PublishTime::Now)
+			.xpect_ok();
 		client
 			.check(&text(&"a".repeat(301)), PublishTime::Now)
 			.unwrap_err()

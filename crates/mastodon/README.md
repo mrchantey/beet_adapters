@@ -24,7 +24,7 @@ This crate is not the Mastodon project's, nor endorsed by it.
 3. Copy the `client_id` of the answer into the scene. Put its `client_secret` in the environment or the secrets document, under the name `client_secret` holds.
 4. Run `accounts/login garden` and approve what the server's page asks.
 
-For another port than `8742`, register that one and give it as `redirect_port`. A sign-in has no end: it lasts until `accounts/logout garden`, or until the account revokes the app in its preferences.
+For another port than `8742`, register that one and give it as `redirect_port`. A sign-in has no end: it lasts until `accounts/logout garden`, which revokes it at the server too.
 
 The server is to run Mastodon 4.3 or later, the first to have the scope `profile`.
 
@@ -66,13 +66,13 @@ Titles, which a post has nowhere to show. Polls, replies, quotes, boosts, conten
 - A publish repeated with its token within half an hour gives the post it made. Mastodon forgets the key within an hour.
 - An emoji of several characters is counted as several, as Mastodon does not say how it counts one.
 - `social/list` has the posts that anyone may read, unlisted ones too. It leaves out boosts and what answers somebody else. A post behind a content warning is listed with its warning first.
-- A post removed is gone from this server. Others were sent copies, and are asked to remove them.
+- A post removed is gone from this server. The reference does not say what becomes of the copies others hold.
 - A file prepared and dropped is deleted by a server of 4.4 or later. An older one keeps it, shown to nobody.
 - A server allows 300 calls in 5 minutes, 30 uploads in 30 minutes and 30 removals in 30 minutes. This keeps to the first, and a call past the others waits or fails as throttled.
 
 ## Where it runs
 
-Everywhere Beet does but a page in a browser that signs in, as a sign-in is a command's.
+On native and on wasm. The reference does not say whether a page of another address may call a server, so posting from a browser's page is unproven, and an app's secret does not belong in a page others load.
 
 ## Examples
 

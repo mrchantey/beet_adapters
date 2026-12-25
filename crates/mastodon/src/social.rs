@@ -85,8 +85,7 @@ impl MastodonSocial {
 			if media == MediaType::Gif {
 				gifs += 1;
 			}
-			let is_image = media.is_image() && media != MediaType::Svg;
-			if !is_image && media != MediaType::Bytes {
+			if !media.is_image() && media != MediaType::Bytes {
 				return Err(Self::refused(
 					SocialRefusal::Media,
 					format!(
