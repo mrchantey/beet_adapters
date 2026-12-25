@@ -273,8 +273,8 @@ impl Contract for Bookings {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<BookingsList>("bookings/list"),
-			Verb::read::<BookingsGet>("bookings/get/:booking"),
-			Verb::shared::<BookingsAnswer>("bookings/answer/:booking")
+			Verb::read::<BookingsGet>("bookings/get"),
+			Verb::shared::<BookingsAnswer>("bookings/answer")
 				.shows(describe_booking),
 			Verb::shared::<BookingsReschedule>("bookings/reschedule")
 				.shows(describe_rescheduled),
@@ -290,7 +290,7 @@ impl Contract for Bookings {
 }
 
 /// The bookings starting within some days, names and times alone.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn BookingsList(
@@ -317,12 +317,12 @@ pub async fn BookingsList(
 }
 
 /// One booking, its guest's contact details too.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn BookingsGet(
 	/// The booking's id.
-	#[param]
+	#[param(path)]
 	booking: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -334,12 +334,12 @@ pub async fn BookingsGet(
 }
 
 /// Accept or decline a request to book.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn BookingsAnswer(
 	/// The booking's id.
-	#[param]
+	#[param(path)]
 	booking: SmolStr,
 	/// `accept` or `decline`.
 	#[param]
@@ -363,7 +363,7 @@ pub struct BookingsRescheduleInput {
 }
 
 /// Move a booking to another time, its service or rooms unchanged.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn BookingsReschedule(
@@ -385,7 +385,7 @@ pub struct BookingsCancelInput {
 }
 
 /// Cancel a booking, moving no money by itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn BookingsCancel(

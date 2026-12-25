@@ -47,6 +47,6 @@ impl ProductTag for BookingCom {
 		LettingSite::new(mount, BookingComNames::pages(), self.site.as_deref())?
 			.with_every(self.every)
 			.with_wait(self.wait)
-			.land(mount, "booking_com/thread-for/:booking")
+			.land(mount, "booking_com/thread-for")
 	}
 }

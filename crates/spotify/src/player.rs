@@ -6,7 +6,7 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// What is playing, where and how, `null` where nothing is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyNowPlaying(
@@ -20,7 +20,7 @@ pub async fn SpotifyNowPlaying(
 }
 
 /// The devices the user has Spotify open on.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyDevices(
@@ -34,7 +34,7 @@ pub async fn SpotifyDevices(
 }
 
 /// What is playing and what comes after it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyGetQueue(
@@ -48,7 +48,7 @@ pub async fn SpotifyGetQueue(
 }
 
 /// Play something, or go on with what was paused where nothing is named.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyPlay(
@@ -77,7 +77,7 @@ pub async fn SpotifyPlay(
 }
 
 /// Pause what is playing.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyPause(
@@ -90,7 +90,7 @@ pub async fn SpotifyPause(
 }
 
 /// Skip to the next in the queue.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyNext(
@@ -104,7 +104,7 @@ pub async fn SpotifyNext(
 
 /// Skip back to the one before, or as Spotify may have it to the start of the
 /// one playing.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyPrevious(
@@ -117,7 +117,7 @@ pub async fn SpotifyPrevious(
 }
 
 /// Go to a time within what is playing. One past its end plays the next.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifySeek(
@@ -135,7 +135,7 @@ pub async fn SpotifySeek(
 }
 
 /// Set how loud a device is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyVolume(
@@ -153,7 +153,7 @@ pub async fn SpotifyVolume(
 }
 
 /// Play in no order, or in order again.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyShuffle(
@@ -171,7 +171,7 @@ pub async fn SpotifyShuffle(
 }
 
 /// Say what is played again.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifySetRepeat(
@@ -190,7 +190,7 @@ pub async fn SpotifySetRepeat(
 }
 
 /// Put one more track or episode in the queue.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyEnqueue(
@@ -208,7 +208,7 @@ pub async fn SpotifyEnqueue(
 }
 
 /// Move what is playing to another device.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyTransfer(

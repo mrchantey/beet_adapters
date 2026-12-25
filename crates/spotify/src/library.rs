@@ -6,7 +6,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// What the user has saved.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyLibrary(
@@ -31,7 +31,7 @@ pub async fn SpotifyLibrary(
 
 /// Which of up to forty things are in the user's library, an artist or a
 /// playlist being in it where it is followed.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyIsSaved(
@@ -50,7 +50,7 @@ pub async fn SpotifyIsSaved(
 
 /// Put up to forty things in the user's library, following an artist or a
 /// playlist. One there already is assumed to be a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifySave(
@@ -70,7 +70,7 @@ pub async fn SpotifySave(
 /// Take up to forty things out of the user's library, which for a playlist of
 /// their own is all that deleting it does. One not there is assumed to be a
 /// success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyUnsave(
@@ -88,7 +88,7 @@ pub async fn SpotifyUnsave(
 }
 
 /// The tracks the user has heard. Episodes are not among them.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyHistory(
@@ -111,7 +111,7 @@ pub async fn SpotifyHistory(
 
 /// The user's top tracks or artists, by what Spotify calls their affinity, in
 /// the order it gives them.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyTop(

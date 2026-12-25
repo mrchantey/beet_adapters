@@ -6,12 +6,12 @@ use beet_adapters_core::prelude::*;
 
 /// Send a campaign written in Mailchimp to everyone it is addressed to, which
 /// nothing takes back. One sending or sent already is answered as it is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailchimpSendCampaign(
 	/// The campaign's id.
-	#[param]
+	#[param(path)]
 	campaign: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

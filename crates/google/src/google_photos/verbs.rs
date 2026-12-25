@@ -6,7 +6,7 @@ use beet_adapters_core::prelude::*;
 
 /// Begin a session for the account's owner to pick pictures and videos in,
 /// answering the address they pick them at. Nothing is read until they do.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosPick(
@@ -49,12 +49,12 @@ impl GooglePhotosPick {
 
 /// How a session's picking goes: whether they are done, and how long to wait
 /// before asking again.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosSession(
 	/// The session's id, as `google_photos/pick` answers it.
-	#[param]
+	#[param(path)]
 	session: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -66,12 +66,12 @@ pub async fn GooglePhotosSession(
 }
 
 /// What was picked in a session, once they are done.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosPicked(
 	/// The session's id, as `google_photos/pick` answers it.
-	#[param]
+	#[param(path)]
 	session: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -88,15 +88,15 @@ pub async fn GooglePhotosPicked(
 
 /// A picture, without where it was taken, or a video, that was picked. Answers
 /// the file itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosPickedFile(
 	/// The session's id, as `google_photos/pick` answers it.
-	#[param]
+	#[param(path)]
 	session: SmolStr,
 	/// Its id, as `google_photos/picked` lists it.
-	#[param]
+	#[param(path)]
 	photo: SmolStr,
 	/// Scaled to so many pixels a side at most, ie `1024`, and of a video a
 	/// still of it. The whole of either where left out.
@@ -112,12 +112,12 @@ pub async fn GooglePhotosPickedFile(
 
 /// End a session once what was picked is read, which nothing reads after. One
 /// already over is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosEndSession(
 	/// The session's id, as `google_photos/pick` answers it.
-	#[param]
+	#[param(path)]
 	session: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -130,7 +130,7 @@ pub async fn GooglePhotosEndSession(
 
 /// Add a picture or a video to the account's Google Photos, which its owner
 /// alone may remove, there. The same bytes twice are one item.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosUpload(
@@ -181,7 +181,7 @@ impl GooglePhotosUpload {
 
 /// What was uploaded here, the latest first, or what is in one album, in its
 /// order.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosUploads(
@@ -202,12 +202,12 @@ pub async fn GooglePhotosUploads(
 
 /// A picture, without where it was taken, or a video, uploaded here. Answers
 /// the file itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosUploadedFile(
 	/// Its id, as `google_photos/uploads` lists it.
-	#[param]
+	#[param(path)]
 	photo: SmolStr,
 	/// Scaled to so many pixels a side at most, ie `1024`, and of a video a
 	/// still of it. The whole of either where left out.
@@ -222,7 +222,7 @@ pub async fn GooglePhotosUploadedFile(
 }
 
 /// The albums made here, and how many are in each.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosAlbums(
@@ -240,7 +240,7 @@ pub async fn GooglePhotosAlbums(
 
 /// Make an album, which its owner alone sees until they share it, and alone
 /// may remove.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosCreateAlbum(
@@ -284,7 +284,7 @@ impl GooglePhotosCreateAlbum {
 
 /// Put what was uploaded here at the end of an album made here, all of it or
 /// none. Everybody its owner shared the album with sees it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GooglePhotosAddToAlbum(

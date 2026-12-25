@@ -4,7 +4,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// The things of the home and whether each can be reached.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsThings(
@@ -28,12 +28,12 @@ pub async fn SmartThingsThings(
 }
 
 /// A thing, what it can do and how it is in each.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsThing(
 	/// Its id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -45,7 +45,7 @@ pub async fn SmartThingsThing(
 }
 
 /// The rooms of the home.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsRooms(
@@ -59,7 +59,7 @@ pub async fn SmartThingsRooms(
 }
 
 /// The routines that may be run by `smartthings/run`.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsScenes(
@@ -74,12 +74,12 @@ pub async fn SmartThingsScenes(
 
 /// What a thing that can do something is told and tells, ie the commands of
 /// `switchLevel` and what each takes.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsCapabilityOf(
 	/// What it can do, ie `switchLevel`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -91,12 +91,12 @@ pub async fn SmartThingsCapabilityOf(
 }
 
 /// What a thing told, the latest first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsHistoryOf(
 	/// Its id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// How many, 50 by default.
 	#[param]

@@ -101,7 +101,7 @@ impl ServeBusyFeed {
 			// no verb: a place's alone, and a stranger
 			world.spawn((
 				ChildOf(tag),
-				PathPartial::new(format!("feeds/{}/:file", this.subscriber)),
+				PathPartial::new(format!("feeds/{}", this.subscriber)),
 				BusyFeed::default(),
 				RefuseAgents::default(),
 			));
@@ -349,12 +349,12 @@ impl PlaceCalendar {
 ///
 /// Mounted by [`ServeBusyFeed`]. Anybody else is answered `404`, and a `HEAD`
 /// is answered and nothing written down.
-#[action(route)]
+#[action]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn BusyFeed(
 	/// The secret, and `.ics`.
-	#[param]
+	#[param(path)]
 	file: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<Response> {

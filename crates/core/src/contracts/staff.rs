@@ -311,18 +311,16 @@ impl Contract for StaffClient {
 			Verb::write::<StaffCreateShift>("staff/create-shift"),
 			Verb::shared::<StaffUpdateShift>("staff/update-shift")
 				.shows(describe_updated_shift),
-			Verb::shared::<StaffRemoveShift>("staff/remove-shift/:shift")
+			Verb::shared::<StaffRemoveShift>("staff/remove-shift")
 				.shows(describe_removed_shift),
 			Verb::shared::<StaffPublishShifts>("staff/publish-shifts")
 				.shows(describe_published_shifts),
-			Verb::shared::<StaffClockOn>("staff/clock-on/:person/:area")
+			Verb::shared::<StaffClockOn>("staff/clock-on")
 				.shows(describe_clocked),
-			Verb::shared::<StaffClockOff>("staff/clock-off/:person")
+			Verb::shared::<StaffClockOff>("staff/clock-off")
 				.shows(describe_clocked),
-			Verb::shared::<StaffApproveTimesheet>(
-				"staff/approve-timesheet/:timesheet",
-			)
-			.and(VerbLabel::Permanent),
+			Verb::shared::<StaffApproveTimesheet>("staff/approve-timesheet")
+				.and(VerbLabel::Permanent),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
@@ -333,7 +331,7 @@ impl Contract for StaffClient {
 }
 
 /// Who works here, by name.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffPeople(
@@ -350,7 +348,7 @@ pub async fn StaffPeople(
 }
 
 /// Where people are rostered.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffAreas(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
@@ -369,7 +367,7 @@ pub struct StaffShiftsInput {
 }
 
 /// The shifts of some hours, drafts included.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffShifts(
@@ -393,7 +391,7 @@ pub struct StaffTimesheetsInput {
 }
 
 /// The hours people worked.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffTimesheets(
@@ -420,7 +418,7 @@ pub struct StaffAbsencesInput {
 }
 
 /// Who is away, never why.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffAbsences(
@@ -444,7 +442,7 @@ pub struct StaffCreateShiftInput {
 }
 
 /// Write a shift, which staff cannot see until it is published.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffCreateShift(
@@ -470,7 +468,7 @@ pub struct StaffUpdateShiftInput {
 }
 
 /// Change a shift, which its person may see at once.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffUpdateShift(
@@ -484,12 +482,12 @@ pub async fn StaffUpdateShift(
 }
 
 /// Take a shift off the roster.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffRemoveShift(
 	/// The shift's id.
-	#[param]
+	#[param(path)]
 	shift: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -513,7 +511,7 @@ pub struct StaffPublishShiftsInput {
 
 /// Show shifts to the people working them, who may be told by SMS, email or
 /// push.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffPublishShifts(
@@ -530,15 +528,15 @@ pub async fn StaffPublishShifts(
 }
 
 /// Start somebody's working day.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffClockOn(
 	/// The person's id.
-	#[param]
+	#[param(path)]
 	person: SmolStr,
 	/// The id of the area they work in.
-	#[param]
+	#[param(path)]
 	area: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -551,12 +549,12 @@ pub async fn StaffClockOn(
 }
 
 /// End somebody's working day.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffClockOff(
 	/// The person's id.
-	#[param]
+	#[param(path)]
 	person: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -569,12 +567,12 @@ pub async fn StaffClockOff(
 }
 
 /// Accept somebody's hours, which their pay is worked out from.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaffApproveTimesheet(
 	/// The timesheet's id.
-	#[param]
+	#[param(path)]
 	timesheet: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

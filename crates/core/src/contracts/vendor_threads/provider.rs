@@ -274,25 +274,19 @@ impl Contract for VendorThreads {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<VendorThreadsList>("vendor-threads/list"),
-			Verb::read::<VendorThreadsHistory>(
-				"vendor-threads/history/:thread",
-			),
-			Verb::read::<VendorThreadsActors>("vendor-threads/actors/:thread"),
+			Verb::read::<VendorThreadsHistory>("vendor-threads/history"),
+			Verb::read::<VendorThreadsActors>("vendor-threads/actors"),
 			Verb::read::<VendorThreadsFile>("vendor-threads/file"),
 			Verb::read::<VendorThreadsSeen>("vendor-threads/seen"),
-			Verb::write::<VendorThreadsMarkRead>(
-				"vendor-threads/mark-read/:thread/:post",
-			),
+			Verb::write::<VendorThreadsMarkRead>("vendor-threads/mark-read"),
 			Verb::shared::<VendorThreadsSend>("vendor-threads/send")
 				.shows(super::verbs::describe_send),
-			Verb::shared::<VendorThreadsOpen>("vendor-threads/open/:actor"),
+			Verb::shared::<VendorThreadsOpen>("vendor-threads/open"),
 			Verb::shared::<VendorThreadsEdit>("vendor-threads/edit")
 				.shows(super::verbs::describe_edit),
-			Verb::shared::<VendorThreadsDelete>(
-				"vendor-threads/delete/:thread/:post",
-			)
-			.and(VerbLabel::Permanent)
-			.shows(super::verbs::describe_delete),
+			Verb::shared::<VendorThreadsDelete>("vendor-threads/delete")
+				.and(VerbLabel::Permanent)
+				.shows(super::verbs::describe_delete),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }

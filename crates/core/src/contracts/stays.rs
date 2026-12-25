@@ -282,8 +282,8 @@ impl Contract for Stays {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<StaysUnits>("stays/units"),
-			Verb::read::<StaysNights>("stays/nights/:unit"),
-			Verb::read::<StaysQuote>("stays/quote/:unit"),
+			Verb::read::<StaysNights>("stays/nights"),
+			Verb::read::<StaysQuote>("stays/quote"),
 			Verb::shared::<StaysSetNights>("stays/set-nights")
 				.shows(describe_nights),
 			Verb::shared::<StaysBook>("stays/book").shows(describe_stay),
@@ -297,7 +297,7 @@ impl Contract for Stays {
 }
 
 /// The homes, or kinds of room, for sale.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaysUnits(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
@@ -306,12 +306,12 @@ pub async fn StaysUnits(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
 }
 
 /// What is left of a unit, its price and its rules, night by night.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaysNights(
 	/// The unit's id.
-	#[param]
+	#[param(path)]
 	unit: SmolStr,
 	/// The first and last night, ie `2026-12-24/2026-12-31`.
 	#[param]
@@ -326,12 +326,12 @@ pub async fn StaysNights(
 }
 
 /// What a stay costs, without taxes and fees, `null` where it cannot be sold.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaysQuote(
 	/// The unit's id.
-	#[param]
+	#[param(path)]
 	unit: SmolStr,
 	/// The first and last night, ie `2026-12-24/2026-12-31`, the guest leaving
 	/// the day after.
@@ -357,7 +357,7 @@ pub struct StaysSetNightsInput {
 }
 
 /// Change the price of nights, their shortest stay or whether they are on sale.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaysSetNights(
@@ -381,7 +381,7 @@ pub struct StaysBookInput {
 }
 
 /// Book a stay, and name any other it leaves too few rooms for.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn StaysBook(

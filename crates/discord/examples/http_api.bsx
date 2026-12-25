@@ -4,9 +4,9 @@ and a route of its own reaching Discord through the same tag. Run it through
 this repo's binary:
 
     just cli --entry=crates/discord/examples/http_api.bsx vendor-threads/list
-    just cli --entry=crates/discord/examples/http_api.bsx vendor-threads/history --thread=<channel id>
+    just cli --entry=crates/discord/examples/http_api.bsx vendor-threads/history <channel id>
     just cli --entry=crates/discord/examples/http_api.bsx guild-info --id=<guild id>
-    just cli --entry=crates/discord/examples/http_api.bsx accounts/check
+    just cli --entry=crates/discord/examples/http_api.bsx accounts/check bot
 
 The token is `DISCORD_TOKEN`, read from the launch's environment or the secrets
 document `<Secrets/>` loads.
@@ -17,6 +17,6 @@ document `<Secrets/>` loads.
 <Router {(RequestLogger, HelpHandler)}>
 	<VendorAccountRoutes/>
 	<Discord account=$entity:bot verbs=["vendor-threads"]/>
-	<GuildInfo/>
+	<Route path="guild-info" {GuildInfo}/>
 </Router>
 </CliServer>

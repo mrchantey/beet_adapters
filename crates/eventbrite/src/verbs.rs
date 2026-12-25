@@ -4,7 +4,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// Make an event, a draft nobody else can see until it is published.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn EventbriteCreateEvent(
@@ -30,7 +30,7 @@ pub struct EventbriteCreateEventInput {
 
 /// Change an event's name, times, place or description. The public sees a
 /// change to one published at once.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn EventbriteUpdateEvent(
@@ -53,7 +53,7 @@ pub struct EventbriteUpdateEventInput {
 }
 
 /// Sell another type of ticket to an event.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn EventbriteCreateTicketType(
@@ -83,12 +83,12 @@ pub struct EventbriteCreateTicketTypeInput {
 }
 
 /// Put an event before the public, on sale.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn EventbritePublish(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -101,12 +101,12 @@ pub async fn EventbritePublish(
 
 /// Take an event from the public, a draft again. Eventbrite refuses one that
 /// has orders, unless it is a paid one over and paid out.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn EventbriteUnpublish(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -119,12 +119,12 @@ pub async fn EventbriteUnpublish(
 
 /// Call an event off for good. Eventbrite refuses one that has orders, which
 /// are refunded first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn EventbriteCancel(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

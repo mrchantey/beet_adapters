@@ -26,12 +26,12 @@ document `<Secrets/>` loads.
 <FsStore path="target/discord_commands" {(JsonTableStore, PackageTableStore)}>
 	<Router {HelpHandler}>
 		<Discord account=$entity:bot watch=["posts"] {(PostArrivals, DiscordCommands)}/>
-		<Uptime/>
-		<Roll/>
-		<WhoAmI/>
-		<MessageCount/>
-		<FirstMessage/>
-		<GuildInfo/>
+		<Route path="uptime" {Uptime}/>
+		<Route path="roll" {Roll}/>
+		<Route path="whoami" {WhoAmI}/>
+		<Route path="count" {MessageCount}/>
+		<Route path="first" {FirstMessage}/>
+		<Route path="guild-info" {GuildInfo}/>
 	</Router>
 </FsStore>
 </ChangeServer>

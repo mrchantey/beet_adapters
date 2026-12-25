@@ -266,35 +266,25 @@ impl Contract for AccountingClient {
 
 	fn verbs() -> Vec<Verb> {
 		vec![
-			Verb::read::<AccountingInvoices>("accounting/invoices/:direction"),
-			Verb::read::<AccountingInvoice>("accounting/invoice/:invoice"),
-			Verb::read::<AccountingFindInvoice>(
-				"accounting/find-invoice/:direction",
-			),
-			Verb::read::<AccountingInvoicePdf>(
-				"accounting/invoice-pdf/:invoice",
-			),
-			Verb::read::<AccountingPayments>("accounting/payments/:direction"),
-			Verb::read::<AccountingContacts>("accounting/contacts/:role"),
+			Verb::read::<AccountingInvoices>("accounting/invoices"),
+			Verb::read::<AccountingInvoice>("accounting/invoice"),
+			Verb::read::<AccountingFindInvoice>("accounting/find-invoice"),
+			Verb::read::<AccountingInvoicePdf>("accounting/invoice-pdf"),
+			Verb::read::<AccountingPayments>("accounting/payments"),
+			Verb::read::<AccountingContacts>("accounting/contacts"),
 			Verb::read::<AccountingAccounts>("accounting/accounts"),
 			Verb::read::<AccountingTaxCodes>("accounting/tax-codes"),
 			Verb::read::<AccountingItems>("accounting/items"),
 			Verb::write::<AccountingCreateInvoice>("accounting/create-invoice"),
 			Verb::write::<AccountingRecordPayment>("accounting/record-payment"),
-			Verb::write::<AccountingRemovePayment>(
-				"accounting/remove-payment/:payment",
-			),
-			Verb::shared::<AccountingEmailInvoice>(
-				"accounting/email-invoice/:invoice",
-			)
-			.shows(describe_invoice),
-			Verb::shared::<AccountingVoidInvoice>(
-				"accounting/void-invoice/:invoice",
-			)
-			.and(VerbLabel::Permanent)
-			.shows(describe_invoice),
+			Verb::write::<AccountingRemovePayment>("accounting/remove-payment"),
+			Verb::shared::<AccountingEmailInvoice>("accounting/email-invoice")
+				.shows(describe_invoice),
+			Verb::shared::<AccountingVoidInvoice>("accounting/void-invoice")
+				.and(VerbLabel::Permanent)
+				.shows(describe_invoice),
 			Verb::shared::<AccountingDeleteInvoice>(
-				"accounting/delete-invoice/:invoice",
+				"accounting/delete-invoice",
 			)
 			.and(VerbLabel::Permanent)
 			.shows(describe_invoice),

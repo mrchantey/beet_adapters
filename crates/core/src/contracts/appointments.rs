@@ -139,7 +139,7 @@ impl Contract for Appointments {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<AppointmentsServices>("appointments/services"),
-			Verb::read::<AppointmentsSlots>("appointments/slots/:service"),
+			Verb::read::<AppointmentsSlots>("appointments/slots"),
 			Verb::shared::<AppointmentsBook>("appointments/book")
 				.shows(describe_appointment),
 		]
@@ -152,7 +152,7 @@ impl Contract for Appointments {
 }
 
 /// What can be booked without paying first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AppointmentsServices(
@@ -163,12 +163,12 @@ pub async fn AppointmentsServices(
 }
 
 /// The times a service is open for.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AppointmentsSlots(
 	/// The service's id.
-	#[param]
+	#[param(path)]
 	service: SmolStr,
 	/// The first and last day, ie `2026-12-24/2026-12-31`.
 	#[param]
@@ -194,7 +194,7 @@ pub struct AppointmentsBookInput {
 }
 
 /// Book an appointment, and name any other it overlaps.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AppointmentsBook(

@@ -217,7 +217,7 @@ mod test {
 	}
 
 	/// Holds an item, its optional param's name sorting first.
-	#[action(route = "reserve")]
+	#[action(exchange)]
 	#[derive(Default, Clone, Component, Reflect)]
 	#[reflect(Component)]
 	async fn Reserve(
@@ -233,7 +233,11 @@ mod test {
 		let mut app = App::new();
 		app.add_plugins(BeetPlugins).register_type::<Reserve>();
 		let world = app.world_mut();
-		BsxParser::spawn_checked(world, "<Router><Reserve/></Router>").unwrap();
+		BsxParser::spawn_checked(
+			world,
+			r#"<Router><Route path="reserve" {Reserve}/></Router>"#,
+		)
+		.unwrap();
 		world.flush();
 		let tree = world.query::<&RouteTree>().single(world).unwrap().clone();
 		SlashCommands::of_tree(&tree)[0]

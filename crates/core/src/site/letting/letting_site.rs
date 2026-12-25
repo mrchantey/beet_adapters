@@ -85,7 +85,7 @@ impl LettingSite {
 	}
 
 	/// Offer everything it answers, `thread_for` being its product's own verb of
-	/// [`LettingThreadFor`], ie `airbnb/thread-for/:booking`.
+	/// [`LettingThreadFor`], ie `airbnb/thread-for`.
 	///
 	/// # Errors
 	/// Errors as [`ProductMount::contract`] does.
@@ -207,12 +207,12 @@ impl LettingSite {
 }
 
 /// The thread of a booking's guest, or nothing where there is no such booking.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn LettingThreadFor(
 	/// The booking's id, as `bookings/list` has it.
-	#[param]
+	#[param(path)]
 	booking: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

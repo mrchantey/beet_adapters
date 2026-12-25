@@ -150,8 +150,8 @@ impl ProductTag for Feeds {
 		// 2. its verbs
 		mount.own(FeedReader::new(sources.clone()));
 		mount.verb(Verb::read::<FeedsList>("feeds/list"));
-		mount.verb(Verb::read::<FeedsItems>("feeds/items/:feed"));
-		mount.verb(Verb::read::<FeedsItem>("feeds/item/:item"));
+		mount.verb(Verb::read::<FeedsItems>("feeds/items"));
+		mount.verb(Verb::read::<FeedsItem>("feeds/item"));
 
 		// 3. what brings its changes
 		for source in &sources {

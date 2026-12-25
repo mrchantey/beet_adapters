@@ -73,11 +73,10 @@ impl ProductTag for TicketTailor {
 		// 2. its contract, and what Ticket Tailor has beside it
 		mount.contract(TicketingClient::new(client.clone()))?;
 		mount.own(client.clone());
-		mount.verb(Verb::write::<TicketTailorCheckIn>(
-			"ticket_tailor/check-in/:attendee",
-		));
+		mount
+			.verb(Verb::write::<TicketTailorCheckIn>("ticket_tailor/check-in"));
 		mount.verb(Verb::write::<TicketTailorCheckOut>(
-			"ticket_tailor/check-out/:attendee",
+			"ticket_tailor/check-out",
 		));
 		mount.verb(
 			Verb::money::<TicketTailorIssueTicket>(
@@ -87,11 +86,9 @@ impl ProductTag for TicketTailor {
 			.shows(TicketTailorIssueTicket::describe),
 		);
 		mount.verb(
-			Verb::write::<TicketTailorVoidTicket>(
-				"ticket_tailor/void-ticket/:attendee",
-			)
-			.and(VerbLabel::Permanent)
-			.shows(TicketTailorVoidTicket::describe),
+			Verb::write::<TicketTailorVoidTicket>("ticket_tailor/void-ticket")
+				.and(VerbLabel::Permanent)
+				.shows(TicketTailorVoidTicket::describe),
 		);
 
 		// 3. what brings its changes

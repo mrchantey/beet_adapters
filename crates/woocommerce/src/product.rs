@@ -67,8 +67,7 @@ impl ProductTag for WooCommerce {
 		mount.contract(Payments::new(shop.clone()))?;
 		mount.contract(ContactBook::new(shop.clone()))?;
 		mount.own(shop.clone());
-		mount
-			.verb(Verb::read::<WooCommerceStock>("woocommerce/stock/:variant"));
+		mount.verb(Verb::read::<WooCommerceStock>("woocommerce/stock"));
 
 		// 3. what brings its changes
 		mount.feed(shop.changed_products());

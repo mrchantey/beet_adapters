@@ -5,7 +5,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// Search everything Spotify has, one kind of thing at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifySearch(
@@ -32,7 +32,7 @@ pub async fn SpotifySearch(
 }
 
 /// One thing, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyGetItem(
@@ -50,7 +50,7 @@ pub async fn SpotifyGetItem(
 
 /// What is in a thing: the tracks of an album, the items of a playlist, the
 /// episodes of a show, the chapters of an audiobook, or the albums of an artist.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyContents(

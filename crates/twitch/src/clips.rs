@@ -7,7 +7,7 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// The videos of a channel, the latest first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchVideos(
@@ -34,7 +34,7 @@ pub async fn TwitchVideos(
 
 /// The clips cut from a channel's streams, the most watched first, a thousand
 /// or so at the most.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchClips(
@@ -70,7 +70,7 @@ pub async fn TwitchClips(
 }
 
 /// One clip, `null` where there is none, ie while Twitch still makes it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchGetClip(
@@ -88,7 +88,7 @@ pub async fn TwitchGetClip(
 ///
 /// Twitch goes on to make it, which `twitch/clip` tells the end of. One that is
 /// not there a minute later failed.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchCreateClip(
@@ -127,7 +127,7 @@ pub async fn TwitchCreateClip(
 
 /// The places marked in a video, or in the last stream of the user's own
 /// channel.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchMarkers(
@@ -147,7 +147,7 @@ pub async fn TwitchMarkers(
 }
 
 /// Mark this moment of the user's own stream, to find it in the video later.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchMarkStream(

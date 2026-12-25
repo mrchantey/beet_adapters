@@ -72,8 +72,7 @@ impl ProductTag for Squarespace {
 		mount.contract(ContactBook::new(client.clone()))?;
 		mount.contract(NewsletterClient::new(client.clone()))?;
 		mount.own(client.clone());
-		mount
-			.verb(Verb::read::<SquarespaceStock>("squarespace/stock/:variant"));
+		mount.verb(Verb::read::<SquarespaceStock>("squarespace/stock"));
 
 		// 3. what brings its changes, a webhook being refused to a key
 		mount.feed(client.changed_products());

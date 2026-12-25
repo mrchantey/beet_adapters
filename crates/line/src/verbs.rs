@@ -5,7 +5,7 @@ use beet_adapters_core::prelude::*;
 
 /// How many messages the account's plan sends this month, and about how many it
 /// has, each person a push reaches being one.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn LineQuotaRead(

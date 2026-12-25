@@ -100,7 +100,7 @@ pub struct GoogleDocReplaced {
 }
 
 /// The documents the account may see, those last changed first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsList(
@@ -122,12 +122,12 @@ pub async fn GoogleDocsList(
 
 /// A document's words as Markdown, tab by tab, without its comments and what
 /// is only suggested.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsRead(
 	/// Its id, the part of its address between `/d/` and `/edit`.
-	#[param]
+	#[param(path)]
 	document: SmolStr,
 	/// The id of the one tab to read, every one where left out.
 	#[param]
@@ -151,7 +151,7 @@ pub async fn GoogleDocsRead(
 
 /// Make a document of the text given, in the root folder of the account's own
 /// Drive.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsCreate(
@@ -184,12 +184,12 @@ pub struct GoogleDocsCreateInput {
 
 /// Copy a document, ie a template to fill by `google_docs/replace`, without
 /// its comments. The copy is in the same folder, whoever shares that seeing it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsCopy(
 	/// The id of the document to copy.
-	#[param]
+	#[param(path)]
 	document: SmolStr,
 	/// The title of the copy.
 	#[param]
@@ -208,13 +208,16 @@ pub async fn GoogleDocsCopy(
 
 /// Write text after everything in a document, whoever can open it seeing it
 /// there.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsAppend(
+	/// The id of the document to write to.
+	#[param(path)]
+	document: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<MediaBytes> {
-	let document = GoogleDocId::parse(&Verb::argument(&cx.input, "document")?)?;
+	let document = GoogleDocId::parse(&document)?;
 	let (api, receipts) = GoogleDocsApi::with_receipts(&cx.caller).await?;
 	let input = cx.input.body.into_json::<GoogleDocsAppendInput>().await?;
 	let draft = input.read(&cx.caller).await?;
@@ -257,24 +260,30 @@ pub struct GoogleDocsAppendInput {
 /// Change words of a document where they stand, in the format they have,
 /// whoever can open it seeing it changed. All of the replacements are made or
 /// none is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsReplace(
+	/// The id of the document to change.
+	#[param(path)]
+	document: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<MediaBytes> {
-	GoogleDocsReplaceInput::act(cx, ReplaceMode::Edit).await
+	GoogleDocsReplaceInput::act(cx, &document, ReplaceMode::Edit).await
 }
 
 /// Suggest changing words of a document, which somebody who may edit it then
 /// accepts or rejects. All of the replacements are suggested or none is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleDocsSuggest(
+	/// The id of the document to suggest changes to.
+	#[param(path)]
+	document: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<MediaBytes> {
-	GoogleDocsReplaceInput::act(cx, ReplaceMode::Suggest).await
+	GoogleDocsReplaceInput::act(cx, &document, ReplaceMode::Suggest).await
 }
 
 /// What [`GoogleDocsReplace`] and [`GoogleDocsSuggest`] read as their JSON
@@ -401,10 +410,10 @@ impl GoogleDocsAppendInput {
 impl GoogleDocsReplaceInput {
 	async fn act(
 		cx: ActionContext<Request>,
+		document: &str,
 		mode: ReplaceMode,
 	) -> Result<MediaBytes> {
-		let document =
-			GoogleDocId::parse(&Verb::argument(&cx.input, "document")?)?;
+		let document = GoogleDocId::parse(document)?;
 		let (api, receipts) = GoogleDocsApi::with_receipts(&cx.caller).await?;
 		let input = cx.input.body.into_json::<Self>().await?;
 		input.validate()?;

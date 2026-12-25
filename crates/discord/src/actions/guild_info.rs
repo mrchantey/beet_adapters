@@ -7,7 +7,7 @@ use twilight_model::guild::Guild;
 ///
 /// The guild named by `id`, else the one the request arrived in
 /// ([`DiscordArrival`]). Reaches Discord by [`DiscordHttpClient::of`].
-#[action(route = "guild-info")]
+#[action(exchange)]
 #[derive(Default, Clone, Component, Reflect)]
 #[reflect(Component)]
 pub async fn GuildInfo(

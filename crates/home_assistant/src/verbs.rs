@@ -17,7 +17,7 @@ fn instant(time: Option<SmolStr>) -> Result<Option<Timestamp>> {
 }
 
 /// The things of the home and how each is now.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantThings(
@@ -40,12 +40,12 @@ pub async fn HomeAssistantThings(
 }
 
 /// A thing and everything told of it, ie the brightness of a light.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantThing(
 	/// Its id, ie `light.kitchen`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -57,7 +57,7 @@ pub async fn HomeAssistantThing(
 }
 
 /// The rooms of the home and what is in each. Takes an administrator's token.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantRooms(
@@ -71,7 +71,7 @@ pub async fn HomeAssistantRooms(
 }
 
 /// What the home can be asked to do by `home_assistant/act`, and with what.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantActions(
@@ -89,12 +89,12 @@ pub async fn HomeAssistantActions(
 
 /// What a thing was and since when, the oldest first and beginning with what it
 /// was at `since`. Nothing where the home kept nothing.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantHistory(
 	/// Its id, ie `sensor.outdoor_temperature`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// From this instant, ie `2026-12-24T09:00:00+11:00`. A day before `until`
 	/// where left out.
@@ -113,12 +113,12 @@ pub async fn HomeAssistantHistory(
 }
 
 /// What a camera sees now, or the picture an image is. Answers the file itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantPicture(
 	/// Its id, ie `camera.front_door`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -129,12 +129,12 @@ pub async fn HomeAssistantPicture(
 }
 
 /// The weather a service of the home's expects.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantForecast(
 	/// Its id, ie `weather.home`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// `daily`, which it is where left out, `hourly` or `twice_daily`, not
 	/// every service having each.
@@ -150,12 +150,12 @@ pub async fn HomeAssistantForecast(
 }
 
 /// What is on in a calendar of the home's.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantEvents(
 	/// Its id, ie `calendar.family`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// From this instant, ie `2026-12-24T09:00:00+11:00`, now where left out.
 	#[param]
@@ -173,12 +173,12 @@ pub async fn HomeAssistantEvents(
 }
 
 /// What is on a list of the home's, ie its shopping.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantItems(
 	/// Its id, ie `todo.shopping_list`.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// Those done alone where `true`, those to do where `false`, all where left
 	/// out.

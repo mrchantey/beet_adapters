@@ -42,7 +42,7 @@ pub trait Contract: Component + Clone {
 /// Kept on its route, where [`ApplyVerbRules`] reads it.
 #[derive(Clone, Component)]
 pub struct Verb {
-	path: &'static str,
+	name: &'static str,
 	labels: VerbLabels,
 	shows: Option<PermissionDetails>,
 	repeatable: Option<fn(AsyncEntity) -> Reply<bool>>,
@@ -50,13 +50,14 @@ pub struct Verb {
 }
 
 impl Verb {
-	/// `T` is an `#[action(route)]` component, answering a request.
+	/// `T` is an `#[action(exchange)]` component, answering a request, whose
+	/// `#[param(path)]` arguments follow `name` in the route's path.
 	pub fn new<T: Component + Default>(
-		path: &'static str,
+		name: &'static str,
 		labels: impl IntoIterator<Item = VerbLabel>,
 	) -> Self {
 		Self {
-			path,
+			name,
 			labels: VerbLabels::new(labels),
 			shows: None,
 			repeatable: None,
@@ -66,20 +67,20 @@ impl Verb {
 		}
 	}
 	/// [`VerbLabel::Read`] alone.
-	pub fn read<T: Component + Default>(path: &'static str) -> Self {
-		Self::new::<T>(path, [VerbLabel::Read])
+	pub fn read<T: Component + Default>(name: &'static str) -> Self {
+		Self::new::<T>(name, [VerbLabel::Read])
 	}
 	/// [`VerbLabel::Write`] alone.
-	pub fn write<T: Component + Default>(path: &'static str) -> Self {
-		Self::new::<T>(path, [VerbLabel::Write])
+	pub fn write<T: Component + Default>(name: &'static str) -> Self {
+		Self::new::<T>(name, [VerbLabel::Write])
 	}
 	/// [`VerbLabel::Write`] and [`VerbLabel::Shared`].
-	pub fn shared<T: Component + Default>(path: &'static str) -> Self {
-		Self::new::<T>(path, [VerbLabel::Write, VerbLabel::Shared])
+	pub fn shared<T: Component + Default>(name: &'static str) -> Self {
+		Self::new::<T>(name, [VerbLabel::Write, VerbLabel::Shared])
 	}
 	/// [`VerbLabel::Write`] and [`VerbLabel::Money`].
-	pub fn money<T: Component + Default>(path: &'static str) -> Self {
-		Self::new::<T>(path, [VerbLabel::Write, VerbLabel::Money])
+	pub fn money<T: Component + Default>(name: &'static str) -> Self {
+		Self::new::<T>(name, [VerbLabel::Write, VerbLabel::Money])
 	}
 	/// This label too.
 	pub fn and(mut self, label: VerbLabel) -> Self {
@@ -111,24 +112,12 @@ impl Verb {
 		self.repeatable = Some(rule);
 		self
 	}
-	/// Its whole path, its captures among it, ie `tasks/set-status/:board/:task`.
-	pub fn path(&self) -> &'static str { self.path }
-	/// What a scene names it by, its path without the captures, ie
-	/// `tasks/set-status`.
-	pub fn name(&self) -> &'static str {
-		let captures = [self.path.find("/:"), self.path.find("/*")];
-		match captures.into_iter().flatten().min() {
-			Some(index) => &self.path[..index],
-			None => self.path,
-		}
-	}
-	/// Whether `name` is its [`name`](Self::name) or its whole path.
-	pub(crate) fn is_named(&self, name: &str) -> bool {
-		name == self.path || name == self.name()
-	}
+	/// What a scene names it by and where it is mounted, ie `tasks/set-status`.
+	/// The captures that follow in its path are its action's.
+	pub fn name(&self) -> &'static str { self.name }
 	/// Whether its first segment is `prefix`.
 	pub(crate) fn is_under(&self, prefix: &str) -> bool {
-		self.path.split('/').next() == Some(prefix)
+		self.name.split('/').next() == Some(prefix)
 	}
 	pub fn labels(&self) -> &VerbLabels { &self.labels }
 	/// Insert its action.
@@ -180,7 +169,7 @@ impl Verb {
 impl core::fmt::Debug for Verb {
 	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
 		f.debug_struct("Verb")
-			.field("path", &self.path)
+			.field("name", &self.name)
 			.field("labels", &self.labels)
 			.finish_non_exhaustive()
 	}

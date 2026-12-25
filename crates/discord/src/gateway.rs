@@ -579,8 +579,8 @@ mod test {
 <DiscordAccount bx:ref="bot" name="bot" secret="BOT_DISCORD"/>
 <Router>
 	<Discord account=$entity:bot watch=["posts"] {(PostArrivals, DiscordCommands)}/>
-	<WhoAmI/>
-	<Uptime/>
+	<Route path="whoami" {WhoAmI}/>
+	<Route path="uptime" {Uptime}/>
 </Router>
 "#;
 

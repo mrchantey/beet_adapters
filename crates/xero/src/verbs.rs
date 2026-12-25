@@ -4,7 +4,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// Write an invoice as a draft, owed by nobody until it is approved.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn XeroDraftInvoice(
@@ -34,12 +34,12 @@ pub struct XeroDraftInvoiceInput {
 }
 
 /// Enter a draft in the books, owed from then on. Tells nobody.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn XeroApproveInvoice(
 	/// Its direction and id, ie `receivable:1f0c`.
-	#[param]
+	#[param(path)]
 	invoice: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

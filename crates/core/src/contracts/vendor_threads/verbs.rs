@@ -4,7 +4,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// The threads the account is in.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
@@ -22,13 +22,13 @@ pub async fn VendorThreadsList(
 }
 
 /// What was said in a thread, the newest page first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
 pub async fn VendorThreadsHistory(
 	/// The vendor's id for the thread.
-	#[param]
+	#[param(path)]
 	thread: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -43,13 +43,13 @@ pub async fn VendorThreadsHistory(
 }
 
 /// Who is in a thread.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
 pub async fn VendorThreadsActors(
 	/// The vendor's id for the thread.
-	#[param]
+	#[param(path)]
 	thread: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -79,7 +79,7 @@ pub struct VendorThreadsFileInput {
 }
 
 /// The bytes of a file somebody sent.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn VendorThreadsFile(
@@ -93,7 +93,7 @@ pub async fn VendorThreadsFile(
 
 /// The threads here that somebody addressed the account in, for a vendor that
 /// lists none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
@@ -119,16 +119,16 @@ pub async fn VendorThreadsSeen(
 }
 
 /// Mark a thread read, up to and including a post.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
 pub async fn VendorThreadsMarkRead(
 	/// The vendor's id for the thread.
-	#[param]
+	#[param(path)]
 	thread: SmolStr,
 	/// The vendor's id for the post.
-	#[param]
+	#[param(path)]
 	post: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -160,7 +160,7 @@ pub struct VendorThreadsSendInput {
 
 /// Send a text, files or both to a thread, a text past the vendor's limit as
 /// several, answering the vendor's id of each.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
@@ -206,13 +206,13 @@ pub async fn VendorThreadsSend(
 }
 
 /// The direct thread with someone, created if there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
 pub async fn VendorThreadsOpen(
 	/// Who, as `vendor-threads/actors` names them, ie `slack:U123`.
-	#[param]
+	#[param(path)]
 	actor: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -236,7 +236,7 @@ pub struct VendorThreadsEditInput {
 }
 
 /// Replace the text of a post the account sent.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
@@ -252,16 +252,16 @@ pub async fn VendorThreadsEdit(
 }
 
 /// Delete a post the account sent.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 #[require(KeepToOwnThread)]
 pub async fn VendorThreadsDelete(
 	/// The vendor's id for the thread.
-	#[param]
+	#[param(path)]
 	thread: SmolStr,
 	/// The vendor's id for the post.
-	#[param]
+	#[param(path)]
 	post: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

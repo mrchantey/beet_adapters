@@ -5,7 +5,7 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// Say something in a chat room that stands out, as one who moderates it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchAnnounce(
@@ -48,7 +48,7 @@ pub async fn TwitchAnnounce(
 }
 
 /// Take what somebody said out of a chat room, as one who moderates it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchDeleteMessage(

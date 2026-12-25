@@ -112,7 +112,7 @@ impl WireRow {
 /// What came in and went out of the account, however it was made, a page at a
 /// time. It is some three hours behind, `complete_until` saying how far it
 /// reaches.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PayPalTransactions(

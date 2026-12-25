@@ -105,29 +105,19 @@ impl ProductTag for GoogleMeet {
 		// 2. what tells of calls
 		mount.own(client.clone());
 		for verb in [
-			Verb::read::<GoogleMeetSpace>("google_meet/space/:space"),
+			Verb::read::<GoogleMeetSpace>("google_meet/space"),
 			Verb::read::<GoogleMeetConferences>("google_meet/conferences"),
-			Verb::read::<GoogleMeetParticipants>(
-				"google_meet/participants/:conference",
-			),
-			Verb::read::<GoogleMeetSessions>(
-				"google_meet/sessions/:conference/:participant",
-			),
-			Verb::read::<GoogleMeetRecordings>(
-				"google_meet/recordings/:conference",
-			),
-			Verb::read::<GoogleMeetTranscripts>(
-				"google_meet/transcripts/:conference",
-			),
-			Verb::read::<GoogleMeetTranscript>(
-				"google_meet/transcript/:conference/:transcript",
-			),
-			Verb::read::<GoogleMeetNotes>("google_meet/notes/:conference"),
+			Verb::read::<GoogleMeetParticipants>("google_meet/participants"),
+			Verb::read::<GoogleMeetSessions>("google_meet/sessions"),
+			Verb::read::<GoogleMeetRecordings>("google_meet/recordings"),
+			Verb::read::<GoogleMeetTranscripts>("google_meet/transcripts"),
+			Verb::read::<GoogleMeetTranscript>("google_meet/transcript"),
+			Verb::read::<GoogleMeetNotes>("google_meet/notes"),
 			// 3. and what acts, nobody being told of a new space
 			Verb::write::<GoogleMeetCreateSpace>("google_meet/create-space")
 				.shows(GoogleMeetCreateSpace::describe),
 			Verb::shared::<GoogleMeetEndConference>(
-				"google_meet/end-conference/:space",
+				"google_meet/end-conference",
 			)
 			.and(VerbLabel::Permanent)
 			.shows(GoogleMeetEndConference::describe),

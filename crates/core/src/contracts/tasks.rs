@@ -401,25 +401,22 @@ impl Contract for TaskTracker {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<TasksBoards>("tasks/boards"),
-			Verb::read::<TasksStatuses>("tasks/statuses/:board"),
-			Verb::read::<TasksAssignees>("tasks/assignees/:board"),
-			Verb::read::<TasksList>("tasks/list/:board"),
-			Verb::read::<TasksGet>("tasks/get/:task"),
+			Verb::read::<TasksStatuses>("tasks/statuses"),
+			Verb::read::<TasksAssignees>("tasks/assignees"),
+			Verb::read::<TasksList>("tasks/list"),
+			Verb::read::<TasksGet>("tasks/get"),
 			// a tracker tells people of each of these
 			Verb::shared::<TasksCreate>("tasks/create")
 				.shows(describe_new_task),
-			Verb::shared::<TasksSetTitle>("tasks/set-title/:task")
+			Verb::shared::<TasksSetTitle>("tasks/set-title")
 				.shows(describe_task),
-			Verb::shared::<TasksSetStatus>("tasks/set-status/:task")
+			Verb::shared::<TasksSetStatus>("tasks/set-status")
 				.shows(describe_status),
-			Verb::shared::<TasksSetDone>("tasks/set-done/:task")
-				.shows(describe_task),
-			Verb::shared::<TasksSetDue>("tasks/set-due/:task")
-				.shows(describe_task),
+			Verb::shared::<TasksSetDone>("tasks/set-done").shows(describe_task),
+			Verb::shared::<TasksSetDue>("tasks/set-due").shows(describe_task),
 			Verb::shared::<TasksSetAssignees>("tasks/set-assignees")
 				.shows(describe_assignees),
-			Verb::shared::<TasksRemove>("tasks/remove/:task")
-				.shows(describe_task),
+			Verb::shared::<TasksRemove>("tasks/remove").shows(describe_task),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
@@ -440,7 +437,7 @@ impl Contract for TaskTracker {
 }
 
 /// The boards that hold tasks, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksBoards(
@@ -457,12 +454,12 @@ pub async fn TasksBoards(
 }
 
 /// The statuses of a board, in its order.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksStatuses(
 	/// The board's id.
-	#[param]
+	#[param(path)]
 	board: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -474,12 +471,12 @@ pub async fn TasksStatuses(
 }
 
 /// Who a board's tasks can be assigned to.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksAssignees(
 	/// The board's id.
-	#[param]
+	#[param(path)]
 	board: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -491,12 +488,12 @@ pub async fn TasksAssignees(
 }
 
 /// The tasks of a board, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksList(
 	/// The board's id.
-	#[param]
+	#[param(path)]
 	board: SmolStr,
 	/// Leave out those done.
 	#[param]
@@ -518,12 +515,12 @@ pub async fn TasksList(
 }
 
 /// One task, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksGet(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -545,7 +542,7 @@ pub struct TasksCreateInput {
 }
 
 /// Create a task.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksCreate(
@@ -559,12 +556,12 @@ pub async fn TasksCreate(
 }
 
 /// Retitle a task.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksSetTitle(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// Its new title.
 	#[param]
@@ -575,12 +572,12 @@ pub async fn TasksSetTitle(
 }
 
 /// Move a task to another status.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksSetStatus(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// The status's id, as `tasks/statuses` lists it.
 	#[param]
@@ -592,12 +589,12 @@ pub async fn TasksSetStatus(
 }
 
 /// Mark a task done, or open again.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksSetDone(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// `false` opens it again (default `true`).
 	#[param]
@@ -608,12 +605,12 @@ pub async fn TasksSetDone(
 }
 
 /// Set when a task is due.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksSetDue(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// The day or time, ie `2026-07-01`. With none its due date is cleared.
 	#[param]
@@ -633,7 +630,7 @@ pub struct TasksSetAssigneesInput {
 }
 
 /// Assign a task to these and nobody else.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksSetAssignees(
@@ -646,12 +643,12 @@ pub async fn TasksSetAssignees(
 }
 
 /// Remove a task to where its tracker can restore it from.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TasksRemove(
 	/// The task, as `<board>:<id>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

@@ -6,7 +6,7 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// The public boards of the account, and those of others it pins to.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestBoards(
@@ -23,7 +23,7 @@ pub async fn PinterestBoards(
 }
 
 /// The sections of a board.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestSections(
@@ -42,7 +42,7 @@ pub async fn PinterestSections(
 }
 
 /// Make a board anybody may see.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestCreateBoard(
@@ -66,7 +66,7 @@ pub async fn PinterestCreateBoard(
 }
 
 /// Make a section of a board.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestCreateSection(

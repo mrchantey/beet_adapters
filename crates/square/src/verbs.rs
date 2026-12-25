@@ -6,12 +6,12 @@ use serde_json::json;
 
 /// How many of a variant the location has to sell, `null` where there is no
 /// such variant.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SquareStock(
 	/// The variant's id, as the catalog and a line of an order name it.
-	#[param]
+	#[param(path)]
 	variant: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

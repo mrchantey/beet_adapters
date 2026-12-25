@@ -6,7 +6,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// The mailbox's folders, parents before children.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailFolders(
@@ -26,7 +26,7 @@ pub struct MailListInput {
 }
 
 /// The mails meeting every condition, newest first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailList(cx: ActionContext<MailListInput>) -> Result<MediaBytes> {
@@ -39,12 +39,12 @@ pub async fn MailList(cx: ActionContext<MailListInput>) -> Result<MediaBytes> {
 
 /// One whole mail, its attachments named and not read, `null` where it is gone.
 /// Does not mark it read.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailRead(
 	/// The mail's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// Its html too, untrusted markup.
 	#[param]
@@ -60,15 +60,15 @@ pub async fn MailRead(
 }
 
 /// The file at one place among a mail's attachments.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailReadAttachment(
 	/// The mail's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// Its place in what `mail/read` lists, from 0.
-	#[param]
+	#[param(path)]
 	index: u32,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -90,12 +90,12 @@ pub async fn MailReadAttachment(
 }
 
 /// The mails of one mail thread, oldest first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailReadThread(
 	/// The mail thread's id.
-	#[param]
+	#[param(path)]
 	thread: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -107,12 +107,12 @@ pub async fn MailReadThread(
 }
 
 /// Mark a mail read or flagged, or take the mark off.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailSetMark(
 	/// The mail's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// `read` or `flagged`.
 	#[param]
@@ -130,12 +130,12 @@ pub async fn MailSetMark(
 }
 
 /// Move a mail to another folder, answering the id it has from now on.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailMove(
 	/// The mail's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// The folder it leaves, ie `inbox` or `id:Label_7`.
 	#[param]
@@ -188,7 +188,7 @@ pub struct MailDraftInput {
 }
 
 /// Keep a mail as a draft, sending nothing.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailDraft(
@@ -216,7 +216,7 @@ pub struct MailSendInput {
 }
 
 /// Send a mail, which nobody can take back.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailSend(cx: ActionContext<MailSendInput>) -> Result<MediaBytes> {
@@ -265,12 +265,12 @@ pub(super) async fn describe_mail(
 }
 
 /// Send a draft as it now stands, a person's edits included.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MailSendDraft(
 	/// The draft's id.
-	#[param]
+	#[param(path)]
 	draft: SmolStr,
 	/// Names this act, so asking again sends once. Minted where left out.
 	#[param]
