@@ -39,6 +39,13 @@ pub enum HookDelivery {
 	Wake,
 	/// None at all for a delivery that is not this tag's, ie another tenant's.
 	Changes(Vec<Change>),
+	/// Changes of one thing, ie a board, landed in the feed of that alone where
+	/// a resource has a feed for each of several.
+	Within {
+		/// As [`ChangeFeedProvider::scope`] says it.
+		scope: SmolStr,
+		changes: Vec<Change>,
+	},
 }
 
 /// How a delivery proves the vendor sent it, checked over the raw bytes.

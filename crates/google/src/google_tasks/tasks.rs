@@ -18,7 +18,9 @@ impl TaskProvider for GoogleTasksApi {
 				Some("its API neither tells nor takes a time of day")
 			}
 			TaskAbility::Keyed => Some("no request key is documented"),
-			TaskAbility::Description | TaskAbility::Remove => None,
+			TaskAbility::Due
+			| TaskAbility::Description
+			| TaskAbility::Remove => None,
 		}
 	}
 

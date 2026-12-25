@@ -90,9 +90,16 @@ impl ProductHook {
 		match self.hook.read(parts.clone(), body.clone()).await? {
 			HookDelivery::Answer(response) => return Ok(Some(response)),
 			HookDelivery::Changes(changes) if trust == HookTrust::Proven => {
-				self.land(changes).await?;
+				self.land(None, changes).await?;
 			}
-			HookDelivery::Changes(_) | HookDelivery::Wake => {
+			HookDelivery::Within { scope, changes }
+				if trust == HookTrust::Proven =>
+			{
+				self.land(Some(scope), changes).await?;
+			}
+			HookDelivery::Changes(_)
+			| HookDelivery::Within { .. }
+			| HookDelivery::Wake => {
 				for feed in &self.feeds {
 					feed.wake();
 				}
@@ -104,11 +111,16 @@ impl ProductHook {
 		Response::ok().xsome().xok()
 	}
 
-	/// Land each change in the feed of its resource.
+	/// Land each change in the feed of its resource, and of `scope` where one
+	/// is said.
 	///
-	/// Where a resource has a feed for each of several things, ie a board, a
-	/// change does not say which, so each is woken to read its own.
-	async fn land(&self, changes: Vec<Change>) -> Result {
+	/// Where a resource has a feed for each of several things, ie a board, and
+	/// the delivery does not say which, each is woken to read its own.
+	async fn land(
+		&self,
+		scope: Option<SmolStr>,
+		changes: Vec<Change>,
+	) -> Result {
 		let mut by_resource = BTreeMap::<SmolStr, Vec<Change>>::new();
 		for change in changes {
 			by_resource
@@ -117,11 +129,18 @@ impl ProductHook {
 				.push(change);
 		}
 		for (resource, changes) in by_resource {
-			let feeds = self
-				.feeds
-				.iter()
-				.filter(|feed| feed.resource() == resource)
-				.collect::<Vec<_>>();
+			let mut feeds = Vec::new();
+			for feed in
+				self.feeds.iter().filter(|feed| feed.resource() == resource)
+			{
+				let is_of = match &scope {
+					Some(scope) => feed.scope().await? == *scope,
+					None => true,
+				};
+				if is_of {
+					feeds.push(feed);
+				}
+			}
 			match feeds.as_slice() {
 				// not watched
 				[] => {}
@@ -205,6 +224,48 @@ mod test {
 			.await
 			.unwrap()
 			.xpect_eq("hello yourself");
+	}
+
+	/// Of several feeds of a resource, that of what changed alone.
+	#[beet::test]
+	async fn lands_in_the_feed_it_is_of() {
+		let mut world = AsyncPlugin::world();
+		let tag = world.spawn_empty().id();
+		let tag = world.resource::<AsyncWorld>().entity(tag);
+		let tables = tables();
+		let garden = feed(&tag, &default(), &tables);
+		let script = ScriptedFeed::default();
+		script.with(|script| script.scope = Some("attic".into()));
+		let attic = feed(&tag, &script, &tables);
+		let mut hook = product_hook(ScriptedHook::default(), garden.clone());
+		hook.feeds.push(attic.clone());
+		hook.register(Url::parse("https://us.example.com").unwrap())
+			.await
+			.unwrap();
+		let secret = hook.minted.get().await.unwrap().unwrap();
+		let landed = async || {
+			let of =
+				async |feed: &ChangeFeed| feed.state().await.unwrap().landed;
+			(of(&garden).await, of(&attic).await)
+		};
+		let deliver = async |body: &'static str| {
+			let mut parts = RequestParts::post("/changes/hook/shop");
+			parts.headers_mut().set_raw("x-token", secret.expose());
+			hook.deliver(
+				&parts,
+				&Bytes::from_static(body.as_bytes()),
+				Timestamp::now(),
+			)
+			.await
+			.unwrap()
+			.xpect_some();
+		};
+		deliver("attic:a").await;
+		landed().await.xpect_eq((0, 1));
+		// one of nothing watched, and one that does not say
+		deliver("shed:a").await;
+		deliver("a").await;
+		landed().await.xpect_eq((0, 1));
 	}
 
 	#[beet::test]

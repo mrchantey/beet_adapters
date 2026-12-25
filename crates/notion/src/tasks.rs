@@ -61,6 +61,7 @@ impl TaskProvider for NotionClient {
 			}
 			TaskAbility::Assign
 			| TaskAbility::ManyAssignees
+			| TaskAbility::Due
 			| TaskAbility::DueTime
 			| TaskAbility::Description
 			| TaskAbility::Remove => None,

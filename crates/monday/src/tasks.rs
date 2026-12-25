@@ -46,6 +46,7 @@ impl TaskProvider for MondayClient {
 			TaskAbility::DoneFlag => Some("its label says whether it is done"),
 			TaskAbility::Assign
 			| TaskAbility::ManyAssignees
+			| TaskAbility::Due
 			| TaskAbility::DueTime
 			| TaskAbility::Description
 			| TaskAbility::Remove

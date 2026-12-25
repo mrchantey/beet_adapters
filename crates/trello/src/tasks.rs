@@ -12,6 +12,7 @@ impl TaskProvider for TrelloClient {
 			TaskAbility::DoneFlag
 			| TaskAbility::Assign
 			| TaskAbility::ManyAssignees
+			| TaskAbility::Due
 			| TaskAbility::DueTime
 			| TaskAbility::Description
 			| TaskAbility::Remove => None,

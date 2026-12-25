@@ -301,15 +301,20 @@ impl ChangeFeed {
 		}
 	}
 
+	/// What it covers, by the vendor's own id for it.
+	pub(super) async fn scope(&self) -> Result<SmolStr> {
+		match &self.source {
+			FeedSource::Asked(provider) => provider.scope().await,
+			FeedSource::RowsAlone { .. } => SmolStr::new("all").xok(),
+		}
+	}
+
 	/// The feed's rows, its scope asked for once a run.
 	pub(super) async fn rows(&self) -> Result<FeedRows> {
 		if let Some(rows) = self.shared.rows() {
 			return rows.xok();
 		}
-		let scope = match &self.source {
-			FeedSource::Asked(provider) => provider.scope().await?,
-			FeedSource::RowsAlone { .. } => "all".into(),
-		};
+		let scope = self.scope().await?;
 		let tables = self.tables().await?;
 		let rows = FeedRows::new(
 			tables.clone(),
@@ -636,6 +641,8 @@ pub(super) mod test {
 		/// Fails the next acknowledgement.
 		pub stop: bool,
 		pub yields_to_hook: bool,
+		/// Of several feeds, which this is.
+		pub scope: Option<SmolStr>,
 	}
 
 	impl ScriptedFeed {
@@ -675,7 +682,8 @@ pub(super) mod test {
 		}
 		fn resource(&self) -> SmolStr { "orders".into() }
 		fn scope(&self) -> Reply<SmolStr> {
-			Box::pin(async { SmolStr::new("main").xok() })
+			let scope = self.with(|script| script.scope.clone());
+			Box::pin(async move { scope.unwrap_or("main".into()).xok() })
 		}
 		fn interval(&self) -> Duration { Duration::from_millis(5) }
 		fn start(&self) -> Reply<ChangeCursor> {

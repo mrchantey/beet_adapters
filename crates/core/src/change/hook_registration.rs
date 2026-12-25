@@ -272,7 +272,8 @@ pub(super) mod test {
 				},
 			}
 		}
-		/// The body is the item, none at all another tenant's.
+		/// The body is the item, after a `:` where it says of which scope, and
+		/// none at all another tenant's.
 		fn read(&self, _: RequestParts, body: Bytes) -> Reply<HookDelivery> {
 			Box::pin(async move {
 				match core::str::from_utf8(&body)? {
@@ -281,9 +282,18 @@ pub(super) mod test {
 					)),
 					"wake" => HookDelivery::Wake,
 					"" => HookDelivery::Changes(Vec::new()),
-					item => HookDelivery::Changes(vec![Change::changed(
-						"orders", item, 1,
-					)]),
+					item => {
+						let changed = |item: &str| {
+							vec![Change::changed("orders", item, 1)]
+						};
+						match item.split_once(':') {
+							Some((scope, item)) => HookDelivery::Within {
+								scope: scope.into(),
+								changes: changed(item),
+							},
+							None => HookDelivery::Changes(changed(item)),
+						}
+					}
 				}
 				.xok()
 			})
