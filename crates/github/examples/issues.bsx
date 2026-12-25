@@ -1,0 +1,22 @@
+<!--
+The issues and pull requests of the repositories one GitHub account reaches, as
+commands. Save a personal access token as `OCTOCAT_GITHUB`
+(`crates/github/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/github/examples/issues.bsx tasks/boards
+    just cli --entry=crates/github/examples/issues.bsx tasks/list/octocat.Hello-World --open-only
+    just cli --entry=crates/github/examples/issues.bsx tasks/set-done/octocat.Hello-World:1347
+    just cli --entry=crates/github/examples/issues.bsx github/comments/octocat.Hello-World:1347
+
+What each command has done is kept beneath `target/github`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<GithubAccount bx:ref="github" name="octocat" secret="OCTOCAT_GITHUB"/>
+	<FsStore path="target/github" {(JsonTableStore, PackageTableStore)}>
+		<Github account=$entity:github verbs=["tasks", "tasks/create", "tasks/set-title", "tasks/set-status", "tasks/set-done", "tasks/set-assignees", "github", "github/comment", "github/set-labels"]/>
+	</FsStore>
+</Router>
+</CliServer>

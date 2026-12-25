@@ -1,0 +1,20 @@
+<!--
+The releases of a GitHub repository as commands, and drafting one for somebody
+to publish. Save a personal access token as `OCTOCAT_GITHUB`
+(`crates/github/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/github/examples/releases.bsx github/releases/octocat.Hello-World
+    just cli --entry=crates/github/examples/releases.bsx github/create-release --body='{"release": {"board": "octocat.Hello-World", "tag": "v1.0.0", "is_noted": true}}'
+
+What each command has done is kept beneath `target/github`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<GithubAccount bx:ref="github" name="octocat" secret="OCTOCAT_GITHUB"/>
+	<FsStore path="target/github" {(JsonTableStore, PackageTableStore)}>
+		<Github account=$entity:github verbs=["github/repository", "github/releases", "github/create-release"]/>
+	</FsStore>
+</Router>
+</CliServer>

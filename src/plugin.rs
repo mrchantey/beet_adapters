@@ -42,6 +42,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::eventbrite::prelude::EventbritePlugin);
 		#[cfg(feature = "feeds")]
 		app.add_plugins(crate::feeds::prelude::FeedsPlugin);
+		#[cfg(feature = "github")]
+		app.add_plugins(crate::github::prelude::GithubPlugin);
 		#[cfg(any(
 			feature = "gmail",
 			feature = "google_calendar",

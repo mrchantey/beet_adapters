@@ -800,6 +800,7 @@ dependencies = [
  "beet_adapters_employment_hero",
  "beet_adapters_eventbrite",
  "beet_adapters_feeds",
+ "beet_adapters_github",
  "beet_adapters_google",
  "beet_adapters_home_assistant",
  "beet_adapters_hubspot",
@@ -1009,6 +1010,16 @@ name = "beet_adapters_feeds"
 version = "0.1.0"
 dependencies = [
  "async-lock",
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_github"
+version = "0.1.0"
+dependencies = [
  "beet",
  "beet_adapters_core",
  "serde",

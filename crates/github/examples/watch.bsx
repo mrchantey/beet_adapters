@@ -1,0 +1,20 @@
+<!--
+What has changed among the issues and pull requests of one GitHub repository.
+Give your own below and save a personal access token as `OCTOCAT_GITHUB`
+(`crates/github/README.md`), then run it through this repo's binary, once to
+begin and again after an issue has changed:
+
+    just cli --entry=crates/github/examples/watch.bsx changes/poll
+    just cli --entry=crates/github/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<GithubAccount bx:ref="github" name="octocat" secret="OCTOCAT_GITHUB"/>
+	<FsStore path="target/github" {(JsonTableStore, PackageTableStore)}>
+		<Github account=$entity:github repositories=["octocat/Hello-World"] verbs=["tasks"] watch=["tasks"]/>
+	</FsStore>
+</Router>
+</CliServer>

@@ -24,6 +24,7 @@ beet_adapters_dropbox = { path = "crates/dropbox", version = "0.1.0" }
 beet_adapters_employment_hero = { path = "crates/employment_hero", version = "0.1.0" }
 beet_adapters_eventbrite = { path = "crates/eventbrite", version = "0.1.0" }
 beet_adapters_feeds = { path = "crates/feeds", version = "0.1.0" }
+beet_adapters_github = { path = "crates/github", version = "0.1.0" }
 beet_adapters_google = { path = "crates/google", version = "0.1.0" }
 beet_adapters_home_assistant = { path = "crates/home_assistant", version = "0.1.0" }
 beet_adapters_hubspot = { path = "crates/hubspot", version = "0.1.0" }
@@ -134,6 +135,7 @@ eventbrite = ["dep:beet_adapters_eventbrite"]
 excel = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/excel"]
 facebook_pages = ["dep:beet_adapters_meta", "beet_adapters_meta/facebook_pages"]
 feeds = ["dep:beet_adapters_feeds"]
+github = ["dep:beet_adapters_github"]
 gmail = ["dep:beet_adapters_google", "beet_adapters_google/gmail"]
 google_calendar = ["dep:beet_adapters_google", "beet_adapters_google/google_calendar"]
 google_chat = ["dep:beet_adapters_google", "beet_adapters_google/google_chat"]
@@ -242,6 +244,7 @@ beet_adapters_dropbox = { workspace = true, optional = true }
 beet_adapters_employment_hero = { workspace = true, optional = true }
 beet_adapters_eventbrite = { workspace = true, optional = true }
 beet_adapters_feeds = { workspace = true, optional = true }
+beet_adapters_github = { workspace = true, optional = true }
 beet_adapters_google = { workspace = true, optional = true }
 beet_adapters_home_assistant = { workspace = true, optional = true }
 beet_adapters_hubspot = { workspace = true, optional = true }
