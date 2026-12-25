@@ -21,6 +21,8 @@ pub mod google_forms;
 pub mod google_meet;
 #[cfg(feature = "google_sheets")]
 pub mod google_sheets;
+#[cfg(feature = "google_translate")]
+pub mod google_translate;
 mod plugin;
 mod reader;
 #[cfg(any(
@@ -50,6 +52,8 @@ pub mod prelude {
 	pub use crate::google_meet::*;
 	#[cfg(feature = "google_sheets")]
 	pub use crate::google_sheets::*;
+	#[cfg(feature = "google_translate")]
+	pub use crate::google_translate::*;
 	pub use crate::plugin::*;
 	pub use crate::reader::*;
 	#[cfg(feature = "youtube")]

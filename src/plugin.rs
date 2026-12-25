@@ -44,6 +44,7 @@ impl Plugin for AdaptersPlugin {
 			feature = "google_forms",
 			feature = "google_meet",
 			feature = "google_sheets",
+			feature = "google_translate",
 			feature = "youtube"
 		))]
 		app.add_plugins(crate::google::prelude::GooglePlugin);
