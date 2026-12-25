@@ -1,0 +1,21 @@
+<!--
+A host's guests and bookings on Airbnb as commands: who stays when, what each
+guest wrote, and a request answered. Sign in once in the window `inbox.bsx` opens
+(`crates/airbnb/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/airbnb/examples/hosting.bsx vendor-threads/list
+    just cli --entry=crates/airbnb/examples/hosting.bsx vendor-threads/history --thread=<thread id>
+    just cli --entry=crates/airbnb/examples/hosting.bsx bookings/list --days=2026-12-24/2026-12-31
+    just cli --entry=crates/airbnb/examples/hosting.bsx airbnb/thread-for/<booking id>
+
+The browser keeps the sign in under its profile, and no secret is stored here.
+`vendor-threads/send`, which writes to a guest, is left out.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<WebDriverBrowser bx:ref="browser" profile="airbnb"/>
+	<FsStore path="target/airbnb" {(JsonTableStore, PackageTableStore)}>
+		<Airbnb browser=$entity:browser verbs=["vendor-threads", "bookings", "airbnb"]/>
+	</FsStore>
+</Router>
+</CliServer>

@@ -10,6 +10,8 @@ impl Plugin for AdaptersPlugin {
 	// unread where no adapter is enabled
 	#[allow(unused_variables)]
 	fn build(&self, app: &mut App) {
+		#[cfg(feature = "airbnb")]
+		app.add_plugins(crate::airbnb::prelude::AirbnbPlugin);
 		#[cfg(feature = "airtable")]
 		app.add_plugins(crate::airtable::prelude::AirtablePlugin);
 		#[cfg(feature = "asana")]

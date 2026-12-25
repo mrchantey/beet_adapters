@@ -38,4 +38,5 @@ test-crate name *args:
 
 # The suites that drive a real browser over pages of their own, wanting `chromedriver` on the path.
 test-browser *args:
-	cargo test -p beet_adapters_core --all-features {{args}} -- --include-ignored --include '*site_pages*'
+	cargo test -p beet_adapters_core --all-features {{args}} -- --include-ignored --include '*site*'
+	cargo test -p beet_adapters_airbnb --all-features {{args}} -- --include-ignored --include '*mock*'

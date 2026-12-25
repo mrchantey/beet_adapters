@@ -4,6 +4,8 @@
 #[cfg(test)]
 beet::test_main!();
 
+#[cfg(feature = "airbnb")]
+pub use beet_adapters_airbnb as airbnb;
 #[cfg(feature = "airtable")]
 pub use beet_adapters_airtable as airtable;
 #[cfg(feature = "asana")]
@@ -134,6 +136,8 @@ mod plugin;
 
 /// Exports the most commonly used items.
 pub mod prelude {
+	#[cfg(feature = "airbnb")]
+	pub use crate::airbnb::prelude::*;
 	#[cfg(feature = "airtable")]
 	pub use crate::airtable::prelude::*;
 	#[cfg(feature = "asana")]

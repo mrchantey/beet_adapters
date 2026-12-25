@@ -1,0 +1,30 @@
+[package]
+name = "beet_adapters_airbnb"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Airbnb for Beet: a host's guests and their bookings, through the host's own browser"
+
+[dependencies]
+beet = { workspace = true }
+beet_adapters_core = { workspace = true }
+
+[dev-dependencies]
+# the tests load every example scene, and work a mock in a real browser
+beet = { workspace = true, features = [
+	"testing",
+	"compile",
+	"scene",
+	"serde_plain",
+	"style",
+	"template",
+	"vault",
+	"fs",
+	"webdriver",
+] }
+beet_adapters_core = { workspace = true, features = ["testing"] }
+
+# the beet harness main is `beet::test_main!()` in `lib.rs`
+[lib]
+harness = false
