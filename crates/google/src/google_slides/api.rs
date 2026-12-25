@@ -192,8 +192,10 @@ impl GoogleSlidesApi {
 				.map_err(|err| {
 					Self::in_part(
 						format!(
-							"the slides are in `{presentation}`, and what \
-							 their speaker is told is not"
+							"the slides are in `{presentation}`, {}, and what \
+							 their speaker is told is not: give it by \
+							 `google_slides/notes`",
+							slides.join(", ")
 						),
 						&err,
 					)

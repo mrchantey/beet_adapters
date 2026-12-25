@@ -564,10 +564,11 @@ impl MockSlide {
 			"shape": { "placeholder": { "type": "SLIDE_IMAGE" } },
 		})];
 		if let Some(text) = &self.notes {
-			notes.push(
-				MockElement::place(&self.notes_id, "BODY", text.clone())
-					.shape(),
-			);
+			let mut shape =
+				MockElement::place(&self.notes_id, "BODY", default()).shape();
+			// the newline each text ends in is left of one emptied
+			shape["shape"]["text"] = text.shape();
+			notes.push(shape);
 		}
 		let elements = self
 			.elements
@@ -1097,7 +1098,6 @@ impl GoogleSlidesMock {
 	const VIEWED: &'static str = "1ViewedOfThePottery";
 	/// Where a picture of a slide is kept.
 	const PICTURES: &'static str = "pictures.example.com";
-	const PNG: &'static [u8] = b"\x89PNG\r\n\x1a\nslide";
 
 	fn new() -> Self {
 		let template = MockDeck::new(Self::TEMPLATE, "Offer, Ann's")
@@ -1112,6 +1112,10 @@ impl GoogleSlidesMock {
 		let mut themed = MockDeck::new(Self::THEMED, "Two themes")
 			.with_words(&[("Plain", "one"), ("Dark", "two")]);
 		themed.layouts.extend([
+			// of the usual name, and not of its places
+			MockLayout::new("dark", "TITLE_AND_BODY", "Columns", &[
+				"TITLE", "BODY", "BODY",
+			]),
 			MockLayout::new("dark", "CUSTOM_1", "Words", &["BODY", "TITLE"]),
 			MockLayout::new("dark", "CUSTOM_2", "Quote", &["BODY"]),
 		]);
@@ -1146,6 +1150,12 @@ impl GoogleSlidesMock {
 		let mut deck = MockDeck::new(Self::DECK, "Spring firing")
 			.with_words(&[("What we\u{b}made", ""), ("", "")]);
 		*deck.slides[0].elements[1].texts_mut()[0] = Self::words();
+		// an empty title is none, and one after another is words
+		let title = |id: &str, text: &str| {
+			MockElement::place(id, "TITLE", MockText::new(text))
+		};
+		deck.slides[0].elements.insert(0, title("blank", ""));
+		deck.slides[0].elements.push(title("again", "Again"));
 		deck.slides[0].notes = Some(MockText::new("Begin *here*\nand smile"));
 		deck.slides[1].elements = Self::things();
 		deck.slides[1].is_skipped = true;
@@ -1172,7 +1182,7 @@ impl GoogleSlidesMock {
 				"the next",
 				json!({ "link": { "relativeLink": "NEXT_SLIDE" } }),
 			),
-			(" 2*3*4\n\n", none.clone()),
+			("- 2*3*4\n\n  \n", none.clone()),
 			("Wedge\n\tby hand\nThrow\nClay\n\tred\n", none.clone()),
 			("cone = 6", mono.clone()),
 			// a newline need not be of the font of the line it ends
@@ -1238,12 +1248,15 @@ impl GoogleSlidesMock {
 				"table",
 				MockKind::Table(vec![
 					vec![MockText::new("Cup"), MockText::new("Price")],
-					vec![MockText::new("Blue\nlarge"), MockText::new("$20")],
+					vec![MockText::new("Blue\n\nlarge"), MockText::new("$20")],
 				]),
 			),
 			MockElement::place("number", "SLIDE_NUMBER", MockText::new("2")),
 		]
 	}
+
+	/// A picture of this width.
+	fn png(width: &str) -> Vec<u8> { format!("\u{89}PNG {width}").into_bytes() }
 
 	fn shelf(&self) -> std::sync::MutexGuard<'_, Shelf> {
 		self.0.lock().unwrap()
@@ -1476,8 +1489,9 @@ impl VendorMock for GoogleSlidesMock {
 			if parts.url().host() == Some(Self::PICTURES) {
 				assert!(sent.is_none(), "the token went to another host");
 				assert_eq!(parts.get_param("signed"), Some("ann"));
+				let width = parts.get_param("width").unwrap();
 				return Response::ok()
-					.with_body(Self::PNG.to_vec())
+					.with_body(Self::png(width))
 					.with_header("content-type", "image/png")
 					.xok();
 			}
@@ -1714,7 +1728,7 @@ async fn conforms() {
 /// The first slide of [`GoogleSlidesMock::DECK`] as it reads.
 const FIRST_READ: &str = concat!(
 	"Dear **all**  \n",
-	r#"**of you**, see [the kiln](https://example.com/kiln) and the next 2\*3\*4
+	r#"**of you**, see [the kiln](https://example.com/kiln) and the next- 2\*3\*4
 
 1. Wedge
    1. by hand
@@ -1729,7 +1743,9 @@ cone = 6
 fire(cone)
 ```
 
-Slide 7"#
+Slide 7
+
+Again"#
 );
 
 /// The second.
@@ -1807,7 +1823,11 @@ async fn pictures_a_slide() {
 			.unwrap();
 		let path =
 			format!("google_slides/picture/{}/slide-1", GoogleSlidesMock::DECK);
-		for size in [None, Some("large")] {
+		for (size, width) in [
+			(None, "800"),
+			(Some("small"), "200"),
+			(Some("large"), "1600"),
+		] {
 			let mut request = Request::get(&path);
 			if let Some(size) = size {
 				request = request.with_param("size", size);
@@ -1830,7 +1850,7 @@ async fn pictures_a_slide() {
 				.into_bytes()
 				.await?
 				.to_vec()
-				.xpect_eq(GoogleSlidesMock::PNG.to_vec());
+				.xpect_eq(GoogleSlidesMock::png(width));
 		}
 		refusal(&scene, Request::get(&path).with_param("size", "huge"))
 			.await
@@ -1991,6 +2011,39 @@ async fn writes_what_slides_have_no_word_for() {
 	.await;
 }
 
+/// A list or code that a text ends in reaches to the newline that ends it, and
+/// no request names that.
+#[beet::test]
+async fn writes_to_the_end() {
+	with_scene(&GoogleSlidesMock::new(), async move |scene| {
+		let code = "```\na\n```";
+		let made = ask(
+			&scene,
+			post(
+				"google_slides/create",
+				json!({ "title": "Ends", "slides": [
+					{ "title": "List", "document": "- a\n  - b" },
+					{ "title": "Code", "document": code },
+					{ "title": "Blank", "document": "```\na\n\n```" },
+				]}),
+			),
+		)
+		.await?;
+		let id = made["id"].as_str().unwrap();
+		let read =
+			ask(&scene, Request::get(format!("google_slides/read/{id}")))
+				.await?;
+		for (index, text) in ["- a\n  - b", code, code].iter().enumerate() {
+			read["slides"][index]["text"]
+				.as_str()
+				.unwrap()
+				.xpect_eq(*text);
+		}
+		OK
+	})
+	.await;
+}
+
 /// A layout is looked for in the theme of the slide before, by the places it
 /// has where none of the usual name is there.
 #[beet::test]
@@ -2029,11 +2082,12 @@ async fn follows_the_theme() {
 		for (slide, says) in [
 			(
 				json!({ "title": "New" }),
-				"no layout of a title alone: name one of `Words`, `Quote`",
+				"no layout of a title alone: name one of `Columns`, `Words`, \
+				 `Quote`",
 			),
 			(
 				json!({ "title": "New", "layout": "Blank" }),
-				"no layout `Blank`, and has `Words`, `Quote`",
+				"no layout `Blank`, and has `Columns`, `Words`, `Quote`",
 			),
 			(
 				json!({ "title": "New", "layout": "Quote" }),
@@ -2270,7 +2324,7 @@ async fn writes_notes() {
 		}
 		// nothing is asked for where there is nothing to take out
 		let writes = slides.shelf().writes;
-		ask(&scene, write("slide-2", " ")).await?;
+		ask(&scene, write("slide-2", " \u{e000}\r\n")).await?;
 		slides.shelf().writes.xpect_eq(writes);
 		refusal(&scene, write("slide-9", "No"))
 			.await
@@ -2398,8 +2452,8 @@ async fn says_what_was_done() {
 			json!({ "slides": [{ "layout": "Blank", "notes": "Smile" }] });
 		let path = format!("google_slides/add/{deck}");
 		refusal(&scene, post(&path, noted)).await.xpect_contains(
-			"the slides are in `1TemplateOfThePottery`, and what their \
-			 speaker is told is not",
+			"and what their speaker is told is not: give it by \
+			 `google_slides/notes`",
 		);
 		slides.find(deck).slides.len().xpect_eq(count + 1);
 		OK

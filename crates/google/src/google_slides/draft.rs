@@ -28,8 +28,7 @@ impl SlideDraft {
 	/// `text` as plain text can be put in, without what Google would take out
 	/// itself.
 	pub fn plain(text: &str) -> String {
-		text.replace("\r\n", "\n")
-			.chars()
+		text.chars()
 			.filter(|letter| !DraftParagraph::is_taken_out(*letter))
 			.collect::<String>()
 			.trim()

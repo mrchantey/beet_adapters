@@ -147,10 +147,6 @@ impl GoogleSlidesApi {
 		token: CallToken,
 	) -> Reply<GoogleSlidesReplaced> {
 		let (api, reader) = (self.clone(), self.clone());
-		let input = GoogleSlidesReplaceInput {
-			token: None,
-			..input
-		};
 		CallReceipts::once(
 			Some(receipts),
 			"google_slides/replace",
