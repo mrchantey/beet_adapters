@@ -33,6 +33,8 @@ pub use beet_adapters_employment_hero as employment_hero;
 pub use beet_adapters_eventbrite as eventbrite;
 #[cfg(feature = "feeds")]
 pub use beet_adapters_feeds as feeds;
+#[cfg(feature = "github")]
+pub use beet_adapters_github as github;
 #[cfg(any(
 	feature = "gmail",
 	feature = "google_calendar",
@@ -177,6 +179,8 @@ pub mod prelude {
 	pub use crate::eventbrite::prelude::*;
 	#[cfg(feature = "feeds")]
 	pub use crate::feeds::prelude::*;
+	#[cfg(feature = "github")]
+	pub use crate::github::prelude::*;
 	#[cfg(any(
 		feature = "gmail",
 		feature = "google_calendar",
