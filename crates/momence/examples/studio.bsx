@@ -1,0 +1,24 @@
+<!--
+The classes of a studio on Momence and who has booked them as commands, and what
+has changed in that. Store its client's secret and a login
+(`crates/momence/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/momence/examples/studio.bsx accounts/login studio
+    just cli --entry=crates/momence/examples/studio.bsx momence/classes --days=2026-12-24/2026-12-31
+    just cli --entry=crates/momence/examples/studio.bsx bookings/list --days=2026-12-24/2026-12-31
+    just cli --entry=crates/momence/examples/studio.bsx changes/poll
+
+The client's secret is kept as `STUDIO_MOMENCE` in the secrets document beside
+this file, and the login as `STUDIO_STAFF`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<MomenceAccount bx:ref="studio" name="studio" client_id="YOUR_CLIENT_ID" secret="STUDIO_MOMENCE" login="STUDIO_STAFF"/>
+	<FsStore path="target/momence" {(JsonTableStore, PackageTableStore)}>
+		<Momence account=$entity:studio zone="Australia/Sydney" verbs=["bookings", "momence"] watch=["bookings"]/>
+	</FsStore>
+</Router>
+</CliServer>

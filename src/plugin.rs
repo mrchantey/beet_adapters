@@ -90,6 +90,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::microsoft::prelude::MicrosoftPlugin);
 		#[cfg(feature = "mindbody")]
 		app.add_plugins(crate::mindbody::prelude::MindbodyPlugin);
+		#[cfg(feature = "momence")]
+		app.add_plugins(crate::momence::prelude::MomencePlugin);
 		#[cfg(feature = "monday")]
 		app.add_plugins(crate::monday::prelude::MondayPlugin);
 		#[cfg(feature = "myob")]
