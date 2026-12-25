@@ -54,7 +54,7 @@ impl SlashCommands {
 		let description = Self::description(node.description(), name);
 		// Discord refuses every command where a required option follows an
 		// optional one
-		let mut params = node.params.own().collect::<Vec<_>>();
+		let mut params = node.params.own_flags().collect::<Vec<_>>();
 		params.sort_by_key(|param| !param.is_required());
 		let command = params.into_iter().take(Self::MAX_OPTIONS).fold(
 			Command::chat_input(name, description),
