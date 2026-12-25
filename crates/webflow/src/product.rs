@@ -5,7 +5,6 @@ use crate::hook::*;
 use crate::prelude::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-use std::sync::Arc;
 
 /// The articles and the forms of one site, ie
 /// `<Webflow account=$entity:studio collection="Blog Posts" verbs=["articles"]/>`.
@@ -103,21 +102,7 @@ impl ProductTag for Webflow {
 			WebflowReader,
 		)?;
 		// each upload is at a bucket the site's own reply names
-		let files = mount
-			.open_api(Url::parse("https://s3.amazonaws.com")?, StatusReader)?
-			.with_shaper(Arc::new(|mut shaped: ApiRequest| {
-				Box::pin(async move {
-					let url = shaped.request.url();
-					let host = url
-						.authority()
-						.filter(|_| url.scheme().is_secure())
-						.ok_or_else(|| {
-							bevyhow!("an upload is at no secure address")
-						})?;
-					shaped.base = Url::parse(format!("https://{host}"))?;
-					shaped.xok()
-				})
-			}));
+		let files = mount.signed_api(StatusReader)?;
 		let client = WebflowClient {
 			api: mount.paced(api, Self::PACE)?,
 			files,
