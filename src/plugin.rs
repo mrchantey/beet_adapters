@@ -55,6 +55,8 @@ impl Plugin for AdaptersPlugin {
 			feature = "youtube"
 		))]
 		app.add_plugins(crate::google::prelude::GooglePlugin);
+		#[cfg(feature = "home_assistant")]
+		app.add_plugins(crate::home_assistant::prelude::HomeAssistantPlugin);
 		#[cfg(feature = "hubspot")]
 		app.add_plugins(crate::hubspot::prelude::HubSpotPlugin);
 		#[cfg(feature = "humanitix")]
