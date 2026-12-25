@@ -114,6 +114,7 @@ impl KeptRows {
 	/// Clear everything that lapsed.
 	pub async fn clear(tables: &TableStore) -> Result {
 		Self::clear_table::<CallReceipt>(tables).await?;
+		Self::clear_table::<KeptNote>(tables).await?;
 		Self::clear_table::<ParkedChange>(tables).await?;
 		Self::clear_table::<FeedRow>(tables).await?;
 		match Self::clear_table::<WaitingChange>(tables).await? {
@@ -158,6 +159,7 @@ impl KeptRows {
 	/// that much shorter.
 	pub async fn pass_time(tables: &TableStore, later: Duration) -> Result {
 		Self::bring_forward::<CallReceipt>(tables, later).await?;
+		Self::bring_forward::<KeptNote>(tables, later).await?;
 		Self::bring_forward::<ParkedChange>(tables, later).await?;
 		Self::bring_forward::<FeedRow>(tables, later).await?;
 		Self::bring_forward::<WaitingChange>(tables, later).await?;
