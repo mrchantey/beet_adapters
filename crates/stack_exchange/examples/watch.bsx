@@ -1,0 +1,21 @@
+<!--
+What happens to the questions of a tag, and what comes to your inbox. Register an
+app and save a token of yours with the scope `read_inbox` as
+`WORKSHOP_STACK_EXCHANGE` (`crates/stack_exchange/README.md`), put the app's own
+key and your own tags below, then run it through this repo's binary, once to begin
+and again after something has changed:
+
+    just cli --entry=crates/stack_exchange/examples/watch.bsx changes/poll
+    just cli --entry=crates/stack_exchange/examples/watch.bsx changes/state
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<StackExchangeAccount bx:ref="stack" name="workshop" key="AppRequestKey" secret="WORKSHOP_STACK_EXCHANGE"/>
+	<FsStore path="target/stack_exchange" {(JsonTableStore, PackageTableStore)}>
+		<StackExchange account=$entity:stack site="stackoverflow" tags=["rust", "bevy"] verbs=["stack_exchange"] watch=["questions", "inbox"]/>
+	</FsStore>
+</Router>
+</CliServer>

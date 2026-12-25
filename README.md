@@ -87,6 +87,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`spotify`](https://github.com/mrchantey/beet_adapters/tree/main/crates/spotify) | what one person hears on Spotify, their library and their playlists, by verbs of its own, mocked |
 | [`square`](https://github.com/mrchantey/beet_adapters/tree/main/crates/square) | a location of a Square seller on the `catalog`, `orders`, `payments`, `contacts`, `bookings`, `appointments` and `staff` contracts, mocked |
 | [`squarespace`](https://github.com/mrchantey/beet_adapters/tree/main/crates/squarespace) | the store and people of a Squarespace site on the `catalog`, `orders`, `payments`, `contacts` and `newsletter` contracts, mocked |
+| [`stack_exchange`](https://github.com/mrchantey/beet_adapters/tree/main/crates/stack_exchange) | the questions, answers and inbox of a user of Stack Overflow or any other Stack Exchange site, by verbs of its own, mocked |
 | [`stripe`](https://github.com/mrchantey/beet_adapters/tree/main/crates/stripe) | the payments, products and customers of a Stripe account on the `payments`, `catalog` and `contacts` contracts, mocked |
 | [`surveymonkey`](https://github.com/mrchantey/beet_adapters/tree/main/crates/surveymonkey) | the surveys of a SurveyMonkey account and their answers on the `forms` contract, mocked |
 | [`telegram`](https://github.com/mrchantey/beet_adapters/tree/main/crates/telegram) | a Telegram bot's chats, groups and channels on the `vendor-threads` contract, mocked |

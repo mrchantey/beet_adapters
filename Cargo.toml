@@ -57,6 +57,7 @@ beet_adapters_smartthings = { path = "crates/smartthings", version = "0.1.0" }
 beet_adapters_spotify = { path = "crates/spotify", version = "0.1.0" }
 beet_adapters_square = { path = "crates/square", version = "0.1.0" }
 beet_adapters_squarespace = { path = "crates/squarespace", version = "0.1.0" }
+beet_adapters_stack_exchange = { path = "crates/stack_exchange", version = "0.1.0" }
 beet_adapters_stripe = { path = "crates/stripe", version = "0.1.0" }
 beet_adapters_surveymonkey = { path = "crates/surveymonkey", version = "0.1.0" }
 beet_adapters_telegram = { path = "crates/telegram", version = "0.1.0" }
@@ -191,6 +192,7 @@ smartthings = ["dep:beet_adapters_smartthings"]
 spotify = ["dep:beet_adapters_spotify"]
 square = ["dep:beet_adapters_square"]
 squarespace = ["dep:beet_adapters_squarespace"]
+stack_exchange = ["dep:beet_adapters_stack_exchange"]
 stripe = ["dep:beet_adapters_stripe"]
 surveymonkey = ["dep:beet_adapters_surveymonkey"]
 telegram = ["dep:beet_adapters_telegram"]
@@ -287,6 +289,7 @@ beet_adapters_smartthings = { workspace = true, optional = true }
 beet_adapters_spotify = { workspace = true, optional = true }
 beet_adapters_square = { workspace = true, optional = true }
 beet_adapters_squarespace = { workspace = true, optional = true }
+beet_adapters_stack_exchange = { workspace = true, optional = true }
 beet_adapters_stripe = { workspace = true, optional = true }
 beet_adapters_surveymonkey = { workspace = true, optional = true }
 beet_adapters_telegram = { workspace = true, optional = true }
