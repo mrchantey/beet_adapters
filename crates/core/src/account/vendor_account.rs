@@ -38,6 +38,9 @@ pub enum VendorAccountState {
 		/// When the session ends if it is not used before, `None` where it
 		/// never does.
 		idle_until: Option<Timestamp>,
+		/// When the session ends however much it is used, `None` where no time is
+		/// known.
+		ends_at: Option<Timestamp>,
 	},
 	SignedOut,
 }
@@ -150,6 +153,10 @@ impl VendorAccount {
 			facts: session.facts,
 			signed_in_at,
 			idle_until: flow.client().idle.map(|idle| used + idle),
+			ends_at: self
+				.provider
+				.session_lasts()
+				.map(|lasts| signed_in_at + lasts),
 		}
 		.xok()
 	}

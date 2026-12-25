@@ -147,7 +147,7 @@ pub async fn AccountsLogout(
 }
 
 impl VendorAccountReport {
-	/// How near its end an unused session is warned of.
+	/// How near its end a session is warned of.
 	const NEAR: Duration = Duration::from_secs(14 * 24 * 60 * 60);
 
 	async fn new(account: &VendorAccount) -> Self {
@@ -172,17 +172,30 @@ impl VendorAccountReport {
 		state: &VendorAccountState,
 		now: Timestamp,
 	) -> Option<String> {
-		match state {
-			VendorAccountState::SignedIn {
-				idle_until: Some(until),
-				..
-			} if *until < now + Self::NEAR => format!(
+		let VendorAccountState::SignedIn {
+			idle_until,
+			ends_at,
+			..
+		} = state
+		else {
+			return None;
+		};
+		let is_near = |until: &Timestamp| *until < now + Self::NEAR;
+		match (ends_at.filter(is_near), idle_until.filter(is_near)) {
+			// using it is no help
+			(Some(end), _) => format!(
+				"its session ends at {} however much it is used: run \
+				 `accounts/login {name}`",
+				end.format_iso8601_secs()
+			)
+			.xsome(),
+			(None, Some(until)) => format!(
 				"unused, its session ends at {}: use it, or run \
 				 `accounts/login {name}`",
 				until.format_iso8601_secs()
 			)
 			.xsome(),
-			_ => None,
+			(None, None) => None,
 		}
 	}
 }
@@ -206,24 +219,34 @@ mod test {
 	use super::*;
 
 	#[beet::test]
-	fn warns_of_a_session_nearly_unused_away() {
-		let warning = |days: u64| {
-			let now = Timestamp::from_secs(1_000_000);
+	fn warns_of_a_session_near_its_end() {
+		let now = Timestamp::from_secs(1_000_000);
+		let after =
+			|days: u64| Some(now + Duration::from_secs(days * 24 * 60 * 60));
+		let warning = |idle_until, ends_at| {
 			VendorAccountReport::warning(
 				"office",
 				&VendorAccountState::SignedIn {
 					granted: None,
 					facts: default(),
 					signed_in_at: now,
-					idle_until: Some(
-						now + Duration::from_secs(days * 24 * 60 * 60),
-					),
+					idle_until,
+					ends_at,
 				},
 				now,
 			)
 		};
-		warning(3).unwrap().xpect_contains("accounts/login office");
-		warning(60).xpect_none();
+		warning(after(3), None)
+			.unwrap()
+			.xpect_contains("unused, its session ends")
+			.xpect_contains("accounts/login office");
+		warning(after(60), None).xpect_none();
+		// one that ends whether it is used or not
+		warning(after(60), after(3))
+			.unwrap()
+			.xpect_contains("however much it is used")
+			.xpect_contains("accounts/login office");
+		warning(None, after(60)).xpect_none();
 	}
 
 	/// The scene's own, asked in process and by nobody else.

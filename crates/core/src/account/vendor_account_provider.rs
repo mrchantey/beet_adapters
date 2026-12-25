@@ -38,6 +38,10 @@ pub trait VendorAccountProvider: 'static + Send + Sync {
 	) -> Reply<Vec<Tenant>> {
 		Box::pin(async { Vec::new().xok() })
 	}
+	/// How long a session lasts from its sign in however much it is used, where
+	/// the vendor ends it then. One that ends for want of use alone says so by
+	/// its [`OAuthClient::idle`].
+	fn session_lasts(&self) -> Option<Duration> { None }
 	/// The page where a person ends the grant themselves, told to one signing
 	/// out where the vendor cannot be asked to.
 	fn grants_page(&self) -> Option<Url> { None }
