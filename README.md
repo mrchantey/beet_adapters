@@ -69,6 +69,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`outlook`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the mail of a Microsoft account on the `mail` contract, mocked |
 | [`outlook_calendar`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | a person's Outlook calendars on the `calendars` contract, mocked |
 | [`paypal`](https://github.com/mrchantey/beet_adapters/tree/main/crates/paypal) | the payments of a PayPal business account on the `payments` contract, mocked |
+| [`peertube`](https://github.com/mrchantey/beet_adapters/tree/main/crates/peertube) | the videos of a channel on MakerTube or any other PeerTube, on the `social` contract, mocked |
 | [`quickbooks`](https://github.com/mrchantey/beet_adapters/tree/main/crates/quickbooks) | the books and contacts of a QuickBooks Online company on the `accounting` and `contacts` contracts, mocked |
 | [`raisely`](https://github.com/mrchantey/beet_adapters/tree/main/crates/raisely) | the donations of a Raisely campaign on the `payments` contract, mocked |
 | [`salesforce`](https://github.com/mrchantey/beet_adapters/tree/main/crates/salesforce) | the contacts of a Salesforce org on the `contacts` contract, mocked |
