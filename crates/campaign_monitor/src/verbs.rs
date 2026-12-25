@@ -8,12 +8,12 @@ use serde_json::json;
 /// Send a draft written in Campaign Monitor to everyone it is addressed to, now,
 /// which nothing takes back and may be charged for. One scheduled or sent
 /// already is answered as it is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CampaignMonitorSendCampaign(
 	/// The campaign's id.
-	#[param]
+	#[param(path)]
 	campaign: SmolStr,
 	/// The address told once it is sent, or up to five with commas between.
 	#[param]

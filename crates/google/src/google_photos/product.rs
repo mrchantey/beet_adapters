@@ -109,20 +109,16 @@ impl ProductTag for GooglePhotos {
 			// 2. what a person picks
 			Verb::write::<GooglePhotosPick>("google_photos/pick")
 				.shows(GooglePhotosPick::describe),
-			Verb::read::<GooglePhotosSession>("google_photos/session/:session"),
-			Verb::read::<GooglePhotosPicked>("google_photos/picked/:session"),
-			Verb::read::<GooglePhotosPickedFile>(
-				"google_photos/picked-file/:session/:photo",
-			),
-			Verb::write::<GooglePhotosEndSession>(
-				"google_photos/end-session/:session",
-			),
+			Verb::read::<GooglePhotosSession>("google_photos/session"),
+			Verb::read::<GooglePhotosPicked>("google_photos/picked"),
+			Verb::read::<GooglePhotosPickedFile>("google_photos/picked-file"),
+			Verb::write::<GooglePhotosEndSession>("google_photos/end-session"),
 			// 3. what is uploaded here
 			Verb::write::<GooglePhotosUpload>("google_photos/upload")
 				.shows(GooglePhotosUpload::describe),
 			Verb::read::<GooglePhotosUploads>("google_photos/uploads"),
 			Verb::read::<GooglePhotosUploadedFile>(
-				"google_photos/uploaded-file/:photo",
+				"google_photos/uploaded-file",
 			),
 			// 4. its albums, one of which its owner may have shared
 			Verb::read::<GooglePhotosAlbums>("google_photos/albums"),

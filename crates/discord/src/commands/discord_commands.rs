@@ -16,7 +16,7 @@ use twilight_model::id::marker::ApplicationMarker;
 /// 	<DiscordAccount bx:ref="bot" name="bot" secret="BOT_DISCORD"/>
 /// 	<Router {HelpHandler}>
 /// 		<Discord account=$entity:bot watch=["posts"] {(PostArrivals, DiscordCommands)}/>
-/// 		<Uptime/>
+/// 		<Route path="uptime" {Uptime}/>
 /// 	</Router>
 /// </ChangeServer>
 /// ```

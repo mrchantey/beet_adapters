@@ -60,7 +60,7 @@ pub async fn RequireScopes(
 					.get(entity)
 					.ok()?
 					.iter()
-					.filter(|need| verb.is_named(need.used_by))
+					.filter(|need| verb.name() == need.used_by)
 					.cloned()
 					.collect::<Vec<_>>();
 				Some((account, needs))

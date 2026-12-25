@@ -4,7 +4,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// The calendars this account reaches.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsList(
@@ -15,12 +15,12 @@ pub async fn CalendarsList(
 }
 
 /// The events touching a span of time, each occurrence of a series apart.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsEvents(
 	/// The calendar's id.
-	#[param]
+	#[param(path)]
 	calendar: SmolStr,
 	/// From this instant, ie `2026-12-24T09:00:00+11:00`.
 	#[param]
@@ -45,15 +45,15 @@ pub async fn CalendarsEvents(
 }
 
 /// One event, a series or one occurrence of it, `null` where it is gone.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsEvent(
 	/// The calendar's id.
-	#[param]
+	#[param(path)]
 	calendar: SmolStr,
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -68,12 +68,12 @@ pub async fn CalendarsEvent(
 }
 
 /// When a calendar is busy, and when that was true.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsBusy(
 	/// The calendar's id.
-	#[param]
+	#[param(path)]
 	calendar: SmolStr,
 	/// From this instant, ie `2026-12-24T09:00:00+11:00`.
 	#[param]
@@ -100,7 +100,7 @@ pub struct CalendarsBusyOfInput {
 }
 
 /// When other people are busy, as far as this account may look.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsBusyOf(
@@ -127,7 +127,7 @@ pub struct CalendarsCreateInput {
 }
 
 /// Put an event in a calendar.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsCreate(
@@ -160,7 +160,7 @@ pub struct CalendarsUpdateInput {
 }
 
 /// Change a series, or one occurrence and no other.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsUpdate(
@@ -181,15 +181,15 @@ pub async fn CalendarsUpdate(
 }
 
 /// Remove an event, a whole series where the id is the series'.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsRemove(
 	/// The calendar's id.
-	#[param]
+	#[param(path)]
 	calendar: SmolStr,
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	/// Refuse where the event is no longer at this revision.
 	#[param]
@@ -214,15 +214,15 @@ pub async fn CalendarsRemove(
 }
 
 /// Answer an invitation.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn CalendarsRespond(
 	/// The calendar's id.
-	#[param]
+	#[param(path)]
 	calendar: SmolStr,
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	/// `accepted`, `tentative` or `declined`.
 	#[param]

@@ -85,7 +85,7 @@ mod test {
 		};
 		vec![
 			offer("mail", Verb::read::<Noop>("mail/list"), true),
-			offer("mail", Verb::read::<Noop>("mail/thread/:thread"), false),
+			offer("mail", Verb::read::<Noop>("mail/thread"), false),
 			offer("mail", Verb::shared::<Noop>("mail/send"), true),
 			offer("contacts", Verb::read::<Noop>("contacts/list"), true),
 			offer("gmail", Verb::read::<Noop>("gmail/filters"), true),

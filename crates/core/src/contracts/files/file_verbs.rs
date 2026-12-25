@@ -3,7 +3,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// A file or folder, by its id or its path, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesGet(
@@ -25,12 +25,12 @@ pub async fn FilesGet(
 }
 
 /// What a folder holds, in no promised order.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesList(
 	/// The folder's id, or `root`.
-	#[param]
+	#[param(path)]
 	folder: SmolStr,
 	/// Where to go on from, a last answer's `next`.
 	#[param]
@@ -45,12 +45,12 @@ pub async fn FilesList(
 }
 
 /// Every item of one name in a folder, the one a path means first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesFind(
 	/// The folder's id, or `root`.
-	#[param]
+	#[param(path)]
 	folder: SmolStr,
 	/// The name, its extension included.
 	#[param]
@@ -74,7 +74,7 @@ pub struct FilesSearchInput {
 }
 
 /// The items whose name or content holds a text, as the product matches them.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesSearch(
@@ -88,12 +88,12 @@ pub async fn FilesSearch(
 }
 
 /// A file's bytes.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesRead(
 	/// The file's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -104,12 +104,12 @@ pub async fn FilesRead(
 }
 
 /// A vendor's document as one of the formats `files/get` lists for it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesExport(
 	/// The document's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// The media type, ie `text/markdown`.
 	#[param]
@@ -134,7 +134,7 @@ pub struct FilesCreateInput {
 }
 
 /// Add a file to a folder, never replacing one.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesCreate(
@@ -156,12 +156,12 @@ pub async fn FilesCreate(
 }
 
 /// Add a folder.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesCreateFolder(
 	/// The id of the folder it goes in, or `root`.
-	#[param]
+	#[param(path)]
 	folder: SmolStr,
 	/// What it is called.
 	#[param]
@@ -192,7 +192,7 @@ pub struct FilesReplaceInput {
 }
 
 /// Replace a file's bytes, its id and name kept.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesReplace(
@@ -206,12 +206,12 @@ pub async fn FilesReplace(
 }
 
 /// Put a file, or a folder and all it holds, in the product's trash.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesTrash(
 	/// The item's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// Refuse where the file is no longer this version.
 	#[param]
@@ -229,12 +229,12 @@ pub async fn FilesTrash(
 }
 
 /// Move an item, rename it, or both. A shared folder shows it to others.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FilesMove(
 	/// The item's id.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	/// The folder it goes into, an id or `root`, its own where left out.
 	#[param]

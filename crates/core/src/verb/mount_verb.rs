@@ -6,14 +6,11 @@ impl Verb {
 	/// Spawn this as a route beneath `tag`, behind what every verb stands
 	/// behind: strangers from the network refused, a call the account's grant
 	/// does not cover, and what the scene's [`VerbRules`] say.
-	///
-	/// # Errors
-	/// Errors where its action cannot answer a request.
-	pub(crate) fn mount(&self, world: &mut World, tag: Entity) -> Result {
+	pub(crate) fn mount(&self, world: &mut World, tag: Entity) {
 		let route = world
 			.spawn((
 				ChildOf(tag),
-				PathPartial::new(self.path()),
+				PathPartial::new(self.name()),
 				self.labels().clone(),
 				self.clone(),
 			))
@@ -29,18 +26,6 @@ impl Verb {
 		entity.insert((ApplyVerbRules, RequireScopes));
 		entity.insert(RefuseStrangers);
 		world.flush();
-
-		let route = world.entity(route);
-		if !route.contains::<Action<Request, Response>>()
-			&& !route.contains::<ExchangeOverload>()
-		{
-			bevybail!(
-				"the verb `{}` answers no request: write its action as \
-				 `#[action(route)]`",
-				self.name()
-			);
-		}
-		OK
 	}
 }
 
@@ -49,18 +34,10 @@ mod test {
 	use super::*;
 
 	/// Answers that it ran.
-	#[action(route)]
+	#[action(exchange)]
 	#[derive(Debug, Default, Clone, Component, Reflect)]
 	#[reflect(Component, Default)]
 	async fn Ran(_cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
-		MediaBytes::new_text("ran").xok()
-	}
-
-	/// No route, so it answers no request.
-	#[action]
-	#[derive(Debug, Default, Clone, Component, Reflect)]
-	#[reflect(Component, Default)]
-	async fn Bare(_cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
 		MediaBytes::new_text("ran").xok()
 	}
 
@@ -69,7 +46,7 @@ mod test {
 		let mut world = (AsyncPlugin, RouterPlugin).into_world();
 		let router = world.spawn(Router::with_defaults()).id();
 		let tag = world.spawn(ChildOf(router)).id();
-		verb.mount(&mut world, tag).unwrap();
+		verb.mount(&mut world, tag);
 		world.entity_mut(router).exchange(request).await.status()
 	}
 
@@ -166,10 +143,9 @@ mod test {
 		}
 		let mut world = (AsyncPlugin, RouterPlugin).into_world();
 		let tag = world.spawn_empty().id();
-		Verb::shared::<Ran>("tasks/set-done/:task")
+		Verb::shared::<Ran>("tasks/set-done")
 			.shows(named)
-			.mount(&mut world, tag)
-			.unwrap();
+			.mount(&mut world, tag);
 		world
 			.query_filtered::<(), With<PermissionDetails>>()
 			.single(&world)
@@ -199,9 +175,7 @@ mod test {
 		let mut world = (AsyncPlugin, RouterPlugin).into_world();
 		let router = world.spawn(Router::with_defaults()).id();
 		let tag = world.spawn(ChildOf(router)).id();
-		Verb::shared::<Ran>("tasks/create")
-			.mount(&mut world, tag)
-			.unwrap();
+		Verb::shared::<Ran>("tasks/create").mount(&mut world, tag);
 		world
 			.entity_mut(router)
 			.exchange(Request::get("tasks/create"))
@@ -215,29 +189,5 @@ mod test {
 			.iter()
 			.collect::<Vec<_>>()
 			.xpect_eq(vec![VerbLabel::Write, VerbLabel::Shared]);
-	}
-
-	#[beet::test]
-	fn an_action_that_is_no_route_is_an_error() {
-		let mut world = (AsyncPlugin, RouterPlugin).into_world();
-		let tag = world.spawn_empty().id();
-		Verb::read::<Bare>("tasks/list")
-			.mount(&mut world, tag)
-			.unwrap_err()
-			.to_string()
-			.xpect_contains("#[action(route)]");
-	}
-
-	#[beet::test]
-	fn a_name_has_no_captures() {
-		Verb::read::<Ran>("tasks/get/:task")
-			.name()
-			.xpect_eq("tasks/get");
-		Verb::read::<Ran>("files/read/*path")
-			.name()
-			.xpect_eq("files/read");
-		Verb::read::<Ran>("tasks/list")
-			.name()
-			.xpect_eq("tasks/list");
 	}
 }

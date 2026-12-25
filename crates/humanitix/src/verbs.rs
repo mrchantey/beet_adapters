@@ -6,12 +6,12 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// Mark a ticket's holder as arrived. One who has already is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HumanitixCheckIn(
 	/// The attendee's id, as `ticketing/attendees` lists it.
-	#[param]
+	#[param(path)]
 	attendee: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -23,12 +23,12 @@ pub async fn HumanitixCheckIn(
 }
 
 /// Mark a ticket's holder as not arrived. One who has not is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HumanitixCheckOut(
 	/// The attendee's id, as `ticketing/attendees` lists it.
-	#[param]
+	#[param(path)]
 	attendee: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -41,7 +41,7 @@ pub async fn HumanitixCheckOut(
 
 /// Hand a ticket on to somebody else. The one there was is canceled and another
 /// made, and Humanitix writes to both people and to the host.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HumanitixTransfer(

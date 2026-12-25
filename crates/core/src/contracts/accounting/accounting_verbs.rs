@@ -3,12 +3,12 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// The invoices owed to the business, or by it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingInvoices(
 	/// Which way they are owed, `receivable` or `payable`.
-	#[param]
+	#[param(path)]
 	direction: SmolStr,
 	/// Only those of the contact of this id.
 	#[param]
@@ -40,12 +40,12 @@ pub async fn AccountingInvoices(
 }
 
 /// One invoice, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingInvoice(
 	/// Its direction and id, ie `receivable:1f0c`.
-	#[param]
+	#[param(path)]
 	invoice: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -57,12 +57,12 @@ pub async fn AccountingInvoice(
 }
 
 /// The invoices with a number, as people quote it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingFindInvoice(
 	/// Which way it is owed, `receivable` or `payable`.
-	#[param]
+	#[param(path)]
 	direction: SmolStr,
 	/// The number, ie `INV-0042`.
 	#[param]
@@ -77,12 +77,12 @@ pub async fn AccountingFindInvoice(
 }
 
 /// A receivable as its customer sees it, a pdf.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingInvoicePdf(
 	/// Its direction and id, ie `receivable:1f0c`.
-	#[param]
+	#[param(path)]
 	invoice: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -93,12 +93,12 @@ pub async fn AccountingInvoicePdf(
 }
 
 /// The payments the books hold, a removed one in no list.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingPayments(
 	/// Which way the invoices were owed, `receivable` or `payable`.
-	#[param]
+	#[param(path)]
 	direction: SmolStr,
 	/// Only those changed since, ie `2026-07-01`.
 	#[param]
@@ -122,12 +122,12 @@ pub async fn AccountingPayments(
 }
 
 /// The customers or the suppliers of the books.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingContacts(
 	/// Which side, `customer` or `supplier`.
-	#[param]
+	#[param(path)]
 	role: SmolStr,
 	/// Only those whose name contains this.
 	#[param]
@@ -145,7 +145,7 @@ pub async fn AccountingContacts(
 }
 
 /// The accounts a line or a payment is booked to.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingAccounts(
@@ -156,7 +156,7 @@ pub async fn AccountingAccounts(
 }
 
 /// The tax codes a line can name.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingTaxCodes(
@@ -167,7 +167,7 @@ pub async fn AccountingTaxCodes(
 }
 
 /// The items a line can name.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingItems(
@@ -195,7 +195,7 @@ pub struct AccountingCreateInvoiceInput {
 }
 
 /// Enter an invoice, owed at once and emailed to nobody.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingCreateInvoice(
@@ -224,7 +224,7 @@ pub struct AccountingRecordPaymentInput {
 }
 
 /// Record that an invoice was paid. Moves no money.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingRecordPayment(
@@ -242,12 +242,12 @@ pub async fn AccountingRecordPayment(
 }
 
 /// Take a payment out of the books, its invoice owed again. Refunds nobody.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingRemovePayment(
 	/// Its direction and id, ie `receivable:77b2`.
-	#[param]
+	#[param(path)]
 	payment: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -259,12 +259,12 @@ pub async fn AccountingRemovePayment(
 }
 
 /// Email a receivable to its own customer.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingEmailInvoice(
 	/// Its direction and id, ie `receivable:1f0c`.
-	#[param]
+	#[param(path)]
 	invoice: SmolStr,
 	/// Names this act, so asking again sends one email.
 	#[param]
@@ -282,12 +282,12 @@ pub async fn AccountingEmailInvoice(
 }
 
 /// Cancel an unpaid invoice, its number and record kept.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingVoidInvoice(
 	/// Its direction and id, ie `receivable:1f0c`.
-	#[param]
+	#[param(path)]
 	invoice: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -299,12 +299,12 @@ pub async fn AccountingVoidInvoice(
 }
 
 /// Remove an unpaid invoice, its record included.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountingDeleteInvoice(
 	/// Its direction and id, ie `receivable:1f0c`.
-	#[param]
+	#[param(path)]
 	invoice: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

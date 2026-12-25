@@ -10,7 +10,7 @@ use beet_adapters_core::prelude::*;
 /// A place is a stop's id, a latitude and a longitude, or a name that one place
 /// matches best. A time is what Sydney's clocks read, ie `2026-12-24T17:56`, or
 /// one with its offset.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TransportNswTrips(

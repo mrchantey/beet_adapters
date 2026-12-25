@@ -53,7 +53,7 @@ impl ProductTag for Matrix {
 				.shows(MatrixJoin::describe),
 		);
 		mount.verb(
-			Verb::shared::<MatrixLeave>("matrix/leave/:thread")
+			Verb::shared::<MatrixLeave>("matrix/leave")
 				.shows(MatrixLeave::describe),
 		);
 		mount.feed(MatrixPosts(link.clone()));

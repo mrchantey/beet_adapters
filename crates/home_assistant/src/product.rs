@@ -117,14 +117,14 @@ impl ProductTag for HomeAssistant {
 			.shows(HomeAssistantAct::describe);
 		for verb in [
 			Verb::read::<HomeAssistantThings>("home_assistant/things"),
-			Verb::read::<HomeAssistantThing>("home_assistant/thing/:id"),
+			Verb::read::<HomeAssistantThing>("home_assistant/thing"),
 			Verb::read::<HomeAssistantRooms>("home_assistant/rooms"),
 			Verb::read::<HomeAssistantActions>("home_assistant/actions"),
-			Verb::read::<HomeAssistantHistory>("home_assistant/history/:id"),
-			Verb::read::<HomeAssistantPicture>("home_assistant/picture/:id"),
-			Verb::read::<HomeAssistantForecast>("home_assistant/forecast/:id"),
-			Verb::read::<HomeAssistantEvents>("home_assistant/events/:id"),
-			Verb::read::<HomeAssistantItems>("home_assistant/items/:id"),
+			Verb::read::<HomeAssistantHistory>("home_assistant/history"),
+			Verb::read::<HomeAssistantPicture>("home_assistant/picture"),
+			Verb::read::<HomeAssistantForecast>("home_assistant/forecast"),
+			Verb::read::<HomeAssistantEvents>("home_assistant/events"),
+			Verb::read::<HomeAssistantItems>("home_assistant/items"),
 			match self.actions.is_empty() {
 				true => act.and(VerbLabel::Permanent),
 				false => act,

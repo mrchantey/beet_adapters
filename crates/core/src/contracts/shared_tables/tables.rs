@@ -394,13 +394,13 @@ impl Contract for SharedTables {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<TableList>("table/list"),
-			Verb::read::<TableColumns>("table/columns/:table"),
-			Verb::read::<TableRows>("table/rows/:table"),
+			Verb::read::<TableColumns>("table/columns"),
+			Verb::read::<TableRows>("table/rows"),
 			Verb::read::<TableFind>("table/find"),
 			Verb::write::<TableAppend>("table/append"),
 			Verb::write::<TableUpdate>("table/update"),
 			Verb::write::<TableUpsert>("table/upsert"),
-			Verb::write::<TableRemove>("table/remove/:table/:row")
+			Verb::write::<TableRemove>("table/remove")
 				.shows(super::table_verbs::describe_row),
 		]
 	}

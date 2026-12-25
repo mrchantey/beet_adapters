@@ -7,12 +7,12 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// What a repository is, and how much is open in it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubReadRepository(
 	/// The repository, as `tasks/boards` lists it.
-	#[param]
+	#[param(path)]
 	board: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -26,12 +26,12 @@ pub async fn GithubReadRepository(
 
 /// A pull request: its branches, how much it changes, and whether it can be
 /// merged.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubReadPull(
 	/// The pull request, as `<board>:<number>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -44,12 +44,12 @@ pub async fn GithubReadPull(
 
 /// The comments on an issue or a pull request, the oldest first. Those on the
 /// lines of a pull request are not among them.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubComments(
 	/// The issue or pull request, as `<board>:<number>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -65,12 +65,12 @@ pub async fn GithubComments(
 
 /// Comment on an issue or a pull request, of which GitHub notifies whoever
 /// follows it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubCreateComment(
 	/// The issue or pull request, as `<board>:<number>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// What to say, in markdown, where an `@name` notifies them.
 	#[param]
@@ -93,12 +93,12 @@ pub async fn GithubCreateComment(
 }
 
 /// The labels a repository has.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubLabels(
 	/// The repository, as `tasks/boards` lists it.
-	#[param]
+	#[param(path)]
 	board: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -112,12 +112,12 @@ pub async fn GithubLabels(
 
 /// Give an issue or a pull request these labels in place of any it has,
 /// answered with the names of those it then has.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubSetLabels(
 	/// The issue or pull request, as `<board>:<number>`.
-	#[param]
+	#[param(path)]
 	task: SmolStr,
 	/// The name of a label its repository has, one for each. With none it is
 	/// left with none.
@@ -137,12 +137,12 @@ pub async fn GithubSetLabels(
 
 /// The releases of a repository. A draft is among them only for whoever may
 /// push to it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubReleases(
 	/// The repository, as `tasks/boards` lists it.
-	#[param]
+	#[param(path)]
 	board: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -169,7 +169,7 @@ pub struct GithubCreateReleaseInput {
 
 /// Make a release: a draft, unless it says to publish it, which makes its tag
 /// and of which GitHub notifies whoever follows the repository's releases.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GithubCreateRelease(

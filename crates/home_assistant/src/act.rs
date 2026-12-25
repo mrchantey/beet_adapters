@@ -403,7 +403,7 @@ impl HomeAssistantClient {
 
 /// Have the home do something, ie turn on a light or lock a door, once it is
 /// known that everything named is there.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn HomeAssistantAct(

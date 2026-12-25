@@ -423,7 +423,7 @@ impl Contract for Payments {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<PaymentsList>("payments/list"),
-			Verb::read::<PaymentsGet>("payments/get/:payment"),
+			Verb::read::<PaymentsGet>("payments/get"),
 			Verb::shared::<PaymentsCreateLink>("payments/create-link"),
 			Verb::money::<PaymentsRefund>("payments/refund")
 				.and(VerbLabel::Shared)
@@ -440,7 +440,7 @@ impl Contract for Payments {
 }
 
 /// The payments made in a range or toward an order, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PaymentsList(
@@ -473,12 +473,12 @@ pub async fn PaymentsList(
 }
 
 /// One payment, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PaymentsGet(
 	/// The payment's id.
-	#[param]
+	#[param(path)]
 	payment: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -490,7 +490,7 @@ pub async fn PaymentsGet(
 }
 
 /// Create a link anyone holding it can pay, the same one for the same request.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PaymentsCreateLink(
@@ -502,7 +502,7 @@ pub async fn PaymentsCreateLink(
 }
 
 /// Refund a payment, or part of it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PaymentsRefund(

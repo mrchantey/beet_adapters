@@ -5,7 +5,7 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// What is about to leave a stop, station or wharf, or one platform of it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TransportNswDepartures(

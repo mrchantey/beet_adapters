@@ -68,7 +68,7 @@ impl ProductTag for Raisely {
 		};
 		mount.contract(Payments::new(client.clone()))?;
 		mount.own(client.clone());
-		mount.verb(Verb::read::<RaiselyDonation>("raisely/donation/:payment"));
+		mount.verb(Verb::read::<RaiselyDonation>("raisely/donation"));
 		mount.feed(client.changed_donations());
 		mount.hook(RaiselyHook {
 			client,

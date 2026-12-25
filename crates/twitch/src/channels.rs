@@ -6,7 +6,7 @@ use serde_json::json;
 
 /// What a channel says of itself and whether it is live, `null` where there is
 /// none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchGetChannel(
@@ -25,7 +25,7 @@ pub async fn TwitchGetChannel(
 }
 
 /// The channels the user follows that are live now.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchLive(
@@ -42,7 +42,7 @@ pub async fn TwitchLive(
 }
 
 /// Streams that are on now, the most watched first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchStreams(
@@ -76,7 +76,7 @@ pub async fn TwitchStreams(
 }
 
 /// The channels the user follows, the last followed first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchFollowing(
@@ -93,7 +93,7 @@ pub async fn TwitchFollowing(
 }
 
 /// Who follows a channel, the last to first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchFollowers(
@@ -115,7 +115,7 @@ pub async fn TwitchFollowers(
 
 /// Channels whose name begins with the words, or those live whose name or
 /// category does.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchSearch(
@@ -136,7 +136,7 @@ pub async fn TwitchSearch(
 }
 
 /// Games and other categories by the words their name holds.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchCategories(
@@ -155,7 +155,7 @@ pub async fn TwitchCategories(
 
 /// Change what the user's own channel says of itself, live or not. What is left
 /// out stays as it is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchUpdateChannel(

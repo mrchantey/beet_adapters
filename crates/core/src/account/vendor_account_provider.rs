@@ -132,8 +132,8 @@ pub struct VendorAccountIdentity {
 /// The scopes of one use: any one set suffices, narrowest first.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ScopeNeed {
-	/// A verb's path without its captures, ie `accounting/invoices`, or a
-	/// watched resource, ie `watch/invoices`.
+	/// A verb's name, ie `accounting/invoices`, or a watched resource, ie
+	/// `watch/invoices`.
 	pub used_by: &'static str,
 	pub any_of: Vec<ScopeSet>,
 }
