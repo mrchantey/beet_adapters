@@ -130,6 +130,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::trello::prelude::TrelloPlugin);
 		#[cfg(feature = "twilio")]
 		app.add_plugins(crate::twilio::prelude::TwilioPlugin);
+		#[cfg(feature = "twitch")]
+		app.add_plugins(crate::twitch::prelude::TwitchPlugin);
 		#[cfg(feature = "typeform")]
 		app.add_plugins(crate::typeform::prelude::TypeformPlugin);
 		#[cfg(feature = "webflow")]
