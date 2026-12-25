@@ -1,0 +1,25 @@
+<!--
+A LINE Official Account as commands: say something to a person or a group, and
+see what the month's plan has left. Put the channel secret in the environment as
+`GARDEN_LINE` or in the secrets document beside this file, and your own channel
+id in place of the one here, then run it through this repo's binary:
+
+    just cli --entry=crates/line/examples/send.bsx accounts/check garden
+    just cli --entry=crates/line/examples/send.bsx line/quota
+    just cli --entry=crates/line/examples/send.bsx vendor-threads/send --thread=U8189cf6745fc0d808977bdb0b9f22995 --text="We open at nine."
+
+A thread is the id LINE gives a person or a group, which `chatbot.bsx` logs as
+somebody writes, and never the LINE ID people search for. Your own is on the
+channel's Basic settings tab in the LINE Developers Console. Each person a
+message reaches counts against the plan.
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<LineAccount bx:ref="garden" name="garden" channel_id="1234567890" secret="GARDEN_LINE"/>
+	<FsStore path="target/line" {(JsonTableStore, PackageTableStore)}>
+		<Line account=$entity:garden verbs=["vendor-threads", "vendor-threads/send", "vendor-threads/open", "line/quota"]/>
+	</FsStore>
+</Router>
+</CliServer>

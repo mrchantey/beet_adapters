@@ -65,6 +65,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::jotform::prelude::JotformPlugin);
 		#[cfg(feature = "klaviyo")]
 		app.add_plugins(crate::klaviyo::prelude::KlaviyoPlugin);
+		#[cfg(feature = "line")]
+		app.add_plugins(crate::line::prelude::LinePlugin);
 		#[cfg(feature = "linkedin")]
 		app.add_plugins(crate::linkedin::prelude::LinkedInPlugin);
 		#[cfg(feature = "mailchimp")]
