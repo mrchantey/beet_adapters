@@ -1,0 +1,18 @@
+<!--
+The posts of a Mastodon account as commands. Register an app at your server as
+`crates/mastodon/README.md` says, put the server's address and the app's id
+below, and the app's secret in the environment as `MASTODON_CLIENT` or in the
+secrets document beside this file, then run it through this repo's binary:
+
+    just cli --entry=crates/mastodon/examples/posts.bsx accounts/login garden
+    just cli --entry=crates/mastodon/examples/posts.bsx social/list
+    just cli --entry=crates/mastodon/examples/posts.bsx social/publish --help
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MastodonAccount bx:ref="garden" name="garden" server="https://social.example.org" client_id="YOUR_CLIENT_ID" client_secret="MASTODON_CLIENT" secret="GARDEN_MASTODON"/>
+	<Mastodon account=$entity:garden verbs=["social", "social/publish"]/>
+</Router>
+</CliServer>

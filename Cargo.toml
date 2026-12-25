@@ -36,6 +36,7 @@ beet_adapters_klaviyo = { path = "crates/klaviyo", version = "0.1.0" }
 beet_adapters_line = { path = "crates/line", version = "0.1.0" }
 beet_adapters_linkedin = { path = "crates/linkedin", version = "0.1.0" }
 beet_adapters_mailchimp = { path = "crates/mailchimp", version = "0.1.0" }
+beet_adapters_mastodon = { path = "crates/mastodon", version = "0.1.0" }
 beet_adapters_matrix = { path = "crates/matrix", version = "0.1.0" }
 beet_adapters_meta = { path = "crates/meta", version = "0.1.0" }
 beet_adapters_microsoft = { path = "crates/microsoft", version = "0.1.0" }
@@ -161,6 +162,7 @@ klaviyo = ["dep:beet_adapters_klaviyo"]
 line = ["dep:beet_adapters_line"]
 linkedin = ["dep:beet_adapters_linkedin"]
 mailchimp = ["dep:beet_adapters_mailchimp"]
+mastodon = ["dep:beet_adapters_mastodon"]
 matrix = ["dep:beet_adapters_matrix"]
 messenger = ["dep:beet_adapters_meta", "beet_adapters_meta/messenger"]
 microsoft_teams = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/microsoft_teams"]
@@ -258,6 +260,7 @@ beet_adapters_klaviyo = { workspace = true, optional = true }
 beet_adapters_line = { workspace = true, optional = true }
 beet_adapters_linkedin = { workspace = true, optional = true }
 beet_adapters_mailchimp = { workspace = true, optional = true }
+beet_adapters_mastodon = { workspace = true, optional = true }
 beet_adapters_matrix = { workspace = true, optional = true }
 beet_adapters_meta = { workspace = true, optional = true }
 beet_adapters_microsoft = { workspace = true, optional = true }

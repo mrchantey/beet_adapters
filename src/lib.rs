@@ -74,6 +74,8 @@ pub use beet_adapters_line as line;
 pub use beet_adapters_linkedin as linkedin;
 #[cfg(feature = "mailchimp")]
 pub use beet_adapters_mailchimp as mailchimp;
+#[cfg(feature = "mastodon")]
+pub use beet_adapters_mastodon as mastodon;
 #[cfg(feature = "matrix")]
 pub use beet_adapters_matrix as matrix;
 #[cfg(any(
@@ -232,6 +234,8 @@ pub mod prelude {
 	pub use crate::linkedin::prelude::*;
 	#[cfg(feature = "mailchimp")]
 	pub use crate::mailchimp::prelude::*;
+	#[cfg(feature = "mastodon")]
+	pub use crate::mastodon::prelude::*;
 	#[cfg(feature = "matrix")]
 	pub use crate::matrix::prelude::*;
 	#[cfg(any(
