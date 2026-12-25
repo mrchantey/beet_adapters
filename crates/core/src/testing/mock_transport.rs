@@ -88,9 +88,9 @@ impl MockTransport {
 		self
 	}
 
-	/// The path a [`TokenTrade`] asks, which the mock answers itself. As at an
-	/// OAuth token endpoint a token asked for there is counted, and no
-	/// [`MockFault`] is met.
+	/// The path a [`TokenTrade`] asks, which the mock answers itself, however
+	/// like an OAuth token endpoint it is asked. As at one a token asked for
+	/// there is counted, and no [`MockFault`] is met.
 	pub fn with_trade(mut self, path: impl Into<SmolStr>) -> Self {
 		self.trade = Some(path.into());
 		self
@@ -186,7 +186,15 @@ impl MockTransport {
 		let body = core::mem::take(&mut request.body).into_bytes().await?;
 		request.body = body.clone().into();
 		let parts = request.request_parts().clone();
-		// 2. a token, answered as RFC 6749 has it, or as the vendor does
+		// 2. a token, answered as the vendor does, else as RFC 6749 has it
+		if self.trade.as_deref() == Some(&*self.call(&parts, &body).path) {
+			self.state().calls.push(MockCall {
+				action: MockToken::ACTION.into(),
+				body: default(),
+				..self.call(&parts, &body)
+			});
+			return self.mock.answer(request).await;
+		}
 		if MockToken::is_asked(&parts, &body) {
 			let count = {
 				let mut state = self.state();
@@ -199,14 +207,6 @@ impl MockTransport {
 				state.tokens
 			};
 			return MockToken::answer(count, self.scope.as_ref());
-		}
-		if self.trade.as_deref() == Some(&*self.call(&parts, &body).path) {
-			self.state().calls.push(MockCall {
-				action: MockToken::ACTION.into(),
-				body: default(),
-				..self.call(&parts, &body)
-			});
-			return self.mock.answer(request).await;
 		}
 		// 3. the fault it meets
 		let fault = {
@@ -415,6 +415,37 @@ mod test {
 			.catch_unwind()
 			.await
 			.is_err()
+			.xpect_true();
+	}
+
+	/// A trade is the mock's to answer, though its form is one of OAuth's.
+	#[beet::test]
+	async fn leaves_a_trade_to_the_mock() {
+		let mock = MockTransport::new(Counter::default()).with_trade("/login");
+		mock.fail_next(MockFault::LoseReply);
+		let form = "grant_type=password&username=ann";
+		let post = |path: &str| {
+			Request::post(format!("https://api.example.com/{path}"))
+				.with_body(form)
+		};
+		ask(&mock, post("login"))
+			.await
+			.unwrap()
+			.json::<usize>()
+			.await
+			.unwrap()
+			.xpect_eq(1);
+		// any other place is an OAuth endpoint, which this transport answers
+		ask(&mock, post("token"))
+			.await
+			.unwrap()
+			.text()
+			.await
+			.unwrap()
+			.xpect_contains("access_token");
+		mock.calls()
+			.iter()
+			.all(|call| call.action == MockToken::ACTION)
 			.xpect_true();
 	}
 
