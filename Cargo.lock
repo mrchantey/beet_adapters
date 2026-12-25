@@ -810,6 +810,7 @@ dependencies = [
  "beet_adapters_line",
  "beet_adapters_linkedin",
  "beet_adapters_mailchimp",
+ "beet_adapters_mastodon",
  "beet_adapters_matrix",
  "beet_adapters_meta",
  "beet_adapters_microsoft",
@@ -1113,6 +1114,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_mailchimp"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_mastodon"
 version = "0.1.0"
 dependencies = [
  "beet",

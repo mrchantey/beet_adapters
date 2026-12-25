@@ -75,6 +75,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::linkedin::prelude::LinkedInPlugin);
 		#[cfg(feature = "mailchimp")]
 		app.add_plugins(crate::mailchimp::prelude::MailchimpPlugin);
+		#[cfg(feature = "mastodon")]
+		app.add_plugins(crate::mastodon::prelude::MastodonPlugin);
 		#[cfg(feature = "matrix")]
 		app.add_plugins(crate::matrix::prelude::MatrixPlugin);
 		#[cfg(any(

@@ -17,9 +17,9 @@ pub struct SocialMockIds {
 	pub image: Option<Blob>,
 	/// A video the vendor takes, where the product embeds one.
 	pub video: Option<Blob>,
-	/// Whether the vendor says what became of a post whose reply was lost, ie
-	/// at the address its file went to, so that publishing never answers
-	/// [`OutcomeUnknown`](ApiFailureKind::OutcomeUnknown).
+	/// Whether the vendor honors a key, or says what became of a post whose
+	/// reply was lost, ie at the address its file went to, so that publishing
+	/// never answers [`OutcomeUnknown`](ApiFailureKind::OutcomeUnknown).
 	pub tells_lost: bool,
 }
 
@@ -185,8 +185,8 @@ impl SocialSuite {
 			self.checks
 				.act(
 					&what,
-					// no vendor here honors a key, and one that tells is no
-					// more in doubt than one that does
+					// one that tells is no more in doubt than one that honors
+					// a key
 					self.ids.tells_lost,
 					|act, token| {
 						let post = self.post(shape, &Self::text(act));

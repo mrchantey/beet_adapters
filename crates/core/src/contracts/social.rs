@@ -6,6 +6,7 @@
 //! would write one as.
 use crate::prelude::*;
 use beet::prelude::*;
+use std::borrow::Cow;
 
 vendor_ids! {
 	pub struct SocialPostId;
@@ -17,6 +18,11 @@ pub trait SocialProvider: ProductProvider {
 	fn lacks(&self, ability: SocialAbility) -> Option<&'static str>;
 
 	fn text_limit(&self) -> TextLimit;
+	/// The text of `post` as [`text_limit`](Self::text_limit) counts it, ie
+	/// with each link cut to what the vendor counts one as.
+	fn counted<'a>(&self, post: &'a SocialPost) -> Cow<'a, str> {
+		Cow::Borrowed(&post.text)
+	}
 	/// Refuse what is known to be refused, calling nobody.
 	fn check(&self, post: &SocialPost, time: PublishTime) -> Result;
 	/// Upload what the post embeds until the vendor would publish it. Nobody
@@ -226,7 +232,7 @@ impl SocialClient {
 			}
 		}
 		let limit = self.text_limit();
-		if let Some(found) = limit.exceeded_by(&post.text) {
+		if let Some(found) = limit.exceeded_by(&self.provider.counted(post)) {
 			return Err(SocialRefused {
 				message: format!(
 					"the text is {}, and `{}` takes {limit}",
