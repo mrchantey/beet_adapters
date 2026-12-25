@@ -1,0 +1,33 @@
+<!--
+A chat bot: every message that mentions the account or replies to it, in its own
+channel's chat or one named in `chats`, is a turn of a conversation held open per
+chat. Sign in by `channel.bsx` first (`accounts/login stage`), as the account the bot is to be, then run
+it through this repo's binary:
+
+    just cli --entry=crates/twitch/examples/chatbot.bsx
+
+`watch=["posts"]` holds a connection open that tells of each message as it is
+said. `{PostArrivals}` sends what is said to the account to
+`changes/posts/twitch/<account>/<channel id>`, where the route mounts the
+conversation, holds it open as `templates/VendorThread.bsx` and sends what the
+agent says back. The conversations are kept under `target/twitch`, so each
+survives a restart. What is said while this is not running is lost.
+
+The model's key is `OPENAI_API_KEY`, read from the launch's environment or the
+secrets document `<Secrets/>` loads (`crates/twitch/examples/secrets.toml`,
+beside this entry), which holds the sign-in too.
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<TwitchAccount bx:ref="stage" name="stage" client_id="your-client-id" secret="TWITCH_STAGE"/>
+<FsStore path="target/twitch" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Twitch account=$entity:stage watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

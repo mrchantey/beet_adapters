@@ -828,6 +828,7 @@ dependencies = [
  "beet_adapters_tiktok",
  "beet_adapters_trello",
  "beet_adapters_twilio",
+ "beet_adapters_twitch",
  "beet_adapters_typeform",
  "beet_adapters_webflow",
  "beet_adapters_wix",
@@ -1295,6 +1296,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_twilio"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_twitch"
 version = "0.1.0"
 dependencies = [
  "beet",

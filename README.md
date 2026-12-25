@@ -79,6 +79,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`tiktok`](https://github.com/mrchantey/beet_adapters/tree/main/crates/tiktok) | the posts of a TikTok account on the `social` contract, mocked |
 | [`trello`](https://github.com/mrchantey/beet_adapters/tree/main/crates/trello) | the boards of a Trello account on the `tasks` contract, mocked |
 | [`twilio`](https://github.com/mrchantey/beet_adapters/tree/main/crates/twilio) | what people text to a number, write to it on WhatsApp or say in an account's own chat on the `vendor-threads` contract, mocked |
+| [`twitch`](https://github.com/mrchantey/beet_adapters/tree/main/crates/twitch) | the chat rooms of Twitch channels on the `vendor-threads` contract, and who is live, a channel, its schedule and its clips by verbs of its own, mocked |
 | [`typeform`](https://github.com/mrchantey/beet_adapters/tree/main/crates/typeform) | the forms of a Typeform account and their answers on the `forms` contract, mocked |
 | [`webflow`](https://github.com/mrchantey/beet_adapters/tree/main/crates/webflow) | the articles and forms of a Webflow site on the `articles` and `forms` contracts, mocked |
 | [`whatsapp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a business's WhatsApp number on the `vendor-threads` contract, by webhook alone, mocked |

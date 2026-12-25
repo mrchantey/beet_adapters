@@ -115,6 +115,8 @@ pub use beet_adapters_tiktok as tiktok;
 pub use beet_adapters_trello as trello;
 #[cfg(feature = "twilio")]
 pub use beet_adapters_twilio as twilio;
+#[cfg(feature = "twitch")]
+pub use beet_adapters_twitch as twitch;
 #[cfg(feature = "typeform")]
 pub use beet_adapters_typeform as typeform;
 #[cfg(feature = "webflow")]
@@ -246,6 +248,8 @@ pub mod prelude {
 	pub use crate::trello::prelude::*;
 	#[cfg(feature = "twilio")]
 	pub use crate::twilio::prelude::*;
+	#[cfg(feature = "twitch")]
+	pub use crate::twitch::prelude::*;
 	#[cfg(feature = "typeform")]
 	pub use crate::typeform::prelude::*;
 	#[cfg(feature = "webflow")]

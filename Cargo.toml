@@ -52,6 +52,7 @@ beet_adapters_ticket_tailor = { path = "crates/ticket_tailor", version = "0.1.0"
 beet_adapters_tiktok = { path = "crates/tiktok", version = "0.1.0" }
 beet_adapters_trello = { path = "crates/trello", version = "0.1.0" }
 beet_adapters_twilio = { path = "crates/twilio", version = "0.1.0" }
+beet_adapters_twitch = { path = "crates/twitch", version = "0.1.0" }
 beet_adapters_typeform = { path = "crates/typeform", version = "0.1.0" }
 beet_adapters_webflow = { path = "crates/webflow", version = "0.1.0" }
 beet_adapters_wix = { path = "crates/wix", version = "0.1.0" }
@@ -165,6 +166,7 @@ ticket_tailor = ["dep:beet_adapters_ticket_tailor"]
 tiktok = ["dep:beet_adapters_tiktok"]
 trello = ["dep:beet_adapters_trello"]
 twilio = ["dep:beet_adapters_twilio"]
+twitch = ["dep:beet_adapters_twitch"]
 typeform = ["dep:beet_adapters_typeform"]
 webflow = ["dep:beet_adapters_webflow"]
 whatsapp = ["dep:beet_adapters_meta", "beet_adapters_meta/whatsapp"]
@@ -244,6 +246,7 @@ beet_adapters_ticket_tailor = { workspace = true, optional = true }
 beet_adapters_tiktok = { workspace = true, optional = true }
 beet_adapters_trello = { workspace = true, optional = true }
 beet_adapters_twilio = { workspace = true, optional = true }
+beet_adapters_twitch = { workspace = true, optional = true }
 beet_adapters_typeform = { workspace = true, optional = true }
 beet_adapters_webflow = { workspace = true, optional = true }
 beet_adapters_wix = { workspace = true, optional = true }

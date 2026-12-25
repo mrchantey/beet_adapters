@@ -1,0 +1,34 @@
+<!--
+A Twitch channel as commands: what is on and what is to come, the channel's
+title, its schedule, its clips and its chat. No connection is held open. Run it
+through this repo's binary:
+
+    just cli --entry=crates/twitch/examples/channel.bsx accounts/login stage
+    just cli --entry=crates/twitch/examples/channel.bsx twitch/live
+    just cli --entry=crates/twitch/examples/channel.bsx twitch/channel --channel=<login>
+    just cli --entry=crates/twitch/examples/channel.bsx twitch/update-channel --title="Digging" --category="Science & Technology"
+    just cli --entry=crates/twitch/examples/channel.bsx twitch/schedule-stream --title="Harvest" --start=2027-01-09T19:00:00+11:00 --zone=Australia/Sydney --length=2h
+
+Register an application at the developer console as a `Public` client whose
+redirect is `http://localhost:8742/callback`, and put its client id below. A
+`Public` client has no secret, so none is kept here.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<TwitchAccount bx:ref="stage" name="stage" client_id="your-client-id" secret="TWITCH_STAGE"/>
+	<FsStore path="target/twitch" {(JsonTableStore, PackageTableStore)}>
+		<Twitch account=$entity:stage verbs=[
+			"twitch",
+			"twitch/update-channel",
+			"twitch/schedule-stream",
+			"twitch/reschedule-stream",
+			"twitch/cancel-stream",
+			"twitch/create-clip",
+			"twitch/mark-stream",
+			"vendor-threads/send"
+		]/>
+	</FsStore>
+</Router>
+</CliServer>
