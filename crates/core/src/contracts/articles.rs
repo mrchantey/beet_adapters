@@ -249,24 +249,17 @@ impl Article {
 		document: &MediaBytes,
 		slug: Option<SmolStr>,
 	) -> Result<Self> {
-		// a text type nothing reads would pass as plain text, its frontmatter
-		// and all
-		let parsers = DocParsers::of(world);
-		if !parsers.reads(document.media_type()) {
-			bevybail!("nothing here reads {}", document.media_type());
-		}
-		let body = parsers.body(document)?;
-		Self::require_markup(&body)?;
-
-		// what it says of itself
-		let types = world.resource::<AppTypeRegistry>().clone();
-		let meta = match body.entities.first() {
-			Some((_, root)) => {
-				BodyComponents::get::<DocMeta>(root, &types.read())?
+		let document = MarkupDocument::parse(world, document)?;
+		for src in document.attributes("src") {
+			let url = Url::coerce(&src);
+			if *url.scheme() == Scheme::None
+				&& !url.is_external()
+				&& !url.is_rooted()
+			{
+				bevybail!("`{src}` is not at the site: give its whole address");
 			}
-			None => None,
 		}
-		.unwrap_or_default();
+		let meta = document.meta.clone();
 		let title = meta.title.as_deref().unwrap_or_default().trim();
 		if title.is_empty() {
 			bevybail!(
@@ -287,10 +280,7 @@ impl Article {
 			bevybail!("`{slug}` is no slug, ie `open-day`: give it one");
 		}
 
-		// its content, gone again whether or not it rendered
-		let root = world.spawn_empty().id();
-		let built = world.entity_mut(root).insert_template(body).map(|_| ());
-		let rendered = built.and_then(|_| {
+		let body_html = document.with_tree(world, |world, root| {
 			HtmlRenderer::new()
 				.render(&mut RenderContext::new(
 					world,
@@ -300,64 +290,14 @@ impl Article {
 				.as_utf8()?
 				.to_string()
 				.xok()
-		});
-		world.entity_mut(root).despawn();
+		})?;
 		Self {
 			slug,
 			meta,
-			body_html: rendered?,
+			body_html,
 			cover: None,
 		}
 		.xok()
-	}
-
-	/// Refuse a document that declares more than text and markup, which
-	/// building it would run here, or an image that is nowhere the site is.
-	fn require_markup(body: &SceneBody) -> Result {
-		let markup = [
-			DefId::of::<ChildOf>(),
-			DefId::of::<AttributeOf>(),
-			DefId::of::<Element>(),
-			DefId::of::<Attribute>(),
-			DefId::of::<Value>(),
-			DefId::of::<Comment>(),
-		];
-		let refuse = |name: &str| {
-			bevyhow!(
-				"an article is text and markup alone, and this document \
-				 declares `{name}`"
-			)
-		};
-		if let Some(name) = body.resources.keys().next() {
-			return Err(refuse(name));
-		}
-		for (index, entity) in body.entities.values().enumerate() {
-			let meta = match index {
-				0 => entity.key_of::<DocMeta>(),
-				_ => None,
-			};
-			if let Some(name) = entity.keys().find(|name| {
-				Some(*name) != meta
-					&& !markup.iter().any(|def| def.as_str() == name.as_str())
-			}) {
-				return Err(refuse(name));
-			}
-			if let Ok(attribute) = entity.get_typed::<Attribute>()
-				&& attribute.as_str() == "src"
-				&& let Ok(Value::Str(src)) = entity.get_typed::<Value>()
-			{
-				let url = Url::coerce(&src);
-				if *url.scheme() == Scheme::None
-					&& !url.is_external()
-					&& !url.is_rooted()
-				{
-					bevybail!(
-						"`{src}` is not at the site: give its whole address"
-					);
-				}
-			}
-		}
-		OK
 	}
 
 	/// A title as the last segment of an address, ie `open-day`.
