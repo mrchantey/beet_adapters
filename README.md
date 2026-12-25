@@ -50,6 +50,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`jira`](https://github.com/mrchantey/beet_adapters/tree/main/crates/jira) | the projects of a Jira Cloud site on the `tasks` contract, mocked |
 | [`jotform`](https://github.com/mrchantey/beet_adapters/tree/main/crates/jotform) | the forms of a Jotform account and their answers on the `forms` contract, mocked |
 | [`klaviyo`](https://github.com/mrchantey/beet_adapters/tree/main/crates/klaviyo) | the lists, campaigns and profiles of a Klaviyo account on the `newsletter` and `contacts` contracts, mocked |
+| [`line`](https://github.com/mrchantey/beet_adapters/tree/main/crates/line) | what people write to a LINE Official Account on the `vendor-threads` contract, by webhook alone, mocked |
 | [`linkedin`](https://github.com/mrchantey/beet_adapters/tree/main/crates/linkedin) | the posts of a LinkedIn page or person on the `social` contract, mocked |
 | [`mailchimp`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mailchimp) | the audiences, campaigns and contacts of a Mailchimp account on the `newsletter` and `contacts` contracts, mocked |
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |

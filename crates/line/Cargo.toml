@@ -1,0 +1,33 @@
+[package]
+name = "beet_adapters_line"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "LINE for Beet: what people write to an Official Account"
+
+[dependencies]
+beet = { workspace = true }
+beet_adapters_core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# the tests load every example scene over a mock
+beet = { workspace = true, features = [
+	"testing",
+	"compile",
+	"scene",
+	"serde_plain",
+	"style",
+	"template",
+	"vault",
+	"fs",
+] }
+beet_adapters_core = { workspace = true, features = ["testing"] }
+# signs the mock's deliveries as LINE does
+base64 = { workspace = true }
+
+# the beet harness main is `beet::test_main!()` in `lib.rs`
+[lib]
+harness = false

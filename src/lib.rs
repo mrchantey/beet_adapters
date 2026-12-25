@@ -54,6 +54,8 @@ pub use beet_adapters_jira as jira;
 pub use beet_adapters_jotform as jotform;
 #[cfg(feature = "klaviyo")]
 pub use beet_adapters_klaviyo as klaviyo;
+#[cfg(feature = "line")]
+pub use beet_adapters_line as line;
 #[cfg(feature = "linkedin")]
 pub use beet_adapters_linkedin as linkedin;
 #[cfg(feature = "mailchimp")]
@@ -180,6 +182,8 @@ pub mod prelude {
 	pub use crate::jotform::prelude::*;
 	#[cfg(feature = "klaviyo")]
 	pub use crate::klaviyo::prelude::*;
+	#[cfg(feature = "line")]
+	pub use crate::line::prelude::*;
 	#[cfg(feature = "linkedin")]
 	pub use crate::linkedin::prelude::*;
 	#[cfg(feature = "mailchimp")]

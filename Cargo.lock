@@ -804,6 +804,7 @@ dependencies = [
  "beet_adapters_jira",
  "beet_adapters_jotform",
  "beet_adapters_klaviyo",
+ "beet_adapters_line",
  "beet_adapters_linkedin",
  "beet_adapters_mailchimp",
  "beet_adapters_meta",
@@ -1046,6 +1047,17 @@ dependencies = [
 name = "beet_adapters_klaviyo"
 version = "0.1.0"
 dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_line"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
  "beet",
  "beet_adapters_core",
  "serde",
