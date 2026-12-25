@@ -1,0 +1,34 @@
+<!--
+A chat bot: whoever writes to the account is answered, each room and each thread
+of one a conversation of its own. Run it through this repo's binary:
+
+    just cli --entry=crates/matrix/examples/chatbot.bsx
+
+`watch=["posts"]` holds a request open that the homeserver answers as something
+is said, so no public address is needed. `{PostArrivals}` sends what is said to
+the account to `changes/posts/matrix/<account>/<thread id>`, where the route
+mounts the conversation, holds it open as `templates/VendorThread.bsx` and sends
+what the agent says back. The conversations and the feed's place are kept under
+`target/matrix`, so each survives a restart.
+
+It hears the rooms the account is in, so join one first, as `rooms.bsx` does. A
+room that is encrypted is not read.
+
+The account's access token is `GARDEN_MATRIX` and the model's key
+`OPENAI_API_KEY`, each read from the launch's environment or the secrets document
+`<Secrets/>` loads (`crates/matrix/examples/secrets.toml`, beside this entry).
+-->
+<ChangeServer {CallOnReady}>
+<Secrets/>
+<MatrixAccount bx:ref="garden" name="garden" homeserver="https://matrix.example.org" secret="GARDEN_MATRIX"/>
+<FsStore path="target/matrix" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Matrix account=$entity:garden watch=["posts"] {PostArrivals}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

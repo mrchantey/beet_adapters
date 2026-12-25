@@ -60,6 +60,8 @@ pub use beet_adapters_klaviyo as klaviyo;
 pub use beet_adapters_linkedin as linkedin;
 #[cfg(feature = "mailchimp")]
 pub use beet_adapters_mailchimp as mailchimp;
+#[cfg(feature = "matrix")]
+pub use beet_adapters_matrix as matrix;
 #[cfg(any(
 	feature = "facebook_pages",
 	feature = "instagram",
@@ -190,6 +192,8 @@ pub mod prelude {
 	pub use crate::linkedin::prelude::*;
 	#[cfg(feature = "mailchimp")]
 	pub use crate::mailchimp::prelude::*;
+	#[cfg(feature = "matrix")]
+	pub use crate::matrix::prelude::*;
 	#[cfg(any(
 		feature = "facebook_pages",
 		feature = "instagram",

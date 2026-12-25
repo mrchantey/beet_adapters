@@ -1,0 +1,24 @@
+<!--
+A Matrix account as commands: who asks it into a room, joining one, what was said
+there and saying something back. Write the homeserver's address below, put the
+account's access token in the environment as `GARDEN_MATRIX` or in the secrets
+document beside this file, then run it through this repo's binary:
+
+    just cli --entry=crates/matrix/examples/rooms.bsx accounts/check garden
+    just cli --entry=crates/matrix/examples/rooms.bsx matrix/invites
+    just cli --entry=crates/matrix/examples/rooms.bsx matrix/join "--room=#beds:example.org"
+    just cli --entry=crates/matrix/examples/rooms.bsx vendor-threads/list
+    just cli --entry=crates/matrix/examples/rooms.bsx vendor-threads/send --thread=<id> --text="We open at **nine**."
+
+A thread is what `vendor-threads/list` calls a room, ie `~21beds~3Aexample.org`.
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MatrixAccount bx:ref="garden" name="garden" homeserver="https://matrix.example.org" secret="GARDEN_MATRIX"/>
+	<FsStore path="target/matrix" {(JsonTableStore, PackageTableStore)}>
+		<Matrix account=$entity:garden verbs=["vendor-threads", "vendor-threads/send", "vendor-threads/open", "vendor-threads/edit", "vendor-threads/delete", "matrix", "matrix/join", "matrix/leave"]/>
+	</FsStore>
+</Router>
+</CliServer>

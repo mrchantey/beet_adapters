@@ -806,6 +806,7 @@ dependencies = [
  "beet_adapters_klaviyo",
  "beet_adapters_linkedin",
  "beet_adapters_mailchimp",
+ "beet_adapters_matrix",
  "beet_adapters_meta",
  "beet_adapters_microsoft",
  "beet_adapters_mindbody",
@@ -1065,6 +1066,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_mailchimp"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_matrix"
 version = "0.1.0"
 dependencies = [
  "beet",
