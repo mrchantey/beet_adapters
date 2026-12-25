@@ -46,6 +46,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`google_sheets`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the tables of a Google spreadsheet on the `table` contract, mocked |
 | [`google_tasks`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | the task lists of a person in Google Tasks on the `tasks` contract, mocked |
 | [`google_translate`](https://github.com/mrchantey/beet_adapters/tree/main/crates/google) | texts and documents in another language by Google Translate, which charges for them, mocked |
+| [`home_assistant`](https://github.com/mrchantey/beet_adapters/tree/main/crates/home_assistant) | a home by its Home Assistant: how each thing in it is, acting on it and what changes, by verbs of its own, mocked |
 | [`hubspot`](https://github.com/mrchantey/beet_adapters/tree/main/crates/hubspot) | the people of a HubSpot account and its marketing emails on the `contacts` and `newsletter` contracts, mocked |
 | [`humanitix`](https://github.com/mrchantey/beet_adapters/tree/main/crates/humanitix) | a host's events on Humanitix on the `ticketing` and `orders` contracts, and the door, mocked |
 | [`imap`](https://github.com/mrchantey/beet_adapters/tree/main/crates/imap) | any mailbox that speaks IMAP on the `mail` contract, sending by SMTP, mocked |
