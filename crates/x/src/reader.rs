@@ -197,6 +197,10 @@ mod test {
 		failure.code.as_str().xpect_eq("");
 		failure.message.as_str().xpect_eq("Forbidden");
 
+		let unpaid = json!({"type": "about:blank", "title": "Payment"});
+		let failure = read(402, &unpaid).unwrap();
+		failure.kind.xpect_eq(ApiFailureKind::QuotaSpent);
+
 		let failure =
 			read(400, &json!({"code": 25, "message": "No text"})).unwrap();
 		failure.code.as_str().xpect_eq("25");

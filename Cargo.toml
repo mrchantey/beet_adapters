@@ -102,7 +102,7 @@ beet = { path = "../beet", default-features = false, features = [
 base64 = "0.22"
 extend = "1"
 # how a vendor counts the characters of a text
-icu_normalizer = "2"
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 # a mail as rfc 5322 writes it, built and read
 mail-builder = { version = "2.0", default-features = false }
 mail-parser = "1.0"

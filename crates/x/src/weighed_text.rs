@@ -8,9 +8,10 @@ use unicode_segmentation::UnicodeSegmentation;
 /// whose ranges and grammar of a link are those of X's own
 /// [`twitter-text`](https://www.npmjs.com/package/twitter-text) 3.1.0.
 ///
-/// A domain with no scheme, ie `example.com`, is a link where its ending is one
-/// X knows. None is known here, so it is counted as the less of the two, and a
-/// text found too long is too long.
+/// X makes a link of a domain whose ending it knows, and this knows none. One
+/// after a scheme is taken for a link, and one without, ie `example.com`, is
+/// counted as the less of the two, so a text is not refused for a sentence that
+/// lacks a space.
 pub(crate) struct WeighedText;
 
 /// A link at the start of a text.
@@ -121,9 +122,10 @@ impl FoundLink {
 		let length = text.len() - text.trim_start_matches(is_part).len();
 		let domain = text[..length].trim_end_matches('.');
 		let (names, ending) = domain.rsplit_once('.')?;
-		// words of another script may follow an ending with no space
+		// words of another script may follow an ending with no space, and are
+		// all of some endings
 		let ascii = ending
-			.find(|char: char| !char.is_ascii())
+			.find(|char: char| !char.is_ascii() || char == '_')
 			.filter(|ascii| *ascii > 0)
 			.unwrap_or(ending.len());
 		let ending = &ending[..ascii];
@@ -131,10 +133,12 @@ impl FoundLink {
 			&& (ending.starts_with("xn--")
 				|| ending.chars().all(char::is_alphabetic));
 		let has_names = names.split('.').all(|name| {
-			!name.is_empty() && !name.starts_with('-') && !name.ends_with('-')
-		});
+			!name.is_empty()
+				&& !name.starts_with(['-', '_'])
+				&& !name.ends_with(['-', '_'])
+		}) && !names.rsplit('.').next()?.contains('_');
 		let length = names.len() + 1 + ending.len();
-		let is_whole = !text[length..].starts_with(['@', '+', '-', '_']);
+		let is_whole = !text[length..].starts_with(['@', '+']);
 		(is_ending && has_names && is_whole).then_some(length)
 	}
 
@@ -220,12 +224,25 @@ mod test {
 			("https://é.com/", 23),
 			("https://例え.jp/x", 23),
 			("https://a_b.example.com/", 23),
+			("https://例え.みんな/x", 23),
+			("https://a.com_x", 25),
+			("https://a.com/(b", 25),
+			("https://a.com/((b))", 23),
+			("https://a.com?", 24),
+			("https://a.com:x", 25),
+			("https://a.com👍", 25),
 			("long-garden-name-here-and-more.com", 23),
 			// none
 			("xhttps://a.com", 14),
 			("@https://a.com", 14),
 			("https://localhost/a", 19),
 			("https://ann@a.com", 17),
+			("https://a.com@b", 15),
+			("https://a..com", 14),
+			("https://-a.com", 14),
+			("https://sub_.a.com", 18),
+			("https://1.2.3.4/x", 17),
+			("$https://a.com", 14),
 			("ann@example.com", 15),
 			("1.5 and e.g. this", 17),
 			("-a.com/xxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 36),

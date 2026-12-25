@@ -50,6 +50,8 @@ struct Service {
 	/// Whether it calls a long text as `openapi.json` does, rather than as the
 	/// guides do.
 	follows_reference: bool,
+	/// Whether it answers that a post was not removed.
+	keeps_posts: bool,
 	/// The scopes asked for by the calls so far.
 	scopes: BTreeSet<&'static str>,
 	/// How often it was asked who is signed in, which it bills.
@@ -236,6 +238,7 @@ impl XMock {
 			breaks_media: false,
 			longest_text: 280,
 			follows_reference: false,
+			keeps_posts: false,
 			scopes: default(),
 			users_read: 0,
 			made: 0,
@@ -315,8 +318,10 @@ impl Service {
 						"You are not permitted to perform this action",
 					));
 				}
-				self.posts.remove(index);
-				Self::json(&json!({"data": {"deleted": true}}))
+				if !self.keeps_posts {
+					self.posts.remove(index);
+				}
+				Self::json(&json!({"data": {"deleted": !self.keeps_posts}}))
 			}
 			(HttpMethod::Post, ["media", "upload", "initialize"]) => {
 				self.begin(body)
@@ -960,6 +965,14 @@ async fn removes_a_post() {
 		let err = social.remove(other.clone()).await.unwrap_err();
 		kind(&err).xpect_eq(ApiFailureKind::Forbidden);
 		is_there(&other).xpect_true();
+
+		state.service().keeps_posts = true;
+		social
+			.remove(posts[2].clone())
+			.await
+			.unwrap_err()
+			.to_string()
+			.xpect_contains("did not remove");
 		OK
 	})
 	.await;

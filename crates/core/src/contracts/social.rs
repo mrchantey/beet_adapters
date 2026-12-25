@@ -864,6 +864,25 @@ mod test {
 	use std::sync::Arc;
 	use std::sync::Mutex;
 
+	#[beet::test]
+	fn puts_a_link_after_the_text() {
+		let text = |text: &str, embed: Option<SocialEmbed>| {
+			SocialPost {
+				text: text.into(),
+				title: None,
+				embed,
+			}
+			.text_with_link()
+			.into_owned()
+		};
+		let link =
+			|| SocialEmbed::Link(Url::parse("https://example.com/a").unwrap());
+		text("Come along\n", None).xpect_eq("Come along\n");
+		text("Come along\n", Some(link()))
+			.xpect_eq("Come along\n\nhttps://example.com/a");
+		text(" ", Some(link())).xpect_eq("https://example.com/a");
+	}
+
 	/// An account writing down what it was asked.
 	#[derive(Clone)]
 	struct Account {
