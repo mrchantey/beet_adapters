@@ -38,6 +38,7 @@ pub use beet_adapters_eventbrite as eventbrite;
 	feature = "google_forms",
 	feature = "google_meet",
 	feature = "google_sheets",
+	feature = "google_tasks",
 	feature = "google_translate",
 	feature = "youtube"
 ))]
@@ -164,6 +165,7 @@ pub mod prelude {
 		feature = "google_forms",
 		feature = "google_meet",
 		feature = "google_sheets",
+		feature = "google_tasks",
 		feature = "google_translate",
 		feature = "youtube"
 	))]

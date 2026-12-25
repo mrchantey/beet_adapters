@@ -28,6 +28,8 @@ impl Plugin for GooglePlugin {
 		app.register_type::<GoogleMeet>();
 		#[cfg(feature = "google_sheets")]
 		app.register_type::<GoogleSheets>();
+		#[cfg(feature = "google_tasks")]
+		app.register_type::<GoogleTasks>();
 		#[cfg(feature = "google_translate")]
 		app.register_type::<GoogleTranslate>();
 		#[cfg(feature = "youtube")]
@@ -59,6 +61,8 @@ mod test {
 			include_str!("../examples/google_meet_meetings.bsx"),
 			#[cfg(feature = "google_sheets")]
 			include_str!("../examples/google_sheets_table.bsx"),
+			#[cfg(feature = "google_tasks")]
+			include_str!("../examples/google_tasks_tasks.bsx"),
 			#[cfg(feature = "google_translate")]
 			include_str!("../examples/google_translate_texts.bsx"),
 			#[cfg(feature = "youtube")]

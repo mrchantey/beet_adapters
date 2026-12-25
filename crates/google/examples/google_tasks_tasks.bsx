@@ -1,0 +1,31 @@
+<!--
+Google Tasks from the command line. In the `.env` beside this file, or the
+environment, put the secret of a client of the type `Desktop app` that you
+registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, and see your lists, what is still to do on your default one, and
+what has changed since you last asked:
+
+just cli --entry=crates/google/examples/google_tasks_tasks.bsx accounts/login office
+just cli --entry=crates/google/examples/google_tasks_tasks.bsx tasks/boards
+just cli --entry=crates/google/examples/google_tasks_tasks.bsx tasks/list/@default --open-only
+just cli --entry=crates/google/examples/google_tasks_tasks.bsx changes/poll
+
+What each command has done is kept beneath `target/google_tasks`.
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<ChangeRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<FsStore path="target/google_tasks" {(JsonTableStore, PackageTableStore)}>
+			<GoogleTasks account=$entity:office watch=["tasks"]
+				verbs=["tasks", "tasks/create", "tasks/set-done", "tasks/set-due", "google_tasks/move"]/>
+		</FsStore>
+	</Router>
+</CliServer>

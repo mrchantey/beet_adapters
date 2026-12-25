@@ -17,6 +17,7 @@ google_drive = []
 google_forms = []
 google_meet = []
 google_sheets = []
+google_tasks = []
 google_translate = []
 youtube = []
 
