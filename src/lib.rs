@@ -91,6 +91,8 @@ pub use beet_adapters_meta as meta;
 pub use beet_adapters_microsoft as microsoft;
 #[cfg(feature = "mindbody")]
 pub use beet_adapters_mindbody as mindbody;
+#[cfg(feature = "momence")]
+pub use beet_adapters_momence as momence;
 #[cfg(feature = "monday")]
 pub use beet_adapters_monday as monday;
 #[cfg(feature = "myob")]
@@ -243,6 +245,8 @@ pub mod prelude {
 	pub use crate::microsoft::prelude::*;
 	#[cfg(feature = "mindbody")]
 	pub use crate::mindbody::prelude::*;
+	#[cfg(feature = "momence")]
+	pub use crate::momence::prelude::*;
 	#[cfg(feature = "monday")]
 	pub use crate::monday::prelude::*;
 	#[cfg(feature = "myob")]

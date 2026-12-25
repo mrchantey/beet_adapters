@@ -39,6 +39,7 @@ beet_adapters_matrix = { path = "crates/matrix", version = "0.1.0" }
 beet_adapters_meta = { path = "crates/meta", version = "0.1.0" }
 beet_adapters_microsoft = { path = "crates/microsoft", version = "0.1.0" }
 beet_adapters_mindbody = { path = "crates/mindbody", version = "0.1.0" }
+beet_adapters_momence = { path = "crates/momence", version = "0.1.0" }
 beet_adapters_monday = { path = "crates/monday", version = "0.1.0" }
 beet_adapters_myob = { path = "crates/myob", version = "0.1.0" }
 beet_adapters_notion = { path = "crates/notion", version = "0.1.0" }
@@ -161,6 +162,7 @@ matrix = ["dep:beet_adapters_matrix"]
 messenger = ["dep:beet_adapters_meta", "beet_adapters_meta/messenger"]
 microsoft_teams = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/microsoft_teams"]
 mindbody = ["dep:beet_adapters_mindbody"]
+momence = ["dep:beet_adapters_momence"]
 monday = ["dep:beet_adapters_monday"]
 myob = ["dep:beet_adapters_myob"]
 notion = ["dep:beet_adapters_notion"]
@@ -255,6 +257,7 @@ beet_adapters_matrix = { workspace = true, optional = true }
 beet_adapters_meta = { workspace = true, optional = true }
 beet_adapters_microsoft = { workspace = true, optional = true }
 beet_adapters_mindbody = { workspace = true, optional = true }
+beet_adapters_momence = { workspace = true, optional = true }
 beet_adapters_monday = { workspace = true, optional = true }
 beet_adapters_myob = { workspace = true, optional = true }
 beet_adapters_notion = { workspace = true, optional = true }

@@ -1,0 +1,20 @@
+<!--
+The members of a studio on Momence as commands, and what they have left to book
+with. Store its client's secret and a login (`crates/momence/README.md`), then
+run it through this repo's binary:
+
+    just cli --entry=crates/momence/examples/members.bsx accounts/login studio
+    just cli --entry=crates/momence/examples/members.bsx contacts/list
+    just cli --entry=crates/momence/examples/members.bsx momence/passes --member=12
+
+It only reads. The client's secret is kept as `STUDIO_MOMENCE` in the secrets
+document beside this file, and the login as `STUDIO_STAFF`.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<MomenceAccount bx:ref="studio" name="studio" client_id="YOUR_CLIENT_ID" secret="STUDIO_MOMENCE" login="STUDIO_STAFF"/>
+	<Momence account=$entity:studio zone="Australia/Sydney" verbs=["contacts", "momence/passes"]/>
+</Router>
+</CliServer>

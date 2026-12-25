@@ -815,6 +815,7 @@ dependencies = [
  "beet_adapters_meta",
  "beet_adapters_microsoft",
  "beet_adapters_mindbody",
+ "beet_adapters_momence",
  "beet_adapters_monday",
  "beet_adapters_myob",
  "beet_adapters_notion",
@@ -1165,6 +1166,17 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_mindbody"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_momence"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",

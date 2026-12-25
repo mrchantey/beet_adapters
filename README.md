@@ -65,6 +65,7 @@ git clone https://github.com/mrchantey/beet_adapters
 | [`messenger`](https://github.com/mrchantey/beet_adapters/tree/main/crates/meta) | what people write to a Facebook Page on the `vendor-threads` contract, mocked |
 | [`microsoft_teams`](https://github.com/mrchantey/beet_adapters/tree/main/crates/microsoft) | the chats and channels of a person in Microsoft Teams on the `vendor-threads` contract, mocked |
 | [`mindbody`](https://github.com/mrchantey/beet_adapters/tree/main/crates/mindbody) | the appointments and classes of a business by Mindbody on the `bookings` and `appointments` contracts, mocked |
+| [`momence`](https://github.com/mrchantey/beet_adapters/tree/main/crates/momence) | the bookings and members of a studio by Momence on the `bookings` and `contacts` contracts, and its classes, check-ins and passes by verbs of its own, mocked |
 | [`monday`](https://github.com/mrchantey/beet_adapters/tree/main/crates/monday) | the boards of a monday.com account on the `tasks` contract, mocked |
 | [`myob`](https://github.com/mrchantey/beet_adapters/tree/main/crates/myob) | the books and contacts of a MYOB company file on the `accounting` and `contacts` contracts, mocked |
 | [`notion`](https://github.com/mrchantey/beet_adapters/tree/main/crates/notion) | the databases of a Notion workspace on the `table` and `tasks` contracts, mocked |
