@@ -61,6 +61,8 @@ None of what follows was looked for on the site, so some of it may be there.
 - A message is sent once, and one that does not then show in the thread answers `OutcomeUnknown`: look in the thread before sending it again. The same goes for an answer to a request.
 - It works in a tab of Airbnb's that is open where there is one. One whose message box holds a text, or any box the cursor is in, is left to whoever is writing, and another opened beside it. Nothing is sent where the thread's box already holds a text.
 - Where the site gives a message no id, two alike said by one person in the same minute are taken for one, and the second of two so sent answers `OutcomeUnknown`. A message that leaves its thread's row in the inbox as it was is not noticed until another follows.
+- Whose thread or booking a page is, is told by its address alone, looked at as it is read and before each press. A site whose address and content change at different moments could be read wrongly in between.
+- A tab in a text is typed as a space, since it would leave the box.
 - The end of a thread is taken for its beginning where nothing older shows for as long as `wait`.
 - A picture is asked for beside the browser, without the sign in, from the site's own address or a host `names.rs` lists.
 - `bookings/list` reads every reservation there is to find those of the days asked for, so it takes as long as there are pages.

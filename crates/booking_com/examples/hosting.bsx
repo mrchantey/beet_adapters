@@ -1,6 +1,6 @@
 <!--
-A host's guests and bookings on Booking.com as commands: who stays when, what each
-guest wrote, and a request answered. Sign in once in the window `inbox.bsx` opens
+A host's guests and bookings on Booking.com as commands: who stays when, and what each
+guest wrote. Sign in once in the window `inbox.bsx` opens
 (`crates/booking_com/README.md`), then run it through this repo's binary:
 
     just cli --entry=crates/booking_com/examples/hosting.bsx vendor-threads/list
@@ -9,7 +9,8 @@ guest wrote, and a request answered. Sign in once in the window `inbox.bsx` open
     just cli --entry=crates/booking_com/examples/hosting.bsx booking_com/thread-for/<booking id>
 
 The browser keeps the sign in under its profile, and no secret is stored here.
-`vendor-threads/send`, which writes to a guest, is left out.
+`vendor-threads/send`, which writes to a guest, is left out, as is
+`bookings/answer`, which takes a booking or turns it down.
 -->
 <CliServer {CallOnReady}>
 <Router {(RequestLogger, HelpHandler)}>
