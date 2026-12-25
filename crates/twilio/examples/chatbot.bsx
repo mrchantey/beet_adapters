@@ -22,7 +22,7 @@ the crate's README.
 <TwilioAccount bx:ref="shop" name="shop"
 	key="SKXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX" secret="SHOP_TWILIO"/>
 <FsStore path="target/twilio" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<Twilio account=$entity:shop watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

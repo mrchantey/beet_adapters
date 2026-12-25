@@ -12,7 +12,7 @@ this was not running is read when it next does.
 <ChangeServer {CallOnReady}>
 <WebDriverBrowser bx:ref="browser" profile="booking_com"/>
 <FsStore path="target/booking_com" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<BookingCom browser=$entity:browser watch=["posts"] {PostArrivals{answer:Nobody}}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

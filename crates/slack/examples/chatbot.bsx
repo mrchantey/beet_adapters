@@ -23,7 +23,7 @@ beside this entry).
 <Secrets/>
 <SlackAccount bx:ref="work" name="work" secret="SLACK_BOT_TOKEN" app_token="SLACK_APP_TOKEN"/>
 <FsStore path="target/slack" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<Slack account=$entity:work watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

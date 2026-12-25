@@ -21,7 +21,7 @@ from the launch's environment or the secrets document `<Secrets/>` loads
 <Secrets/>
 <DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
 <FsStore path="target/discord" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<Discord account=$entity:bot watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

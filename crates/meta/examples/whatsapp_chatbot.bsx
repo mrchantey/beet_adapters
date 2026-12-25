@@ -23,7 +23,7 @@ entry). The three ids are your own, in place of those here.
 <Secrets/>
 <MetaAccount bx:ref="garden" name="garden" secret="GARDEN_SYSTEM" app_id="188559381496048" app_secret="GARDEN_APP"/>
 <FsStore path="target/whatsapp" {(JsonTableStore, PackageTableStore)}>
-	<Router>
+	<Router {HelpHandler}>
 		<WhatsApp account=$entity:garden phone_number_id="106540352242922" business_account_id="102290129340398" watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
 			VendorThreadRoute,

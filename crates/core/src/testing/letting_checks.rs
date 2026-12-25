@@ -1,7 +1,11 @@
 //! [`LettingChecks`], what every adapter of a letting site is checked for.
 use super::*;
 use crate::prelude::*;
+use beet::exports::futures_lite::future;
 use beet::prelude::*;
+use std::sync::Arc;
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::Ordering;
 
 /// Checks an adapter of a letting site over its [`LettingMock`], in a headless
 /// browser whose driver is on the path.
@@ -79,11 +83,7 @@ impl LettingChecks {
 				}
 			};
 			let start = Instant::now();
-			beet::exports::futures_lite::future::try_zip(
-				provider.wait(cursor.clone()),
-				arrives,
-			)
-			.await?;
+			future::try_zip(provider.wait(cursor.clone()), arrives).await?;
 			start.elapsed().as_secs().xpect_less_than(20);
 			let changes = Self::changes(provider, &mut cursor).await?;
 			changes.len().xpect_eq(2);
@@ -383,6 +383,86 @@ impl LettingChecks {
 		.await
 	}
 
+	/// A runtime of changes asked for its help says what it takes and opens
+	/// nothing. A verb that needs a page opens one, as does the runtime once it
+	/// is started.
+	///
+	/// It wants no driver, its browser only counting what it is asked to open.
+	pub async fn help_opens_nothing(self) -> Result {
+		let mock = LettingMock::new((self.pages)(), self.install);
+		let tag = self.tag;
+		// in a store, as the examples have it
+		let scene = format!(
+			"<ChangeServer><Entity bx:ref=\"browser\" {{Name(\"browser\")}}/>\
+			 <Entity><Router {{HelpHandler}}>\
+			 <{tag} browser=$entity:browser site=\"https://house.example\" \
+			 wait=\"1s\" every=\"0s\" verbs=[\"vendor-threads\"] \
+			 watch=[\"posts\"]/>\
+			 </Router></Entity></ChangeServer>"
+		);
+		mock.transport()
+			.run(&scene, |scene| Self::counts_opened(scene))
+			.await
+	}
+
+	async fn counts_opened(scene: MockScene) -> Result {
+		// what the site's verbs and feed are made of has landed
+		scene.handle::<VendorThreads>().await?;
+		scene.feed("posts").await?;
+		let browser = CountedBrowser::default();
+		let opened = browser.0.clone();
+		let opened = || opened.load(Ordering::SeqCst);
+		let (server, router) = scene
+			.world()
+			.with(move |world: &mut World| -> Result<_> {
+				let named = world
+					.query::<(Entity, &Name)>()
+					.iter(world)
+					.find(|(_, name)| name.as_str() == "browser")
+					.map(|(entity, _)| entity)
+					.ok_or_else(|| bevyhow!("the scene has no browser"))?;
+				world.entity_mut(named).insert(Browser::new(browser));
+				let server = world
+					.query_filtered::<Entity, With<ChangeServer>>()
+					.single(world)?;
+				let router = world
+					.query_filtered::<Entity, With<Router>>()
+					.single(world)?;
+				(server, router).xok()
+			})
+			.await?;
+		let (server, router) =
+			(scene.world().entity(server), scene.world().entity(router));
+		let start = |args: &str| {
+			CallOnReady::call(server.clone(), Request::from_cli_str(args))
+		};
+		// 1. its help, which ends
+		start("--help").await?;
+		opened().xpect_eq(0);
+		router
+			.exchange_str(Request::from_cli_str("--help"))
+			.await
+			.xpect_contains("vendor-threads/list");
+		opened().xpect_eq(0);
+		// 2. a verb
+		router
+			.exchange(Request::get("vendor-threads/list"))
+			.await
+			.status()
+			.is_ok()
+			.xpect_false();
+		let by_verb = opened();
+		by_verb.xpect_greater_than(0);
+		// 3. the runtime itself, which goes on until it is stopped
+		let watches = async {
+			while opened() == by_verb {
+				time_ext::sleep_millis(10).await;
+			}
+			OK
+		};
+		future::or(watches, start("")).await
+	}
+
 	// ---- what the checks are made of ----
 
 	/// What comes past `cursor`, as text.
@@ -438,5 +518,28 @@ impl LettingChecks {
 			 )}}/></Router>"
 		);
 		transport.run(&scene, move |scene| test(scene, mock)).await
+	}
+}
+
+/// A browser that counts the tabs it is asked for and opens none.
+#[derive(Debug, Default, Clone)]
+struct CountedBrowser(Arc<AtomicU32>);
+
+impl BrowserProvider for CountedBrowser {
+	fn box_clone(&self) -> Box<dyn BrowserProvider> { Box::new(self.clone()) }
+	fn id(&self) -> SmolStr { "counted".into() }
+	fn describe(&self) -> String { "a browser that opens nothing".into() }
+	fn open(&self, url: &Url, _focus: bool) -> SendBoxedFuture<Result<TabId>> {
+		self.0.fetch_add(1, Ordering::SeqCst);
+		let url = url.clone();
+		Box::pin(async move { bevybail!("nothing is opened, {url} included") })
+	}
+	fn close(&self, _tab: &TabId) -> SendBoxedFuture<Result> {
+		Box::pin(async { OK })
+	}
+	fn changes(&self) -> SendBoxedFuture<Result<TabChanges>> {
+		let none: TabChanges =
+			Box::pin(beet::exports::futures_lite::stream::pending());
+		Box::pin(async move { none.xok() })
 	}
 }
