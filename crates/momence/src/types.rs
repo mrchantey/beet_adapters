@@ -292,14 +292,17 @@ impl WireReservation {
 		}
 	}
 
-	/// The price of the whole, however many share it.
+	/// The price of the whole, however many share it, `None` in a currency no
+	/// code here names, no page saying how one is written.
 	fn total(&self) -> Result<Option<Money>> {
 		let (Some(price), Some(currency)) =
-			(self.price_in_currency, said(self.currency.clone()))
+			(self.price_in_currency, &self.currency)
 		else {
 			return None.xok();
 		};
-		let currency = Currency::parse(&currency.to_uppercase())?;
+		let Ok(currency) = Currency::parse(currency.trim()) else {
+			return None.xok();
+		};
 		let places = currency.decimal_digits() as usize;
 		Money::parse_decimal(&format!("{price:.places$}"), currency)?
 			.xsome()

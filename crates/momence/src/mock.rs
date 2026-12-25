@@ -3,7 +3,6 @@
 //! Written from Momence's own
 //! [reference](https://api.docs.momence.com/reference), a parameter or a field
 //! it does not have being refused.
-use crate::hook::*;
 use crate::prelude::*;
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
@@ -131,7 +130,7 @@ impl MockMomence {
 			"payload": payload,
 		});
 		Request::post("https://example.com/changes/hook/momence")
-			.with_header_raw(MomenceHook::HEADER, secret)
+			.with_header_raw("x-webhook-secret", secret)
 			.with_header_raw("x-webhook-reqeuest-id", "mock-delivery")
 			.with_header_raw("content-type", "application/json")
 			.with_body(json!({ "payload": said.to_string() }).to_string())
@@ -1397,16 +1396,34 @@ mod test {
 			studio.studio().held_class(CLASS).unwrap()["isCancelled"] =
 				json!(true);
 			status(ada).await?.xpect_eq(BookingStatus::Canceled);
+			// one asked twice, the first reply lost, which is refused again
+			scene.mock.fail_after(2, MockFault::LoseReply);
+			bookings
+				.cancel(place(CLASS + 1, 9_101), Cancellation {
+					reason: default(),
+					notice: None,
+				})
+				.await?;
 			// 2. an appointment
 			let cy = appointment(CY, SHARED);
 			status(cy.clone()).await?.xpect_eq(BookingStatus::Started);
 			status(appointment(BO, SHARED))
 				.await?
 				.xpect_eq(BookingStatus::Canceled);
-			// who left and came back
+			// who left and came back, in a list as by itself
 			status(appointment(ADA, SHARED))
 				.await?
 				.xpect_eq(BookingStatus::Confirmed);
+			let mut page = None;
+			let listed = loop {
+				let found = bookings.list(days(), page).await?;
+				let ada = appointment(ADA, SHARED);
+				match found.items.into_iter().find(|held| held.id == ada) {
+					Some(found) => break found,
+					None => page = Some(found.next.unwrap()),
+				}
+			};
+			listed.status.xpect_eq(BookingStatus::Confirmed);
 			status(appointment(ADA, CALLED_OFF))
 				.await?
 				.xpect_eq(BookingStatus::Canceled);
@@ -1426,7 +1443,9 @@ mod test {
 	/// alone, and what it costs only where that says in what.
 	#[beet::test]
 	async fn reads_an_appointment() {
-		with_scene(&default(), r#"verbs=["bookings"]"#, async |scene| {
+		let mock = MockMomence::default();
+		let studio = mock.clone();
+		with_scene(&mock, r#"verbs=["bookings"]"#, async move |scene| {
 			let bookings = scene.handle::<Bookings>().await?;
 			let held = bookings.get(appointment(ADA, LATE)).await?.unwrap();
 			held.guest.email.xpect_eq(text("ada@example.com"));
@@ -1450,6 +1469,10 @@ mod test {
 			with.xpect_eq(vec![PractitionerId::parse("23")?]);
 			let bare = bookings.get(appointment(ADA, 1)).await?.unwrap();
 			bare.total.xpect_none();
+			// nor one written no way known here, which fails nothing else
+			studio.studio().appointment(1)["currency"] = json!("$");
+			let odd = bookings.get(appointment(ADA, 1)).await?.unwrap();
+			odd.total.xpect_none();
 			// a class of the same number is another service
 			let class = bookings.get(place(CLASS, PLACES[0])).await?.unwrap();
 			let Reserved::Appointment { service, .. } = class.reserved else {
@@ -1535,6 +1558,9 @@ mod test {
 				})
 				.await?;
 			(classes.len() as i64).xpect_eq(CLASSES + 1 + MORE);
+			classes
+				.is_sorted_by_key(|class| class.span.start.at)
+				.xpect_true();
 			let mut at = client
 				.places(FAR_CLASS)
 				.await?
