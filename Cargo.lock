@@ -784,6 +784,7 @@ name = "beet_adapters"
 version = "0.1.0"
 dependencies = [
  "beet",
+ "beet_adapters_airbnb",
  "beet_adapters_airtable",
  "beet_adapters_asana",
  "beet_adapters_caldav",
@@ -840,6 +841,14 @@ dependencies = [
  "beet_adapters_wordpress",
  "beet_adapters_xero",
  "beet_adapters_zoom",
+]
+
+[[package]]
+name = "beet_adapters_airbnb"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
 ]
 
 [[package]]

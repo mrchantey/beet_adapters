@@ -9,6 +9,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 beet_adapters_core = { path = "crates/core", version = "0.1.0" }
+beet_adapters_airbnb = { path = "crates/airbnb", version = "0.1.0" }
 beet_adapters_airtable = { path = "crates/airtable", version = "0.1.0" }
 beet_adapters_asana = { path = "crates/asana", version = "0.1.0" }
 beet_adapters_caldav = { path = "crates/caldav", version = "0.1.0" }
@@ -111,6 +112,7 @@ license.workspace = true
 # An adapter is a feature named for its product, never its company.
 [features]
 default = []
+airbnb = ["dep:beet_adapters_airbnb"]
 airtable = ["dep:beet_adapters_airtable"]
 asana = ["dep:beet_adapters_asana"]
 caldav = ["dep:beet_adapters_caldav"]
@@ -200,6 +202,8 @@ cli = [
 	"beet/template",
 	# `<Secrets/>`: an adapter's tokens and keys
 	"beet/vault",
+	# `<WebDriverBrowser/>`: the browser a site is worked in
+	"beet/webdriver",
 	# a store in a directory, ie the thread store of
 	# `crates/discord/examples/chatbot.bsx`
 	"beet/fs",
@@ -211,6 +215,7 @@ deploy = ["cli", "beet/deploy", "beet/lightsail_block"]
 [dependencies]
 beet = { workspace = true }
 beet_adapters_core = { workspace = true }
+beet_adapters_airbnb = { workspace = true, optional = true }
 beet_adapters_airtable = { workspace = true, optional = true }
 beet_adapters_asana = { workspace = true, optional = true }
 beet_adapters_caldav = { workspace = true, optional = true }

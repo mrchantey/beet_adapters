@@ -1,0 +1,24 @@
+<!--
+A host's inbox on Airbnb kept as posts, answered by nobody: what each guest
+writes becomes a post of a thread kept here. Run it through this repo's binary:
+
+    just cli --entry=crates/airbnb/examples/inbox.bsx
+
+`watch=["posts"]` keeps the inbox open in the browser and tells of what comes,
+and `{PostArrivals{answer:Nobody}}` keeps it without waking any agent. The
+threads and the feed's place are kept under `target/airbnb`, so what came while
+this was not running is read when it next does.
+-->
+<ChangeServer {CallOnReady}>
+<WebDriverBrowser bx:ref="browser" profile="airbnb"/>
+<FsStore path="target/airbnb" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<Airbnb browser=$entity:browser watch=["posts"] {PostArrivals{answer:Nobody}}/>
+		<Route path="changes/posts/:product/:account/:thread" {(
+			VendorThreadRoute,
+			MountThreadStore{path:"threads/{product}/{account}/{thread}"},
+			HoldThread{source:Document("templates/VendorThread.bsx")}
+		)}/>
+	</Router>
+</FsStore>
+</ChangeServer>

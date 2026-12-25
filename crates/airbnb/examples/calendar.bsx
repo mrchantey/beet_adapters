@@ -1,0 +1,28 @@
+<!--
+The nights a place is taken on Airbnb, and a calendar for Airbnb to read of those
+taken anywhere else. It needs no browser, since a listing exports the one and
+imports the other. Serve it through this repo's binary, where Airbnb can reach it:
+
+    just cli --entry=crates/airbnb/examples/calendar.bsx
+
+Three secrets, each read from the launch's environment or the secrets document
+beside this file:
+
+- `BOATHOUSE_CALENDAR`, the address the listing exports
+- `HARBOUR_CALENDAR`, the address another place exports for the same house
+- `BOATHOUSE_FEED`, 16 letters or more of your own
+
+What the listing is to import is then `/feeds/airbnb/<BOATHOUSE_FEED>.ics` at
+this server's address.
+-->
+<HttpServer {CallOnReady}>
+<Secrets/>
+<FsStore path="target/airbnb" {(JsonTableStore, PackageTableStore)}>
+	<Router>
+		<ServeBusyFeed subscriber="airbnb" secret="BOATHOUSE_FEED" grace="3h">
+			<Route path="airbnb"><IcsFeed place="airbnb" url="BOATHOUSE_CALENDAR" zone="Australia/Sydney"/></Route>
+			<Route path="harbour"><IcsFeed place="harbour-stays" url="HARBOUR_CALENDAR" zone="Australia/Sydney"/></Route>
+		</ServeBusyFeed>
+	</Router>
+</FsStore>
+</HttpServer>
