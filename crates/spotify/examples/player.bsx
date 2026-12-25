@@ -1,0 +1,31 @@
+<!--
+What one person is hearing on Spotify as commands: what is playing and where,
+playing something else, and each track as it is heard. Put the client id of your
+own app below (`crates/spotify/README.md`), then run it through this repo's
+binary:
+
+    just cli --entry=crates/spotify/examples/player.bsx accounts/login home
+    just cli --entry=crates/spotify/examples/player.bsx spotify/playing
+    just cli --entry=crates/spotify/examples/player.bsx spotify/search --query="moonlight sonata" --kind=album
+    just cli --entry=crates/spotify/examples/player.bsx spotify/play --item=spotify:album:AlbumId
+    just cli --entry=crates/spotify/examples/player.bsx changes/poll
+
+`VerbRules` refuses every call of an agent's, since Spotify's terms let no AI
+model take in what it answers. A person's own calls are held to none.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<ChangeRoutes/>
+	<SpotifyAccount bx:ref="home" name="home" client_id="AppClientId" secret="HOME_SPOTIFY"/>
+	<FsStore path="target/spotify" {(JsonTableStore, PackageTableStore)}>
+		<Spotify
+			account=$entity:home
+			verbs=["spotify", "spotify/play", "spotify/pause", "spotify/next", "spotify/previous", "spotify/volume", "spotify/enqueue"]
+			watch=["history"]
+			{VerbRules{read: Refuse, write: Refuse, shared: Refuse}}
+		/>
+	</FsStore>
+</Router>
+</CliServer>

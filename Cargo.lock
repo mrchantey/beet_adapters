@@ -818,6 +818,7 @@ dependencies = [
  "beet_adapters_salesforce",
  "beet_adapters_shopify",
  "beet_adapters_slack",
+ "beet_adapters_spotify",
  "beet_adapters_square",
  "beet_adapters_squarespace",
  "beet_adapters_stripe",
@@ -1191,6 +1192,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_slack"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_spotify"
 version = "0.1.0"
 dependencies = [
  "beet",

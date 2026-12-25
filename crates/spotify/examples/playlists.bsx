@@ -1,0 +1,26 @@
+<!--
+One person's playlists on Spotify as commands: what they have, what is in one,
+and making and filling another. Put the client id of your own app below
+(`crates/spotify/README.md`), then run it through this repo's binary:
+
+    just cli --entry=crates/spotify/examples/playlists.bsx accounts/login home
+    just cli --entry=crates/spotify/examples/playlists.bsx spotify/playlists
+    just cli --entry=crates/spotify/examples/playlists.bsx spotify/create-playlist --name="Road trip" --token=road-trip
+
+What each playlist was made with is kept beneath `target/spotify`, so the last
+asked for again answers the same one.
+-->
+<CliServer {CallOnReady}>
+<Router {(RequestLogger, HelpHandler)}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<SpotifyAccount bx:ref="home" name="home" client_id="AppClientId" secret="HOME_SPOTIFY"/>
+	<FsStore path="target/spotify" {(JsonTableStore, PackageTableStore)}>
+		<Spotify
+			account=$entity:home
+			verbs=["spotify", "spotify/create-playlist", "spotify/update-playlist", "spotify/add-to-playlist", "spotify/remove-from-playlist", "spotify/move-in-playlist"]
+			{VerbRules{read: Refuse, write: Refuse, shared: Refuse}}
+		/>
+	</FsStore>
+</Router>
+</CliServer>

@@ -42,6 +42,7 @@ beet_adapters_raisely = { path = "crates/raisely", version = "0.1.0" }
 beet_adapters_salesforce = { path = "crates/salesforce", version = "0.1.0" }
 beet_adapters_shopify = { path = "crates/shopify", version = "0.1.0" }
 beet_adapters_slack = { path = "crates/slack", version = "0.1.0" }
+beet_adapters_spotify = { path = "crates/spotify", version = "0.1.0" }
 beet_adapters_square = { path = "crates/square", version = "0.1.0" }
 beet_adapters_squarespace = { path = "crates/squarespace", version = "0.1.0" }
 beet_adapters_stripe = { path = "crates/stripe", version = "0.1.0" }
@@ -153,6 +154,7 @@ raisely = ["dep:beet_adapters_raisely"]
 salesforce = ["dep:beet_adapters_salesforce"]
 shopify = ["dep:beet_adapters_shopify"]
 slack = ["dep:beet_adapters_slack"]
+spotify = ["dep:beet_adapters_spotify"]
 square = ["dep:beet_adapters_square"]
 squarespace = ["dep:beet_adapters_squarespace"]
 stripe = ["dep:beet_adapters_stripe"]
@@ -231,6 +233,7 @@ beet_adapters_raisely = { workspace = true, optional = true }
 beet_adapters_salesforce = { workspace = true, optional = true }
 beet_adapters_shopify = { workspace = true, optional = true }
 beet_adapters_slack = { workspace = true, optional = true }
+beet_adapters_spotify = { workspace = true, optional = true }
 beet_adapters_square = { workspace = true, optional = true }
 beet_adapters_squarespace = { workspace = true, optional = true }
 beet_adapters_stripe = { workspace = true, optional = true }
