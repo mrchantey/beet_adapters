@@ -252,6 +252,28 @@ async fn feeds_its_changes() {
 	}
 }
 
+/// A shop closed or unpaid is watched no more.
+#[beet::test]
+async fn ends_with_the_shop() {
+	transport(&MockShopify::default())
+		.run(&scene(r#"watch=["orders"]"#), async move |scene| {
+			let feed = scene.feed("orders").await?;
+			feed.pass().await?;
+			let refuse = |refusal| {
+				scene.mock.fail_next(MockFault::Refuse(refusal));
+			};
+			refuse(MockRefusal::Forbidden);
+			let err = feed.pass().await.unwrap_err();
+			WatchEnded::is(&err).xpect_true();
+			// a token that lapsed is traded for another
+			refuse(MockRefusal::LapsedToken);
+			feed.pass().await?;
+			OK
+		})
+		.await
+		.unwrap();
+}
+
 /// An authorization and what was taken of it are one payment, and each says
 /// what truly changed hands.
 #[beet::test]

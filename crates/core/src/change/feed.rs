@@ -9,6 +9,7 @@ use beet::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::MutexGuard;
 use std::sync::PoisonError;
 use std::sync::Weak;
 
@@ -204,6 +205,22 @@ impl ChangeFeed {
 		self.pass().await
 	}
 
+	/// Go on with whatever its vendor had [ended](WatchEnded), for whoever has
+	/// settled why.
+	pub fn resume(&self) { self.shared.ends().clear(); }
+
+	/// Why its vendor is asked no more for some of it, `None` while it all goes
+	/// on.
+	pub fn ended(&self) -> Option<String> {
+		self.shared
+			.ends()
+			.iter()
+			.filter(|end| !end.stood.is_closed())
+			.map(|end| end.why.clone())
+			.collect::<Vec<_>>()
+			.xmap(|ends| (!ends.is_empty()).then(|| ends.join("; ")))
+	}
+
 	fn cannot_list(&self, tried: &'static str) -> BevyError {
 		Unsupported {
 			product: self.product(),
@@ -289,6 +306,22 @@ impl ChangeFeed {
 		self.provider().is_some_and(|provider| {
 			provider.lacks(ChangeAbility::PollsBesideHook).is_some()
 		})
+	}
+
+	/// Tell of `err`, by which its vendor is to be asked no more to `what`, ie
+	/// `poll`, and answer once it is [resumed](Self::resume).
+	pub(super) async fn end(&self, what: &str, err: &BevyError) {
+		error!(
+			"no longer asked to {what} {self:?}: {err}. Once that is settled, \
+			 ask this runtime for `changes/poll`, or start it again"
+		);
+		let (stood, resumed) = async_channel::bounded::<()>(1);
+		self.shared.ends().push(FeedEnd {
+			why: format!("no longer asked to {what} it: {err}"),
+			stood,
+		});
+		// nothing is ever sent: it closes as the end is let go of
+		resumed.recv().await.ok();
 	}
 
 	/// Answers once something has landed.
@@ -382,9 +415,20 @@ struct FeedShared {
 	rows: RwLock<Option<FeedRows>>,
 	woken: FeedSignal,
 	landed: FeedSignal,
+	ends: Mutex<Vec<FeedEnd>>,
+}
+
+/// What a vendor is asked no more, for as long as it is kept.
+struct FeedEnd {
+	why: String,
+	/// Closed where whoever waited for it is gone.
+	stood: async_channel::Sender<()>,
 }
 
 impl FeedShared {
+	fn ends(&self) -> MutexGuard<'_, Vec<FeedEnd>> {
+		self.ends.lock().unwrap_or_else(PoisonError::into_inner)
+	}
 	fn rows(&self) -> Option<FeedRows> {
 		self.rows
 			.read()
@@ -641,6 +685,9 @@ pub(super) mod test {
 		/// Fails the next acknowledgement.
 		pub stop: bool,
 		pub yields_to_hook: bool,
+		/// The status every poll is refused with.
+		pub refuses: Option<u16>,
+		pub polled: u32,
 		/// Of several feeds, which this is.
 		pub scope: Option<SmolStr>,
 	}
@@ -696,10 +743,26 @@ pub(super) mod test {
 			})
 		}
 		fn poll(&self, cursor: ChangeCursor) -> Reply<ChangePoll> {
-			let poll = self
-				.with(|script| script.polls.pop_front())
-				.unwrap_or_else(|| ChangePoll::last(Vec::new(), cursor));
-			Box::pin(async move { poll.xok() })
+			let poll = self.with(|script| {
+				script.polled += 1;
+				match script.refuses {
+					Some(status) => Err(ApiError {
+						product: "shop".into(),
+						action: "list orders".into(),
+						failure: ApiFailure {
+							status,
+							..default()
+						},
+					}
+					.into()),
+					None => script
+						.polls
+						.pop_front()
+						.unwrap_or_else(|| ChangePoll::last(default(), cursor))
+						.xok(),
+				}
+			});
+			Box::pin(async move { poll })
 		}
 		fn list(&self, _: Option<PageCursor>) -> Reply<Paged<SmolStr>> {
 			let present = self.with(|script| script.present.clone());

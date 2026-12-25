@@ -36,6 +36,16 @@ impl NotionReader {
 	}
 }
 
+impl NotionReader {
+	/// Whether `failure` is of a connection
+	/// [blocked](https://developers.notion.com/reference/request-limits), and
+	/// not of one that asked too often, whose code is the same.
+	pub(crate) fn is_blocked(failure: &ApiFailure) -> bool {
+		failure.code == "rate_limited"
+			&& failure.kind == ApiFailureKind::Forbidden
+	}
+}
+
 impl ReplyReader for NotionReader {
 	fn read(
 		&self,

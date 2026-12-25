@@ -482,7 +482,12 @@ impl GatewayConnection<'_> {
 			}
 			_ => "",
 		};
-		bevyhow!("the gateway closed with {code} {reason}{why}")
+		let closed = format!("the gateway closed with {code} {reason}{why}");
+		match action {
+			// one Discord says not to reconnect after
+			CloseAction::Fatal => WatchEnded(closed).into(),
+			_ => bevyhow!("{closed}"),
+		}
 	}
 }
 
@@ -785,15 +790,17 @@ mod test {
 		.await;
 	}
 
-	/// A close that ends the session says what to do, and never the token.
+	/// A close that ends the session says what to do, and never the token, and
+	/// one not to be reconnected after ends the watch.
 	#[beet::test]
 	async fn a_refusal_is_explained() {
 		run(crate::mock::SCENE, default(), async |setup| {
-			for (code, why) in [
-				(4_004, "token was refused"),
-				(4_014, "message content intent"),
+			for (code, why, is_final) in [
+				(4_004, "token was refused", true),
+				(4_014, "message content intent", true),
+				(4_000, "closed with 4000", false),
 			] {
-				setup
+				let closed = setup
 					.hold(async |peer| {
 						peer.hello(45_000).await;
 						peer.heard().await;
@@ -801,7 +808,9 @@ mod test {
 						peer.close(code).await;
 					})
 					.await
-					.unwrap_err()
+					.unwrap_err();
+				WatchEnded::is(&closed).xpect_eq(is_final);
+				closed
 					.to_string()
 					.xpect_contains(why)
 					.contains(MockTransport::CREDENTIAL)

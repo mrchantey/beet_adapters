@@ -8,7 +8,7 @@ use beet::prelude::*;
 /// - `changes/state`, where each feed and hook stands
 /// - `changes/failed`, what nobody could handle, and `changes/retry <id>`
 /// - `changes/poll`, once for every feed, for a schedule to ask in place of a
-///   [`ChangeServer`]
+///   [`ChangeServer`], and for whoever has settled what [ended](WatchEnded) one
 /// - `changes/resync --feed`, everything present told of again
 /// - `changes/register --url` and `changes/unregister`, of webhooks
 /// - `changes/hook/<product>`, where a vendor posts
@@ -55,7 +55,8 @@ pub struct ChangeFeedReport {
 	/// Its key, as `changes/resync` takes it, else what it is of.
 	pub feed: SmolStr,
 	pub state: Option<ChangeFeedState>,
-	/// Any failure, ie its account being signed out.
+	/// Any failure, ie its account being signed out, or why its vendor is
+	/// asked no more.
 	pub error: Option<String>,
 }
 
@@ -124,7 +125,10 @@ pub async fn ChangesState(
 	let watched = Watched::beside(&cx.caller).await?;
 	let mut feeds = Vec::new();
 	for watched in &watched.feeds {
-		feeds.push(ChangeFeedReport::new(&watched.feed, OK).await);
+		let ended = watched.feed.ended().map(|why| bevyhow!("{why}"));
+		feeds.push(
+			ChangeFeedReport::new(&watched.feed, ended.map_or(OK, Err)).await,
+		);
 	}
 	watched.report(feeds).await
 }
@@ -145,7 +149,8 @@ pub async fn ChangesFailed(
 
 /// Poll every feed once and send what landed, answering when all of it is.
 ///
-/// One feed failing stops no other, and is an error once they are done.
+/// One feed failing stops no other, and is an error once they are done. One
+/// answered goes on, whatever had [ended](WatchEnded) it.
 #[action(route)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
@@ -161,6 +166,9 @@ pub async fn ChangesPoll(
 	let feeds =
 		async_ext::join_all(watched.feeds.iter().map(|watched| async move {
 			let passed = watched.feed.pass().await;
+			if passed.is_ok() {
+				watched.feed.resume();
+			}
 			// what landed before is sent whatever the poll came to
 			let sent = watched.feed.dispatch(&watched.router).await;
 			ChangeFeedReport::new(&watched.feed, passed.and(sent)).await
@@ -345,6 +353,49 @@ mod test {
 			.await
 			.is_empty()
 			.xpect_true();
+	}
+
+	/// What a vendor ended is told, until a poll by hand is answered.
+	#[beet::test]
+	async fn tells_what_ended() {
+		let script = ScriptedFeed::default();
+		let (mut world, router) = scene(&script);
+		let feed = world.query::<&ChangeFeed>().single(&world).unwrap().clone();
+		let ended = {
+			let feed = feed.clone();
+			async_ext::spawn_local(async move {
+				feed.end("poll", &WatchEnded("unpaid".into()).into()).await;
+			})
+		};
+		while feed.ended().is_none() {
+			time_ext::sleep_millis(1).await;
+		}
+		let state =
+			ask::<ChangesReport>(&mut world, router, "changes/state").await;
+		state.feeds[0]
+			.error
+			.as_ref()
+			.unwrap()
+			.xpect_contains("unpaid");
+		// a poll refused leaves it so
+		script.with(|script| script.refuses = Some(402));
+		world
+			.entity_mut(router)
+			.exchange(Request::get("changes/poll"))
+			.await
+			.into_result()
+			.await
+			.xpect_err();
+		feed.ended().xpect_some();
+		script.with(|script| script.refuses = None);
+		ask::<ChangesReport>(&mut world, router, "changes/poll").await;
+		ended.await;
+		ask::<ChangesReport>(&mut world, router, "changes/state")
+			.await
+			.feeds[0]
+			.error
+			.as_ref()
+			.xpect_none();
 	}
 
 	#[beet::test]

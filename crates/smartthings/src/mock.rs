@@ -744,6 +744,28 @@ async fn its_feed_conforms() {
 	.await;
 }
 
+/// A plan that ran out ends the watch, and a home out of reach does not.
+#[beet::test(timeout_ms = 30_000)]
+async fn its_feed_ends_with_the_plan() {
+	with_scene(&SmartThingsMock::new(), FOLLOWS, |scene| async move {
+		let feed = scene.feed("things").await?;
+		feed.pass().await?;
+		scene
+			.mock
+			.fail_next(MockFault::Refuse(MockRefusal::QuotaSpent));
+		let err = feed.pass().await.unwrap_err();
+		WatchEnded::is(&err).xpect_true();
+		err.to_string().xpect_contains("Payment required");
+		scene
+			.mock
+			.fail_next(MockFault::Refuse(MockRefusal::LapsedToken));
+		let err = feed.pass().await.unwrap_err();
+		WatchEnded::is(&err).xpect_false();
+		OK
+	})
+	.await;
+}
+
 /// The home's things alone, from every page of them.
 #[beet::test]
 async fn lists_what_is_there() {

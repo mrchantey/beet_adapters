@@ -140,9 +140,13 @@ impl SlackSocket {
 				}
 			};
 			match (frame.kind.as_str(), frame.reason.as_deref()) {
-				("disconnect", Some("link_disabled")) => bevybail!(
-					"Socket Mode is off: turn it on in the app's settings"
-				),
+				("disconnect", Some("link_disabled")) => {
+					return Err(WatchEnded(
+						"Socket Mode is off: turn it on in the app's settings"
+							.into(),
+					)
+					.into());
+				}
 				// every few hours, and about to close
 				("disconnect", _) => return OK,
 				_ => {
@@ -536,7 +540,7 @@ mod test {
 	#[beet::test]
 	async fn a_refusal_is_explained() {
 		run(async |setup| {
-			setup
+			let closed = setup
 				.hold(async |peer| {
 					peer.send(json!({
 						"type": "disconnect",
@@ -545,9 +549,9 @@ mod test {
 					.await;
 				})
 				.await
-				.unwrap_err()
-				.to_string()
-				.xpect_contains("Socket Mode is off");
+				.unwrap_err();
+			WatchEnded::is(&closed).xpect_true();
+			closed.to_string().xpect_contains("Socket Mode is off");
 			OK
 		})
 		.await;

@@ -84,7 +84,7 @@ A command that failed among others that did not is told as one whose outcome is 
 <SmartThings account=$entity:samsung watch=["things"] follow=["b9af18af-55c8-4441-83e2-bfe6021235c4"] attributes=["contactSensor.contact"]/>
 ```
 
-It asks every five minutes, or as `every` says. Served, an app holds SmartThings' [event stream](https://developer.smartthings.com/docs/service-integrations/sse-subscriptions) open too, and asks as soon as something is told there. The stream is part of a plan. Without one it is refused, and only the asking is left.
+It asks every five minutes, or as `every` says. Served, an app holds SmartThings' [event stream](https://developer.smartthings.com/docs/service-integrations/sse-subscriptions) open too, and asks as soon as something is told there. The stream is part of a plan. Without one it is refused, tried no more, and only the asking is left.
 
 - An attribute told again as it was is a change too, so a button pressed twice is two. That SmartThings dates it anew then is assumed. A plug that tells its power every few seconds is as many, so name what you want in `attributes`.
 - What is told twice between two looks is told once, as it was last: a door opened and shut within a second may be told as shut alone.
@@ -102,7 +102,7 @@ It asks every five minutes, or as `every` says. Served, an app holds SmartThings
 ## What it does not promise
 
 - How often each request may be made is by its kind, and SmartThings' pages disagree on the numbers and on whether its header counts seconds or milliseconds. A request refused for it is sent again no sooner than SmartThings names, or answered with that time. A watch asks again by its own pause.
-- A month's calls spent, or a plan lapsed, is one refusal, `402`, and the request is not sent again. A watch goes on asking, ever more slowly, up to every quarter of an hour, which SmartThings asks an app not to do: stop it until the plan is mended.
+- A month's calls spent, or a plan lapsed, is one refusal, `402`. It ends the watch, as SmartThings asks, and `changes/state` says so. Once the plan is mended, ask the runtime for `changes/poll`, or start it again.
 - SmartThings lets an app have [two event streams at once, and a token one](https://developer.smartthings.com/docs/service-integrations/sse-subscriptions), so of an app's installations no more than two are told of things as they happen.
 - The stream repeats its welcome `periodically`. One silent for half an hour is taken for gone, which is assumed.
 - That an app may read which home it was let into without a scope of its own is assumed, from the page that says to ask for it so.

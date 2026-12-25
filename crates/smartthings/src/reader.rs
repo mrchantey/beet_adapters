@@ -91,8 +91,7 @@ impl ReplyReader for SmartThingsReader {
 		}
 		failure.code = error.code;
 		match status.as_u16() {
-			// a plan that lapsed or whose month is spent, this request never
-			// sent again
+			// a plan that lapsed or whose month is spent, which ends a watch
 			402 => {
 				failure.kind = ApiFailureKind::QuotaSpent;
 				failure.message = format!(

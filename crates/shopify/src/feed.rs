@@ -95,7 +95,15 @@ impl ShopifyClient {
 			interval: Self::INTERVAL,
 			overlap: ModifiedFeed::<()>::OVERLAP,
 			ask: move |since, page| {
-				Box::pin(ask(this.clone(), since, page)) as Reply<_>
+				let asked = ask(this.clone(), since, page);
+				Box::pin(async move {
+					asked.await.map_err(|err| {
+						// closed or unpaid, as its `402` says too
+						WatchEnded::by(err, |failure| {
+							failure.code == ShopifyReader::INACTIVE
+						})
+					})
+				}) as Reply<_>
 			},
 			lists_all,
 		}

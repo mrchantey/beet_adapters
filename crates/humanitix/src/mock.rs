@@ -758,6 +758,27 @@ mod test {
 		}
 	}
 
+	/// An account Humanitix disabled is watched no more.
+	#[beet::test]
+	async fn ends_with_the_account() {
+		transport(&MockHumanitix::default())
+			.run(&scene(r#"watch=["orders"]"#), async |scene| {
+				let feed = scene.feed("orders").await?;
+				feed.pass().await?;
+				for refusal in
+					[MockRefusal::Forbidden, MockRefusal::LapsedToken]
+				{
+					scene.mock.fail_next(MockFault::Refuse(refusal));
+					let err = feed.pass().await.unwrap_err();
+					WatchEnded::is(&err)
+						.xpect_eq(refusal == MockRefusal::Forbidden);
+				}
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
 	/// A body of a kind with an order, and one of a ticket scanned.
 	fn sold(office: &MockBoxOffice) -> Json {
 		json!({

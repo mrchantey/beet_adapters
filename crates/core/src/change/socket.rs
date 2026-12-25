@@ -11,7 +11,8 @@ use std::sync::Arc;
 pub trait ChangeSocket: ProductProvider {
 	fn resource(&self) -> SmolStr;
 	/// Land what arrives until the connection closes. Reopened by `Backoff`,
-	/// the feed polled once each time to fill the gap.
+	/// the feed polled once each time to fill the gap, until it answers a
+	/// [`WatchEnded`].
 	fn run(&self, feed: ChangeFeed) -> Reply;
 }
 

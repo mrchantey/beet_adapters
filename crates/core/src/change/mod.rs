@@ -22,6 +22,7 @@
 //!   tells no time.
 //! - [`ChangeSocket`] and [`ChangeHook`] are a resource sent.
 //! - [`ChangeFeed`] lands all three, and sends what landed.
+//! - [`WatchEnded`] is a vendor's answer that asking again cannot help.
 //! - [`ChangeServer`] runs every feed beneath it, and [`ChangeRoutes`] does so
 //!   when asked.
 //!
@@ -46,6 +47,7 @@ mod second_cursor;
 mod server;
 mod snapshot_feed;
 mod socket;
+mod watch_ended;
 mod watched;
 
 pub use arrival::*;
@@ -62,3 +64,4 @@ pub use second_cursor::*;
 pub use server::*;
 pub use snapshot_feed::*;
 pub use socket::*;
+pub use watch_ended::*;

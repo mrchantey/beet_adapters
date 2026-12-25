@@ -28,6 +28,9 @@ struct MockWorkspace {
 	reach: usize,
 	/// Each request, its method and path.
 	asked: Vec<String>,
+	/// Whether the connection was
+	/// [blocked](https://developers.notion.com/reference/request-limits).
+	is_blocked: bool,
 }
 
 struct MockSource {
@@ -1110,6 +1113,7 @@ impl Default for MockNotion {
 			clock: Timestamp::now(),
 			reach: 10_000,
 			asked: default(),
+			is_blocked: false,
 		};
 		// ten seconds apart, so a minute holds several
 		let began = Timestamp::parse_rfc3339("2026-03-20T09:00:00Z").unwrap();
@@ -1226,6 +1230,16 @@ impl VendorMock for MockNotion {
 				let message = "Notion-Version header failed validation";
 				return Self::refused((400, "missing_version", message.into()))
 					.xok();
+			}
+			if this.workspace().is_blocked {
+				let answer = json!({
+					"object": "error", "status": 429, "code": "rate_limited",
+					"message": "This connection was blocked.",
+					"additional_data": {
+						"rate_limit_reason": "public_api_request_blocked",
+					},
+				});
+				return Self::response(429, answer).xok();
 			}
 			// 2. the answer
 			let body = body.into_bytes().await?;
@@ -1945,6 +1959,30 @@ mod test {
 
 	/// A table is listed, and polled after, with one query each however many
 	/// rows it has.
+	/// A connection Notion blocked is watched no more, where one that asked
+	/// too often is.
+	#[beet::test]
+	async fn ends_once_blocked() {
+		let mock = MockNotion::default();
+		let held = mock.clone();
+		transport(&mock)
+			.run(&watched("table-rows"), async move |scene| {
+				let feed = scene.feed("table-rows").await?;
+				feed.pass().await?;
+				scene
+					.mock
+					.fail_next(MockFault::Refuse(MockRefusal::LapsedToken));
+				let err = feed.pass().await.unwrap_err();
+				WatchEnded::is(&err).xpect_false();
+				held.workspace().is_blocked = true;
+				let err = feed.pass().await.unwrap_err();
+				WatchEnded::is(&err).xpect_true();
+				OK
+			})
+			.await
+			.unwrap();
+	}
+
 	#[beet::test(timeout_ms = 30_000)]
 	async fn asks_no_more_than_it_needs() {
 		let mock = MockNotion::default();
