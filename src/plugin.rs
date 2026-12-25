@@ -45,11 +45,13 @@ impl Plugin for AdaptersPlugin {
 			feature = "google_calendar",
 			feature = "google_chat",
 			feature = "google_contacts",
+			feature = "google_docs",
 			feature = "google_drive",
 			feature = "google_forms",
 			feature = "google_meet",
 			feature = "google_photos",
 			feature = "google_sheets",
+			feature = "google_slides",
 			feature = "google_tasks",
 			feature = "google_translate",
 			feature = "youtube"

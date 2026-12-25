@@ -108,6 +108,37 @@ impl DraftParagraph {
 		)
 	}
 
+	/// The most words of a draft shown.
+	const SHOWN: usize = 30;
+
+	/// How many words `paragraphs` have and how they begin.
+	pub fn summary<'a>(
+		paragraphs: impl IntoIterator<Item = &'a DraftParagraph>,
+	) -> String {
+		let words = paragraphs
+			.into_iter()
+			.map(|paragraph| {
+				paragraph
+					.runs
+					.iter()
+					.map(|run| run.text.as_str())
+					.collect::<String>()
+			})
+			.collect::<Vec<_>>()
+			.join(" ");
+		let words = words.split_whitespace().collect::<Vec<_>>();
+		match words.len() {
+			0 => "empty".into(),
+			count if count <= Self::SHOWN => {
+				format!("{count} words: `{}`", words.join(" "))
+			}
+			count => format!(
+				"{count} words beginning `{}`",
+				words[..Self::SHOWN].join(" ")
+			),
+		}
+	}
+
 	/// With no space at the end of its line.
 	fn trimmed(mut self) -> Self {
 		while let Some(run) = self.runs.last_mut() {
@@ -170,45 +201,6 @@ impl EditorDraft {
 			.with(move |world: &mut World| Self::parse(world, &document))
 			.await
 	}
-
-	/// How long it is and how it begins, for whoever consents to it.
-	pub fn summary(&self) -> String {
-		let words = self
-			.blocks
-			.iter()
-			.flat_map(|block| match block {
-				DraftBlock::Paragraph(paragraph) => {
-					core::slice::from_ref(paragraph).iter().collect::<Vec<_>>()
-				}
-				DraftBlock::Table(rows) => rows.iter().flatten().collect(),
-			})
-			.map(|paragraph| {
-				paragraph
-					.runs
-					.iter()
-					.map(|run| run.text.as_str())
-					.collect::<String>()
-			})
-			.collect::<Vec<_>>()
-			.join(" ");
-		let words = words.split_whitespace().collect::<Vec<_>>();
-		match words.len() {
-			0 => "empty".into(),
-			count if count <= Self::SHOWN => {
-				format!("{count} words: `{}`", words.join(" "))
-			}
-			count => format!(
-				"{count} words beginning `{}`",
-				words[..Self::SHOWN].join(" ")
-			),
-		}
-	}
-
-	/// The most words of it shown.
-	const SHOWN: usize = 30;
-
-	/// Whether it holds nothing to write.
-	pub fn is_empty(&self) -> bool { self.blocks.is_empty() }
 }
 
 /// Reads a tree of elements into blocks.

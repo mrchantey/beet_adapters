@@ -114,98 +114,44 @@ impl DocsWriter {
 		})
 	}
 
-	/// How Google counts text.
-	fn len(text: &str) -> usize { text.encode_utf16().count() }
-
 	/// Put `paragraphs` in at the end, each its own whatever it lands beside.
 	fn insert_paragraphs(&mut self, paragraphs: &[&DraftParagraph]) {
-		// 1. where each begins, its level being the tabs it begins with
-		let mut text = String::new();
-		if !self.is_blank {
-			text.push('\n');
-		}
-		let mut index = self.end + text.len();
-		let begins = index;
-		let mut placed = Vec::new();
-		for (number, paragraph) in paragraphs.iter().enumerate() {
-			if number > 0 {
-				text.push('\n');
-				index += 1;
-			}
-			let start = index;
-			let level = match paragraph.kind {
-				DraftKind::Item { level, .. } => level,
-				_ => 0,
-			};
-			text.push_str(&"\t".repeat(level));
-			index += level;
-			let words = index;
-			for run in &paragraph.runs {
-				text.push_str(&run.text);
-				index += Self::len(&run.text);
-			}
-			placed.push((start, words, index));
-		}
+		// 1. their words, a newline before them ending what is there
+		let lead = if self.is_blank { "" } else { "\n" };
+		let begins = self.end + lead.len();
+		let placed = PlacedText::new(paragraphs, begins);
+		let text = format!("{lead}{}", placed.text);
 		if !text.is_empty() {
 			self.ask(json!({ "insertText": {
 				"text": text, "location": self.location(self.end),
 			}}));
 		}
 		// 2. nothing of what they were put beside
-		self.clear(begins..index + 1, false);
+		self.clear(begins..placed.end + 1, false);
 		// 3. what each is
-		for (paragraph, (start, words, end)) in paragraphs.iter().zip(&placed) {
-			self.style_paragraph(paragraph.kind, *start..*end + 1);
-			match paragraph.kind {
-				// its newline too, or an empty line of it would be none
-				DraftKind::Code => {
-					let mark = DraftMark {
-						is_code: true,
-						..default()
-					};
-					self.style_text(&mark, *start..*end + 1);
-				}
-				_ => self.style_runs(paragraph, *words),
+		for (paragraph, place) in paragraphs.iter().zip(&placed.places) {
+			self.style_paragraph(paragraph.kind, place.whole());
+			for (mark, range) in paragraph.marks(place) {
+				self.style_text(&mark, range);
 			}
 		}
 		// 4. the lists, the last first since making one takes its tabs out
-		let list_of = |paragraph: &DraftParagraph| match paragraph.kind {
-			DraftKind::Item {
-				list, is_ordered, ..
-			} => Some((list, is_ordered)),
-			_ => None,
-		};
-		let mut taken = 0;
-		let mut upper = paragraphs.len();
-		while upper > 0 {
-			let Some((list, is_ordered)) = list_of(paragraphs[upper - 1])
-			else {
-				upper -= 1;
-				continue;
-			};
-			let count = paragraphs[..upper]
-				.iter()
-				.rev()
-				.take_while(|paragraph| {
-					list_of(paragraph).is_some_and(|(other, _)| other == list)
-				})
-				.count();
-			let lower = upper - count;
+		for PlacedList { range, is_ordered } in &placed.lists {
 			let preset = match is_ordered {
 				true => "NUMBERED_DECIMAL_ALPHA_ROMAN",
 				false => "BULLET_DISC_CIRCLE_SQUARE",
 			};
-			let range = self.range(placed[lower].0..placed[upper - 1].2 + 1);
+			let range = self.range(range.clone());
 			self.ask(json!({ "createParagraphBullets": {
 				"range": range, "bulletPreset": preset,
 			}}));
-			taken += placed[lower..upper]
-				.iter()
-				.map(|(start, words, _)| words - start)
-				.sum::<usize>();
-			upper = lower;
 		}
-		self.end = index - taken;
+		let tabs = placed
+			.places
+			.iter()
+			.map(|place| place.words - place.start)
+			.sum::<usize>();
+		self.end = placed.end - tabs;
 		self.is_blank = paragraphs.last().is_some_and(|last| last.is_empty());
 	}
 
@@ -274,16 +220,6 @@ impl DocsWriter {
 		}}));
 	}
 
-	/// Style each run of a paragraph whose words begin at `start`.
-	fn style_runs(&mut self, paragraph: &DraftParagraph, start: usize) {
-		let mut start = start;
-		for run in &paragraph.runs {
-			let end = start + Self::len(&run.text);
-			self.style_text(&run.mark, start..end);
-			start = end;
-		}
-	}
-
 	fn style_text(&mut self, mark: &DraftMark, range: core::ops::Range<usize>) {
 		if range.is_empty() {
 			return;
@@ -328,7 +264,7 @@ impl DocsWriter {
 					.iter()
 					.map(|run| run.text.as_str())
 					.collect::<String>();
-				let len = Self::len(&text);
+				let len = DraftParagraph::len(&text);
 				let location = self.location(index);
 				if !text.is_empty() {
 					self.ask(json!({ "insertText": {
@@ -336,9 +272,32 @@ impl DocsWriter {
 					}}));
 				}
 				self.clear(index..index + len + 1, true);
-				self.style_runs(cell, index);
+				for (mark, range) in PlacedText::new(&[cell], index)
+					.places
+					.iter()
+					.flat_map(|place| cell.marks(place))
+				{
+					self.style_text(&mark, range);
+				}
 				self.end += len;
 			}
 		}
 	}
+}
+
+impl EditorDraft {
+	/// How long it is and how it begins, for whoever consents to it.
+	pub fn summary(&self) -> String {
+		DraftParagraph::summary(self.blocks.iter().flat_map(
+			|block| match block {
+				DraftBlock::Paragraph(paragraph) => {
+					core::slice::from_ref(paragraph).iter().collect::<Vec<_>>()
+				}
+				DraftBlock::Table(rows) => rows.iter().flatten().collect(),
+			},
+		))
+	}
+
+	/// Whether it holds nothing to write.
+	pub fn is_empty(&self) -> bool { self.blocks.is_empty() }
 }

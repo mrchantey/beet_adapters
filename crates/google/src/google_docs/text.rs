@@ -47,73 +47,39 @@ impl<'a> TabText<'a> {
 	}
 
 	fn blocks(&mut self, content: &'a [WireBlock]) -> Vec<TextNode> {
-		let mut nodes = Vec::new();
-		let mut index = 0;
-		while let Some(block) = content.get(index) {
-			index += 1;
+		let mut blocks = Vec::new();
+		for block in content {
 			if let Some(table) = &block.table {
-				nodes.push(self.table(table));
+				blocks.push(TextBlock::Node(self.table(table)));
 				continue;
 			}
 			let Some(paragraph) = &block.paragraph else {
 				continue;
 			};
-			// 1. a list is each paragraph in a row that is of it
 			if let Some(bullet) = &paragraph.bullet {
-				let mut items = vec![self.item(paragraph, bullet)];
-				while let Some(next) =
-					content.get(index).and_then(|next| next.paragraph.as_ref())
-					&& let Some(held) = next
-						.bullet
-						.as_ref()
-						.filter(|held| held.list_id == bullet.list_id)
-				{
-					items.push(self.item(next, held));
-					index += 1;
-				}
-				nodes.push(TextNode::list(&items, 0));
+				let item = self.item(paragraph, bullet);
+				blocks.push(TextBlock::Item(bullet.list_id.clone(), item));
 				continue;
 			}
-			// 2. as is code
 			if Self::is_code(paragraph) {
-				let more = content[index..]
-					.iter()
-					.map_while(|block| block.paragraph.as_ref())
-					.take_while(|next| {
-						next.bullet.is_none() && Self::is_code(next)
-					})
-					.collect::<Vec<_>>();
-				index += more.len();
-				let code = core::iter::once(paragraph)
-					.chain(more)
-					.map(Self::words)
-					.collect::<Vec<_>>()
-					.join("\n");
-				nodes.push(TextNode::new("pre", vec![TextNode::new(
-					"code",
-					vec![TextNode::Text(code)],
-				)]));
+				blocks.push(TextBlock::Code(Self::words(paragraph)));
 				continue;
 			}
-			// 3. any other stands alone, an empty one being only a space
+			// an empty one is only a space
 			let children = self.inline(paragraph, true);
-			let has_words = children.iter().any(|node| match node {
-				TextNode::Text(text) => !text.trim().is_empty(),
-				TextNode::Element { tag, .. } => *tag != "br",
-			});
-			if has_words {
+			if TextNode::has_words(&children) {
 				let tag = Self::tag(&paragraph.paragraph_style);
-				nodes.push(TextNode::new(tag, children));
+				blocks.push(TextBlock::Node(TextNode::new(tag, children)));
 			}
 			let has_rule = paragraph
 				.elements
 				.iter()
 				.any(|element| element.horizontal_rule.is_some());
 			if has_rule {
-				nodes.push(TextNode::new("hr", default()));
+				blocks.push(TextBlock::Node(TextNode::new("hr", default())));
 			}
 		}
-		nodes
+		TextNode::group(blocks)
 	}
 
 	/// By
@@ -287,11 +253,12 @@ impl<'a> TabText<'a> {
 	/// What a picture is said to show.
 	fn picture(object: Option<&WireInlineObjectProperties>) -> TextNode {
 		match object {
-			Some(object) => TextNode::picture(
+			Some(object) => TextNode::described(
+				"picture",
 				&object.embedded_object.title,
 				&object.embedded_object.description,
 			),
-			None => TextNode::picture("", ""),
+			None => TextNode::described("picture", "", ""),
 		}
 	}
 }

@@ -15,6 +15,16 @@ pub(crate) enum TextNode {
 	Text(String),
 }
 
+/// A block of what an editor holds, before those of one list, or of one piece
+/// of code, are brought together.
+pub(crate) enum TextBlock {
+	Node(TextNode),
+	/// An item of the list of this id.
+	Item(SmolStr, ListItem),
+	/// A line of code.
+	Code(String),
+}
+
 /// A paragraph of a list.
 pub(crate) struct ListItem {
 	pub level: usize,
@@ -47,8 +57,49 @@ impl TextNode {
 		markdown
 	}
 
+	/// `blocks` in order, a list being each item in a row that is of it, and
+	/// code each line in a row.
+	pub fn group(blocks: Vec<TextBlock>) -> Vec<Self> {
+		let mut nodes = Vec::new();
+		let mut blocks = blocks.into_iter().peekable();
+		while let Some(block) = blocks.next() {
+			match block {
+				TextBlock::Node(node) => nodes.push(node),
+				TextBlock::Item(list, item) => {
+					let mut items = vec![item];
+					while let Some(TextBlock::Item(_, item)) = blocks.next_if(
+						|next| matches!(next, TextBlock::Item(other, _) if *other == list),
+					) {
+						items.push(item);
+					}
+					nodes.push(Self::list(&items, 0));
+				}
+				TextBlock::Code(line) => {
+					let mut lines = vec![line];
+					while let Some(TextBlock::Code(line)) = blocks
+						.next_if(|next| matches!(next, TextBlock::Code(_)))
+					{
+						lines.push(line);
+					}
+					let code = Self::Text(lines.join("\n"));
+					let code = Self::new("code", vec![code]);
+					nodes.push(Self::new("pre", vec![code]));
+				}
+			}
+		}
+		nodes
+	}
+
+	/// Whether `nodes` hold anything but space.
+	pub fn has_words(nodes: &[Self]) -> bool {
+		nodes.iter().any(|node| match node {
+			Self::Text(text) => !text.trim().is_empty(),
+			Self::Element { tag, .. } => *tag != "br",
+		})
+	}
+
 	/// The list of `items` at `level`, a deeper one within the item before it.
-	pub fn list(items: &[ListItem], level: usize) -> Self {
+	fn list(items: &[ListItem], level: usize) -> Self {
 		let mut children = Vec::<Self>::new();
 		let mut index = 0;
 		while let Some(item) = items.get(index) {
@@ -76,12 +127,12 @@ impl TextNode {
 		Self::new(if is_ordered { "ol" } else { "ul" }, children)
 	}
 
-	/// What a picture is said to show.
-	pub fn picture(title: &str, description: &str) -> Self {
-		let described = format!("{title} {description}");
-		let words = match described.trim() {
-			"" => "[picture]".to_string(),
-			described => format!("[picture: {described}]"),
+	/// What is no text, ie a `picture`, by the words that describe it.
+	pub fn described(kind: &str, title: &str, description: &str) -> Self {
+		let words = format!("{title} {description}");
+		let words = match words.trim() {
+			"" => format!("[{kind}]"),
+			words => format!("[{kind}: {words}]"),
 		};
 		Self::Text(Self::escape(&words, false))
 	}
