@@ -1,0 +1,28 @@
+<!--
+Google Contacts from the command line. In the `.env` beside this file, or the
+environment, put the secret of a client of the type `Desktop app` that you
+registered:
+
+OFFICE_GOOGLE_CLIENT=
+
+Then sign in, and read:
+
+just cli --entry=crates/google/examples/google_contacts_contacts.bsx accounts/login office
+just cli --entry=crates/google/examples/google_contacts_contacts.bsx contacts/list
+just cli --entry=crates/google/examples/google_contacts_contacts.bsx changes/poll
+-->
+<CliServer {CallOnReady}>
+	<Router {HelpHandler}>
+		<Secrets/>
+		<VendorAccountRoutes/>
+		<ChangeRoutes/>
+		<GoogleAccount bx:ref="office" name="office"
+			client_id="1234.apps.googleusercontent.com"
+			client_secret="OFFICE_GOOGLE_CLIENT" secret="OFFICE_GOOGLE"/>
+		<FsStore path="target/google_contacts" {(JsonTableStore, PackageTableStore)}>
+			<GoogleContacts account=$entity:office
+				verbs=["contacts", "contacts/create", "contacts/update"]
+				watch=["contacts"]/>
+		</FsStore>
+	</Router>
+</CliServer>
