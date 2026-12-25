@@ -58,7 +58,16 @@ impl FeedScope {
 
 /// What a listing by modified time answers of each item: a [`ModifiedItem`], or
 /// one whose change says more than its id, ie a [`ChangedSubscription`].
+///
+/// One whose vendor keeps what was removed in its listing says so by
+/// [`TELLS_REMOVED`](Self::TELLS_REMOVED), and its feed then has
+/// [`ChangeAbility::Removals`].
 pub trait ModifiedEntry: 'static + Send {
+	/// Whether the listing holds what was removed, marked as such and modified
+	/// by it.
+	const TELLS_REMOVED: bool = false;
+	/// Whether this one was removed.
+	fn is_removed(&self) -> bool { false }
 	/// What names it in a feed.
 	fn id(&self) -> SmolStr;
 	/// When it last changed, by its vendor.
@@ -91,7 +100,8 @@ where
 	fn describe(&self) -> String { self.product.describe() }
 }
 
-/// Has `Lists` where `lists_all`, and `PollsBesideHook`, and never `Removals`.
+/// Has `Lists` where `lists_all`, `Removals` where its entries
+/// [tell them](ModifiedEntry::TELLS_REMOVED), and `PollsBesideHook`.
 impl<F, T> ChangeFeedProvider for ModifiedFeed<F>
 where
 	T: ModifiedEntry,
@@ -108,6 +118,7 @@ where
 			ChangeAbility::Lists => {
 				Some("the listing leaves out items past an age")
 			}
+			ChangeAbility::Removals if T::TELLS_REMOVED => None,
 			ChangeAbility::Removals => {
 				Some("a listing by modified time holds nothing removed")
 			}
@@ -140,11 +151,12 @@ where
 				let answer = ask(Some(since), page).await?;
 				for item in answer.items {
 					newest = newest.max(item.modified());
-					let mut change = Change::changed(
-						resource.clone(),
-						item.id(),
-						item.modified().millis(),
-					);
+					let (resource, id) = (resource.clone(), item.id());
+					let version = item.modified().millis();
+					let mut change = match item.is_removed() {
+						true => Change::removed(resource, id, version),
+						false => Change::changed(resource, id, version),
+					};
 					change.body = item.body();
 					changes.push(change);
 				}
@@ -164,9 +176,19 @@ where
 			return Unsupported::reply(self, ChangeAbility::Lists);
 		}
 		let ask = self.ask.clone();
-		Box::pin(
-			async move { ask(None, page).await?.map(|item| item.id()).xok() },
-		)
+		Box::pin(async move {
+			let page = ask(None, page).await?;
+			Paged {
+				items: page
+					.items
+					.iter()
+					.filter(|item| !item.is_removed())
+					.map(ModifiedEntry::id)
+					.collect(),
+				next: page.next,
+			}
+			.xok()
+		})
 	}
 }
 
@@ -264,5 +286,50 @@ mod test {
 		page.next.xpect_some();
 		feed(false).list(None).await.unwrap_err();
 		feed(false).lacks(ChangeAbility::Lists).xpect_some();
+	}
+
+	/// An item of a listing that keeps what was removed.
+	struct Kept(&'static str, bool);
+	impl ModifiedEntry for Kept {
+		const TELLS_REMOVED: bool = true;
+		fn is_removed(&self) -> bool { self.1 }
+		fn id(&self) -> SmolStr { self.0.into() }
+		fn modified(&self) -> Timestamp { Timestamp::from_millis(1_000) }
+	}
+
+	/// What was removed is told where the listing has it, and is not listed.
+	#[beet::test]
+	async fn tells_what_a_listing_says_was_removed() {
+		let feed = ModifiedFeed {
+			product: Arc::new(Shop),
+			resource: "orders".into(),
+			scope: FeedScope::Known("main".into()),
+			interval: Duration::from_secs(300),
+			overlap: Duration::ZERO,
+			ask: |_: Option<Timestamp>,
+			      _: Option<PageCursor>|
+			 -> Reply<Paged<Kept>> {
+				Box::pin(async {
+					Paged::whole(vec![Kept("a", false), Kept("b", true)]).xok()
+				})
+			},
+			lists_all: true,
+		};
+		feed.lacks(ChangeAbility::Removals).xpect_none();
+		let ChangePoll::Changes { changes, .. } =
+			feed.poll(ChangeCursor::new("0")).await.unwrap()
+		else {
+			panic!("a listing never expires")
+		};
+		changes[0].id.as_str().xpect_eq("a@1000");
+		changes[1]
+			.event
+			.clone()
+			.xpect_eq(ChangeEvent::Removed { item: "b".into() });
+		feed.list(None)
+			.await
+			.unwrap()
+			.items
+			.xpect_eq(vec![SmolStr::new("a")]);
 	}
 }

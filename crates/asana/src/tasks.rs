@@ -14,6 +14,7 @@ impl TaskProvider for AsanaClient {
 			),
 			TaskAbility::ManyAssignees => Some("a task has one assignee"),
 			TaskAbility::DoneFlag
+			| TaskAbility::Assign
 			| TaskAbility::DueTime
 			| TaskAbility::Description
 			| TaskAbility::Remove => None,

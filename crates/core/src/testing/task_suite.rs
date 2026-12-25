@@ -8,7 +8,8 @@ use beet::prelude::*;
 /// What a mock holds for the suite of [`TaskTracker`].
 #[derive(Debug, Clone)]
 pub struct TaskMockIds {
-	/// A board of at least three pages of tasks and two assignable people.
+	/// A board of at least three pages of tasks, and two assignable people where
+	/// it has [`TaskAbility::Assign`].
 	/// Where the adapter itself drops the tasks that are done, those of one
 	/// page before the last are all done, so it answers an empty page.
 	pub board: TaskBoardId,
@@ -17,8 +18,9 @@ pub struct TaskMockIds {
 	/// A status of the board that a new task can go straight to, and is not
 	/// made in.
 	pub status: TaskStatusId,
-	/// Somebody a task of the board can be assigned to.
-	pub assignee: AssigneeId,
+	/// Somebody a task of the board can be assigned to, `None` where the product
+	/// lacks [`TaskAbility::Assign`].
+	pub assignee: Option<AssigneeId>,
 }
 
 impl ContractSuite for TaskTracker {
@@ -121,13 +123,14 @@ impl TaskSuite {
 		if !statuses.iter().any(|status| status.id == ids.status) {
 			bevybail!("`statuses` leaves out `{}`", ids.status);
 		}
-		if !self
-			.assignees()
-			.await?
-			.iter()
-			.any(|assignee| *assignee == ids.assignee)
+		if handle.supports(TaskAbility::Assign) != ids.assignee.is_some() {
+			bevybail!("name an assignee of the mock where one can be assigned");
+		}
+		let assignees = self.assignees().await?;
+		if let Some(assignee) = &ids.assignee
+			&& !assignees.contains(assignee)
 		{
-			bevybail!("`assignees` leaves out `{}`", ids.assignee);
+			bevybail!("`assignees` leaves out `{assignee}`");
 		}
 		OK
 	}
@@ -149,7 +152,7 @@ impl TaskSuite {
 				.create(
 					NewTask {
 						due: Some(day),
-						assignees: vec![ids.assignee.clone()],
+						assignees: ids.assignee.iter().cloned().collect(),
 						status: Some(ids.status.clone()),
 						..self.new_task(&title)
 					},
@@ -198,7 +201,10 @@ impl TaskSuite {
 			self.expect("set due", "due date", changed.due == due)?;
 		}
 		// 4. who does it, and nobody
-		let op = TaskOp::SetAssignees(vec![ids.assignee.clone()]);
+		let Some(assignee) = &ids.assignee else {
+			return OK;
+		};
+		let op = TaskOp::SetAssignees(vec![assignee.clone()]);
 		let changed = self.apply("set assignees", &task, op).await?;
 		self.expect("set assignees", "assignee", self.is_assigned(&changed))?;
 		let op = TaskOp::SetAssignees(Vec::new());
@@ -251,13 +257,11 @@ impl TaskSuite {
 		}
 
 		// 3. of several people
-		let people = self
-			.assignees()
-			.await?
-			.into_iter()
-			.take(2)
-			.collect::<Vec<_>>();
-		if people.len() < 2 {
+		let people = match has(TaskAbility::Assign) {
+			true => self.assignees().await?.into_iter().take(2).collect(),
+			false => vec![AssigneeId::parse("somebody")?],
+		};
+		if has(TaskAbility::Assign) && people.len() < 2 {
 			bevybail!("give the board of the mock two assignable people");
 		}
 		let changed = checks
@@ -382,10 +386,16 @@ impl TaskSuite {
 		read.xok()
 	}
 
+	/// Nobody where nobody can be assigned, which it must then say.
 	async fn assignees(&self) -> Result<Vec<AssigneeId>> {
-		let assignees = self.handle.assignees(self.ids.board.clone()).await;
 		self.checks
-			.ok("assignees", assignees)?
+			.ability(
+				"assignees",
+				self.handle.supports(TaskAbility::Assign),
+				self.handle.assignees(self.ids.board.clone()),
+			)
+			.await?
+			.unwrap_or_default()
 			.into_iter()
 			.map(|assignee| assignee.id)
 			.collect::<Vec<_>>()
@@ -416,10 +426,10 @@ impl TaskSuite {
 	}
 
 	fn is_assigned(&self, task: &TrackedTask) -> bool {
-		matches!(
-			task.assignees.as_slice(),
-			[one] if one.id == self.ids.assignee
-		)
+		task.assignees
+			.iter()
+			.map(|assignee| &assignee.id)
+			.eq(&self.ids.assignee)
 	}
 
 	fn expect(&self, what: &str, field: &str, holds: bool) -> Result {
@@ -966,7 +976,7 @@ mod test {
 					.map(|i| TaskRef::parse(&format!("home:{i}")).unwrap())
 					.collect(),
 				status: TaskStatusId::parse("herbs").unwrap(),
-				assignee: AssigneeId::parse("wren").unwrap(),
+				assignee: AssigneeId::parse("wren").ok(),
 			}
 		}
 

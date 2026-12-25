@@ -923,7 +923,7 @@ mod test {
 				.map(|issue| task(text(issue, "id")))
 				.collect(),
 			status: status_id(DOING),
-			assignee: AssigneeId::parse(OTHER).unwrap(),
+			assignee: AssigneeId::parse(OTHER).ok(),
 		};
 		MockTransport::new(mock)
 			.run(&scene(account, r#"verbs=["tasks"]"#), async move |scene| {

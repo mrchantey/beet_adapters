@@ -44,7 +44,8 @@ impl TaskProvider for MondayClient {
 	fn lacks(&self, ability: TaskAbility) -> Option<&'static str> {
 		match ability {
 			TaskAbility::DoneFlag => Some("its label says whether it is done"),
-			TaskAbility::ManyAssignees
+			TaskAbility::Assign
+			| TaskAbility::ManyAssignees
 			| TaskAbility::DueTime
 			| TaskAbility::Description
 			| TaskAbility::Remove

@@ -18,7 +18,6 @@ pub trait TaskProvider: ProductProvider {
 	fn boards(&self, page: Option<PageCursor>) -> Reply<Paged<TaskBoard>>;
 	/// In the board's order.
 	fn statuses(&self, board: TaskBoardId) -> Reply<Vec<TaskStatus>>;
-	fn assignees(&self, board: TaskBoardId) -> Reply<Vec<TaskAssignee>>;
 	/// In no promised order, archived ones left out.
 	fn tasks(
 		&self,
@@ -32,6 +31,10 @@ pub trait TaskProvider: ProductProvider {
 
 	// by ability
 
+	fn assignees(&self, board: TaskBoardId) -> Reply<Vec<TaskAssignee>> {
+		let _ = board;
+		Unsupported::reply(self, TaskAbility::Assign)
+	}
 	/// Plain text, its formatting dropped.
 	fn description(&self, task: TaskRef) -> Reply<String> {
 		let _ = task;
@@ -50,6 +53,9 @@ pub trait TaskProvider: ProductProvider {
 pub enum TaskAbility {
 	/// Done is kept on the task, apart from its status.
 	DoneFlag,
+	/// Given to somebody, which a list of one person's own has nobody for.
+	Assign,
+	/// Given to several at once.
 	ManyAssignees,
 	/// Due at a time, not only on a day.
 	DueTime,
@@ -167,7 +173,7 @@ contract_handle! {
 	pub struct TaskTracker(TaskProvider, TaskAbility);
 	fn boards(page: Option<PageCursor>) -> Paged<TaskBoard>;
 	fn statuses(board: TaskBoardId) -> Vec<TaskStatus>;
-	fn assignees(board: TaskBoardId) -> Vec<TaskAssignee>;
+	fn assignees(board: TaskBoardId) -> Vec<TaskAssignee>, needs Assign;
 	fn tasks(query: TaskQuery, page: Option<PageCursor>) -> Paged<TrackedTask>;
 	fn task(task: TaskRef) -> Option<TrackedTask>;
 	fn description(task: TaskRef) -> String, needs Description;
@@ -223,9 +229,10 @@ impl TaskTracker {
 	pub fn apply(&self, task: TaskRef, op: TaskOp) -> Reply<TrackedTask> {
 		let fits = match &op {
 			TaskOp::SetDue(due) => self.require_fields(false, due, &[]),
-			TaskOp::SetAssignees(assignees) => {
-				self.require_fields(false, &None, assignees)
-			}
+			// nobody too, which would answer that anyone assigned is not
+			TaskOp::SetAssignees(assignees) => self
+				.require(TaskAbility::Assign)
+				.and_then(|_| self.require_fields(false, &None, assignees)),
 			TaskOp::SetTitle(_) | TaskOp::SetStatus(_) | TaskOp::SetDone(_) => {
 				Ok(())
 			}
@@ -307,6 +314,9 @@ impl TaskTracker {
 			due.precision() == DatePrecision::YearMonthDayTime
 		}) {
 			self.require(TaskAbility::DueTime)?;
+		}
+		if !assignees.is_empty() {
+			self.require(TaskAbility::Assign)?;
 		}
 		if assignees.len() > 1 {
 			self.require(TaskAbility::ManyAssignees)?;
@@ -405,6 +415,15 @@ impl Contract for TaskTracker {
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
+	fn offers(&self, verb: &Verb) -> bool {
+		match verb.name() {
+			"tasks/assignees" | "tasks/set-assignees" => {
+				self.supports(TaskAbility::Assign)
+			}
+			"tasks/remove" => self.supports(TaskAbility::Remove),
+			_ => true,
+		}
+	}
 	fn with_receipts(mut self, receipts: CallReceipts) -> Self {
 		self.receipts = Some(receipts);
 		self
@@ -823,6 +842,78 @@ mod test {
 		fn apply(&self, _: TaskRef, op: TaskOp) -> Reply<TrackedTask> {
 			Self::reply(Self::task(Some(op)))
 		}
+	}
+
+	/// [`OneBoard`], and nobody to assign.
+	struct NobodyToAssign;
+
+	impl ProductProvider for NobodyToAssign {
+		fn id(&self) -> &'static str { "nobody" }
+		fn describe(&self) -> String { "nobody(test)".into() }
+	}
+
+	impl TaskProvider for NobodyToAssign {
+		fn lacks(&self, ability: TaskAbility) -> Option<&'static str> {
+			(ability == TaskAbility::Assign).then_some("a list of one's own")
+		}
+		fn boards(&self, page: Option<PageCursor>) -> Reply<Paged<TaskBoard>> {
+			OneBoard.boards(page)
+		}
+		fn statuses(&self, board: TaskBoardId) -> Reply<Vec<TaskStatus>> {
+			OneBoard.statuses(board)
+		}
+		fn tasks(
+			&self,
+			query: TaskQuery,
+			page: Option<PageCursor>,
+		) -> Reply<Paged<TrackedTask>> {
+			OneBoard.tasks(query, page)
+		}
+		fn task(&self, task: TaskRef) -> Reply<Option<TrackedTask>> {
+			OneBoard.task(task)
+		}
+		fn create(
+			&self,
+			task: NewTask,
+			token: CallToken,
+		) -> Reply<TrackedTask> {
+			OneBoard.create(task, token)
+		}
+		fn apply(&self, task: TaskRef, op: TaskOp) -> Reply<TrackedTask> {
+			OneBoard.apply(task, op)
+		}
+	}
+
+	/// A list nobody can be assigned on refuses it before it is asked, and
+	/// offers no verb for it.
+	#[beet::test]
+	async fn assigns_only_where_somebody_can_be() {
+		let tracker = TaskTracker::new(NobodyToAssign);
+		let task = TaskRef::parse("garden:1").unwrap();
+		let new = NewTask {
+			board: task.board().clone(),
+			title: "Water the beds".into(),
+			description: None,
+			status: None,
+			due: None,
+			assignees: vec![AssigneeId::parse("wren").unwrap()],
+		};
+		for refused in [
+			tracker.assignees(task.board().clone()).await.map(drop),
+			tracker
+				.apply(task, TaskOp::SetAssignees(Vec::new()))
+				.await
+				.map(drop),
+			tracker.create(new, CallToken::mint()).await.map(drop),
+		] {
+			refused.unwrap_err().is::<Unsupported>().xpect_true();
+		}
+		TaskTracker::verbs()
+			.iter()
+			.filter(|verb| !tracker.offers(verb))
+			.map(Verb::name)
+			.collect::<Vec<_>>()
+			.xpect_eq(vec!["tasks/assignees", "tasks/set-assignees"]);
 	}
 
 	#[beet::test]

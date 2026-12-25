@@ -44,6 +44,22 @@ impl Change {
 		}
 	}
 
+	/// `item` gone from its vendor, `version` telling this removal from any
+	/// before it.
+	pub fn removed(
+		resource: impl Into<SmolStr>,
+		item: impl Into<SmolStr>,
+		version: impl core::fmt::Display,
+	) -> Self {
+		let item = item.into();
+		Self {
+			id: format!("{item}@{version}/removed").into(),
+			resource: resource.into(),
+			event: ChangeEvent::Removed { item },
+			body: None,
+		}
+	}
+
 	/// One item of a reply that would not parse, landed as parked for
 	/// `changes/failed` to show and sent to nobody. `error` says where it broke
 	/// and quotes none of it.

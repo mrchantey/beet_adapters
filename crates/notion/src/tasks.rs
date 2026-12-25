@@ -59,7 +59,8 @@ impl TaskProvider for NotionClient {
 			TaskAbility::Keyed => {
 				Some("Notion keeps no key a page is made under")
 			}
-			TaskAbility::ManyAssignees
+			TaskAbility::Assign
+			| TaskAbility::ManyAssignees
 			| TaskAbility::DueTime
 			| TaskAbility::Description
 			| TaskAbility::Remove => None,

@@ -10,6 +10,7 @@ impl TaskProvider for TrelloClient {
 		match ability {
 			TaskAbility::Keyed => Some("no request key is documented"),
 			TaskAbility::DoneFlag
+			| TaskAbility::Assign
 			| TaskAbility::ManyAssignees
 			| TaskAbility::DueTime
 			| TaskAbility::Description

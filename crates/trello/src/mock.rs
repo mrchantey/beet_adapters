@@ -609,7 +609,7 @@ mod test {
 			board: board(BOARD),
 			tasks: mock.account().cards[..MANY].iter().map(task).collect(),
 			status: TaskStatusId::parse(DOING).unwrap(),
-			assignee: AssigneeId::parse(MEMBER).unwrap(),
+			assignee: AssigneeId::parse(MEMBER).ok(),
 		};
 		transport(&mock)
 			.run(&scene(r#"verbs=["tasks"]"#), async move |scene| {

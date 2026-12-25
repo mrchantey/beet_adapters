@@ -36,7 +36,7 @@ impl TaskProvider for JiraClient {
 				 administrator and a Premium plan",
 			),
 			TaskAbility::Keyed => Some("no request key is documented"),
-			TaskAbility::Description => None,
+			TaskAbility::Assign | TaskAbility::Description => None,
 		}
 	}
 

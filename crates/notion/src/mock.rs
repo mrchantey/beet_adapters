@@ -1406,7 +1406,7 @@ mod test {
 				.map(|page| task(&chores(), page))
 				.collect(),
 			status: TaskStatusId::parse("o3").unwrap(),
-			assignee: AssigneeId::parse(&wren()).unwrap(),
+			assignee: AssigneeId::parse(&wren()).ok(),
 		};
 		transport(&mock)
 			.run(&scene(r#"verbs=["tasks"]"#), async move |scene| {

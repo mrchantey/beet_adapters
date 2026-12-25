@@ -736,7 +736,7 @@ mod test {
 				.map(|held| task(text(held, "gid")))
 				.collect(),
 			status: TaskStatusId::parse(DOING).unwrap(),
-			assignee: AssigneeId::parse(OTHER).unwrap(),
+			assignee: AssigneeId::parse(OTHER).ok(),
 		};
 		transport(&mock)
 			.run(&scene(r#"verbs=["tasks"]"#), async move |scene| {

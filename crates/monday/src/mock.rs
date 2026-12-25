@@ -950,7 +950,7 @@ mod test {
 				.map(|item| task(&item.id))
 				.collect(),
 			status: TaskStatusId::parse(STUCK).unwrap(),
-			assignee: AssigneeId::parse(OTHER).unwrap(),
+			assignee: AssigneeId::parse(OTHER).ok(),
 		};
 		transport(&mock)
 			.run(&scene(r#"verbs=["tasks"]"#), async move |scene| {
