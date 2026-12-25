@@ -39,6 +39,7 @@ beet_adapters_monday = { path = "crates/monday", version = "0.1.0" }
 beet_adapters_myob = { path = "crates/myob", version = "0.1.0" }
 beet_adapters_notion = { path = "crates/notion", version = "0.1.0" }
 beet_adapters_paypal = { path = "crates/paypal", version = "0.1.0" }
+beet_adapters_peertube = { path = "crates/peertube", version = "0.1.0" }
 beet_adapters_quickbooks = { path = "crates/quickbooks", version = "0.1.0" }
 beet_adapters_raisely = { path = "crates/raisely", version = "0.1.0" }
 beet_adapters_salesforce = { path = "crates/salesforce", version = "0.1.0" }
@@ -154,6 +155,7 @@ onedrive = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/onedrive"]
 outlook = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/outlook"]
 outlook_calendar = ["dep:beet_adapters_microsoft", "beet_adapters_microsoft/outlook_calendar"]
 paypal = ["dep:beet_adapters_paypal"]
+peertube = ["dep:beet_adapters_peertube"]
 quickbooks = ["dep:beet_adapters_quickbooks"]
 raisely = ["dep:beet_adapters_raisely"]
 salesforce = ["dep:beet_adapters_salesforce"]
@@ -235,6 +237,7 @@ beet_adapters_monday = { workspace = true, optional = true }
 beet_adapters_myob = { workspace = true, optional = true }
 beet_adapters_notion = { workspace = true, optional = true }
 beet_adapters_paypal = { workspace = true, optional = true }
+beet_adapters_peertube = { workspace = true, optional = true }
 beet_adapters_quickbooks = { workspace = true, optional = true }
 beet_adapters_raisely = { workspace = true, optional = true }
 beet_adapters_salesforce = { workspace = true, optional = true }

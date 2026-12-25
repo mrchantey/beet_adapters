@@ -815,6 +815,7 @@ dependencies = [
  "beet_adapters_myob",
  "beet_adapters_notion",
  "beet_adapters_paypal",
+ "beet_adapters_peertube",
  "beet_adapters_quickbooks",
  "beet_adapters_raisely",
  "beet_adapters_salesforce",
@@ -1162,6 +1163,16 @@ dependencies = [
 
 [[package]]
 name = "beet_adapters_paypal"
+version = "0.1.0"
+dependencies = [
+ "beet",
+ "beet_adapters_core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "beet_adapters_peertube"
 version = "0.1.0"
 dependencies = [
  "beet",

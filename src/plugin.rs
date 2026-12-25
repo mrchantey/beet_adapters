@@ -96,6 +96,8 @@ impl Plugin for AdaptersPlugin {
 		app.add_plugins(crate::notion::prelude::NotionPlugin);
 		#[cfg(feature = "paypal")]
 		app.add_plugins(crate::paypal::prelude::PayPalPlugin);
+		#[cfg(feature = "peertube")]
+		app.add_plugins(crate::peertube::prelude::PeerTubePlugin);
 		#[cfg(feature = "quickbooks")]
 		app.add_plugins(crate::quickbooks::prelude::QuickBooksPlugin);
 		#[cfg(feature = "raisely")]

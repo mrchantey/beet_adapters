@@ -1,0 +1,18 @@
+<!--
+The videos of a PeerTube channel as commands. Put your platform's address and
+the channel's name below, and the username and password of your account, joined
+by a `:`, in the environment as `GARDEN_PEERTUBE` or in the secrets document
+beside this file, all as `crates/peertube/README.md` says, then run it through
+this repo's binary:
+
+    just cli --entry=crates/peertube/examples/channel.bsx social/list
+    just cli --entry=crates/peertube/examples/channel.bsx social/publish --help
+-->
+<CliServer {CallOnReady}>
+<Router {HelpHandler}>
+	<Secrets/>
+	<VendorAccountRoutes/>
+	<PeerTubeAccount bx:ref="garden" name="garden" platform="https://videos.example.org" secret="GARDEN_PEERTUBE"/>
+	<PeerTube account=$entity:garden channel="garden_talks" verbs=["social", "social/publish"]/>
+</Router>
+</CliServer>
