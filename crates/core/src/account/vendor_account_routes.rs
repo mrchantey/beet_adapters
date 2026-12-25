@@ -21,11 +21,36 @@ use beet::prelude::*;
 #[template]
 pub fn VendorAccountRoutes() -> impl Bundle {
 	children![
-		(AccountsList, RefuseAgents, RefuseStrangers),
-		(AccountsCheck, RefuseAgents, RefuseStrangers),
-		(AccountsTenants, RefuseAgents, RefuseStrangers),
-		(AccountsLogin, RefuseAgents, RefuseStrangers),
-		(AccountsLogout, RefuseAgents, RefuseStrangers),
+		(
+			PathPartial::new("accounts/list"),
+			AccountsList,
+			RefuseAgents,
+			RefuseStrangers
+		),
+		(
+			PathPartial::new("accounts/check"),
+			AccountsCheck,
+			RefuseAgents,
+			RefuseStrangers
+		),
+		(
+			PathPartial::new("accounts/tenants"),
+			AccountsTenants,
+			RefuseAgents,
+			RefuseStrangers
+		),
+		(
+			PathPartial::new("accounts/login"),
+			AccountsLogin,
+			RefuseAgents,
+			RefuseStrangers
+		),
+		(
+			PathPartial::new("accounts/logout"),
+			AccountsLogout,
+			RefuseAgents,
+			RefuseStrangers
+		),
 	]
 }
 
@@ -41,7 +66,7 @@ pub struct VendorAccountReport {
 }
 
 /// Every account declared, and what is held for it. Asks no vendor.
-#[action(route = "accounts/list")]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountsList(
@@ -66,12 +91,12 @@ pub async fn AccountsList(
 }
 
 /// Ask the vendor who an account is, proving its credential works.
-#[action(route = "accounts/check/:name")]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountsCheck(
 	/// The account's name, as `accounts/list` shows it.
-	#[param]
+	#[param(path)]
 	name: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -80,12 +105,12 @@ pub async fn AccountsCheck(
 }
 
 /// What an account reaches that a product must choose among.
-#[action(route = "accounts/tenants/:name")]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountsTenants(
 	/// The account's name, as `accounts/list` shows it.
-	#[param]
+	#[param(path)]
 	name: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -95,12 +120,12 @@ pub async fn AccountsTenants(
 
 /// Sign a person in to an account, asking for what the scene's products use of
 /// it and no more.
-#[action(route = "accounts/login/:name")]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountsLogin(
 	/// The account's name, as `accounts/list` shows it.
-	#[param]
+	#[param(path)]
 	name: SmolStr,
 	/// `loopback`, `device-grant` or `pasted-redirect`, the account's first by
 	/// default.
@@ -119,12 +144,12 @@ pub async fn AccountsLogin(
 }
 
 /// Forget an account's session, ending the grant where the vendor can.
-#[action(route = "accounts/logout/:name")]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn AccountsLogout(
 	/// The account's name, as `accounts/list` shows it.
-	#[param]
+	#[param(path)]
 	name: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -256,6 +281,7 @@ mod test {
 		let router = world.spawn(Router::with_defaults()).id();
 		world.spawn((
 			ChildOf(router),
+			PathPartial::new("accounts/list"),
 			AccountsList,
 			RefuseAgents,
 			RefuseStrangers,

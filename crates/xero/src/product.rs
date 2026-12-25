@@ -139,9 +139,7 @@ impl ProductTag for Xero {
 		mount.contract(ContactBook::new(organization.clone()))?;
 		mount.own(organization.clone());
 		mount.verb(Verb::write::<XeroDraftInvoice>("xero/draft-invoice"));
-		mount.verb(Verb::write::<XeroApproveInvoice>(
-			"xero/approve-invoice/:invoice",
-		));
+		mount.verb(Verb::write::<XeroApproveInvoice>("xero/approve-invoice"));
 
 		// 3. what brings its changes
 		for resource in XeroResource::ALL {

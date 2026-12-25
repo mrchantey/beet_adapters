@@ -13,7 +13,7 @@ impl Verb {
 		let route = world
 			.spawn((
 				ChildOf(tag),
-				PathPartial::new(self.path()),
+				PathPartial::new(self.name()),
 				self.labels().clone(),
 				self.clone(),
 			))
@@ -36,7 +36,7 @@ impl Verb {
 		{
 			bevybail!(
 				"the verb `{}` answers no request: write its action as \
-				 `#[action(route)]`",
+				 `#[action(exchange)]`",
 				self.name()
 			);
 		}
@@ -49,7 +49,7 @@ mod test {
 	use super::*;
 
 	/// Answers that it ran.
-	#[action(route)]
+	#[action(exchange)]
 	#[derive(Debug, Default, Clone, Component, Reflect)]
 	#[reflect(Component, Default)]
 	async fn Ran(_cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
@@ -166,7 +166,7 @@ mod test {
 		}
 		let mut world = (AsyncPlugin, RouterPlugin).into_world();
 		let tag = world.spawn_empty().id();
-		Verb::shared::<Ran>("tasks/set-done/:task")
+		Verb::shared::<Ran>("tasks/set-done")
 			.shows(named)
 			.mount(&mut world, tag)
 			.unwrap();
@@ -225,19 +225,6 @@ mod test {
 			.mount(&mut world, tag)
 			.unwrap_err()
 			.to_string()
-			.xpect_contains("#[action(route)]");
-	}
-
-	#[beet::test]
-	fn a_name_has_no_captures() {
-		Verb::read::<Ran>("tasks/get/:task")
-			.name()
-			.xpect_eq("tasks/get");
-		Verb::read::<Ran>("files/read/*path")
-			.name()
-			.xpect_eq("files/read");
-		Verb::read::<Ran>("tasks/list")
-			.name()
-			.xpect_eq("tasks/list");
+			.xpect_contains("#[action(exchange)]");
 	}
 }

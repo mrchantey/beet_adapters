@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// The alerts in force on a day, ie trackwork, a delay or a stop moved, the
 /// last changed first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TransportNswAlerts(
@@ -36,12 +36,12 @@ pub async fn TransportNswAlerts(
 }
 
 /// One alert in force today, `null` where it is over.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TransportNswAlert(
 	/// The alert's id, as `transport_nsw/alerts` lists it.
-	#[param]
+	#[param(path)]
 	alert: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

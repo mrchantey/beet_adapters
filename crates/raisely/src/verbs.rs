@@ -125,12 +125,12 @@ impl WireDonation {
 
 /// One donation as Raisely has it, ie the page it was given on, its message,
 /// what it was for and the campaign's own fields, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn RaiselyDonation(
 	/// The donation's uuid.
-	#[param]
+	#[param(path)]
 	payment: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

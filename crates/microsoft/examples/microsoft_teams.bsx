@@ -6,7 +6,7 @@ something as yourself:
 
     just cli --entry=crates/microsoft/examples/microsoft_teams.bsx accounts/login office
     just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/list
-    just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/history --thread=<chat id>
+    just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/history <chat id>
     just cli --entry=crates/microsoft/examples/microsoft_teams.bsx vendor-threads/send --thread=<chat id> --text="**hello**"
 -->
 <CliServer {CallOnReady}>

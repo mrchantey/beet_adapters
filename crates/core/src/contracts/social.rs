@@ -557,11 +557,11 @@ impl Contract for SocialClient {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<SocialList>("social/list"),
-			Verb::read::<SocialStatus>("social/status/:post"),
+			Verb::read::<SocialStatus>("social/status"),
 			Verb::read::<SocialCheck>("social/check"),
 			Verb::shared::<SocialPublish>("social/publish")
 				.and(VerbLabel::Permanent),
-			Verb::shared::<SocialRemove>("social/remove/:post")
+			Verb::shared::<SocialRemove>("social/remove")
 				.and(VerbLabel::Permanent)
 				.shows(describe_post),
 		]
@@ -574,7 +574,7 @@ impl Contract for SocialClient {
 }
 
 /// The account's public posts, newest first, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SocialList(
@@ -591,12 +591,12 @@ pub async fn SocialList(
 }
 
 /// What became of a post.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SocialStatus(
 	/// The post's id.
-	#[param]
+	#[param(path)]
 	post: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -618,7 +618,7 @@ pub struct SocialCheckInput {
 }
 
 /// Whether the account would take a post, asking the vendor nothing.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SocialCheck(
@@ -657,7 +657,7 @@ pub struct SocialPublishInput {
 
 /// Make a post public, or schedule it, answering its receipt, or with `to`
 /// what came of it at each account.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SocialPublish(
@@ -694,12 +694,12 @@ pub async fn SocialPublish(
 }
 
 /// Remove a post for good, its replies with it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SocialRemove(
 	/// The post's id.
-	#[param]
+	#[param(path)]
 	post: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

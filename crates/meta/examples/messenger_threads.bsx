@@ -6,7 +6,7 @@ then run it through this repo's binary:
 
     just cli --entry=crates/meta/examples/messenger_threads.bsx accounts/check garden
     just cli --entry=crates/meta/examples/messenger_threads.bsx vendor-threads/list
-    just cli --entry=crates/meta/examples/messenger_threads.bsx vendor-threads/history --thread=<thread id>
+    just cli --entry=crates/meta/examples/messenger_threads.bsx vendor-threads/history <thread id>
     just cli --entry=crates/meta/examples/messenger_threads.bsx vendor-threads/send --thread=<thread id> --text="We open at nine."
 -->
 <CliServer {CallOnReady}>

@@ -8,12 +8,12 @@ use beet_adapters_core::prelude::*;
 /// A meeting's space: how it is joined, to its owner whom it lets in, and to
 /// its owner and those in it which call is on
 /// ([Meeting spaces](https://developers.google.com/workspace/meet/api/guides/meeting-spaces-overview)).
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetSpace(
 	/// Its id, its code as `abc-mnop-xyz`, or its whole address.
-	#[param]
+	#[param(path)]
 	space: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -27,7 +27,7 @@ pub async fn GoogleMeetSpace(
 
 /// The calls the account organized, the latest first, one that is on among
 /// them. Google forgets each thirty days after it ends.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetConferences(
@@ -61,12 +61,12 @@ pub async fn GoogleMeetConferences(
 }
 
 /// Who was in a call, under the names it showed, the last to come in first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetParticipants(
 	/// The call's id, as `google_meet/conferences` lists it.
-	#[param]
+	#[param(path)]
 	conference: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -82,15 +82,15 @@ pub async fn GoogleMeetParticipants(
 }
 
 /// Each time somebody was in a call, which shows when they were away.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetSessions(
 	/// The call's id, as `google_meet/conferences` lists it.
-	#[param]
+	#[param(path)]
 	conference: SmolStr,
 	/// Their id, as `google_meet/participants` lists it.
-	#[param]
+	#[param(path)]
 	participant: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -106,12 +106,12 @@ pub async fn GoogleMeetSessions(
 }
 
 /// What was recorded of a call, and where its file is once it is ready.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetRecordings(
 	/// The call's id, as `google_meet/conferences` lists it.
-	#[param]
+	#[param(path)]
 	conference: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -127,12 +127,12 @@ pub async fn GoogleMeetRecordings(
 }
 
 /// The transcripts of a call, each a document once it is ready.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetTranscripts(
 	/// The call's id, as `google_meet/conferences` lists it.
-	#[param]
+	#[param(path)]
 	conference: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -149,15 +149,15 @@ pub async fn GoogleMeetTranscripts(
 
 /// What was said in a call and by whom, in order, as Google heard it. The
 /// document, which a person may have edited, can differ.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetTranscript(
 	/// The call's id, as `google_meet/conferences` lists it.
-	#[param]
+	#[param(path)]
 	conference: SmolStr,
 	/// Its id, as `google_meet/transcripts` lists it.
-	#[param]
+	#[param(path)]
 	transcript: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -173,12 +173,12 @@ pub async fn GoogleMeetTranscript(
 }
 
 /// The notes Google took of a call, each a document once it is ready.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetNotes(
 	/// The call's id, as `google_meet/conferences` lists it.
-	#[param]
+	#[param(path)]
 	conference: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -195,7 +195,7 @@ pub async fn GoogleMeetNotes(
 
 /// Make a space to meet in, answering how to join it. It has no time and no
 /// title, and nobody is told of it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetCreateSpace(
@@ -257,12 +257,12 @@ impl GoogleMeetCreateSpace {
 
 /// End the call that is on in a meeting, for everybody in it. None on is a
 /// success. Only a meeting this client's Google project made can be.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleMeetEndConference(
 	/// The meeting, named as for `google_meet/space`.
-	#[param]
+	#[param(path)]
 	space: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

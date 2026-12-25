@@ -157,9 +157,9 @@ impl Contract for Forms {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<FormsList>("forms/list"),
-			Verb::read::<FormsGet>("forms/get/:form"),
-			Verb::read::<FormsResponses>("forms/responses/:form"),
-			Verb::read::<FormsResponse>("forms/response/:form/:response"),
+			Verb::read::<FormsGet>("forms/get"),
+			Verb::read::<FormsResponses>("forms/responses"),
+			Verb::read::<FormsResponse>("forms/response"),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
@@ -170,7 +170,7 @@ impl Contract for Forms {
 }
 
 /// The account's forms, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FormsList(
@@ -187,12 +187,12 @@ pub async fn FormsList(
 }
 
 /// What a form asks, `null` where there is no such form.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FormsGet(
 	/// The form's id.
-	#[param]
+	#[param(path)]
 	form: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -204,12 +204,12 @@ pub async fn FormsGet(
 }
 
 /// A form's finished responses, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FormsResponses(
 	/// The form's id.
-	#[param]
+	#[param(path)]
 	form: SmolStr,
 	/// Only those submitted at or after this, ie `2026-07-01`.
 	#[param]
@@ -231,15 +231,15 @@ pub async fn FormsResponses(
 }
 
 /// One response, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn FormsResponse(
 	/// The form's id.
-	#[param]
+	#[param(path)]
 	form: SmolStr,
 	/// The response's id.
-	#[param]
+	#[param(path)]
 	response: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

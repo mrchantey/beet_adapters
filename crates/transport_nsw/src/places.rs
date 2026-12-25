@@ -7,7 +7,7 @@ use beet_adapters_core::prelude::*;
 
 /// The stops, stations, wharves, addresses and points of interest a name finds,
 /// the best match first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TransportNswPlaces(

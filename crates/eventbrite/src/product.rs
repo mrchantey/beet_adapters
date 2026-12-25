@@ -93,15 +93,15 @@ impl ProductTag for Eventbrite {
 			"eventbrite/create-ticket-type",
 		));
 		mount.verb(
-			Verb::shared::<EventbritePublish>("eventbrite/publish/:event")
+			Verb::shared::<EventbritePublish>("eventbrite/publish")
 				.shows(EventbriteClient::describe_event),
 		);
 		mount.verb(
-			Verb::shared::<EventbriteUnpublish>("eventbrite/unpublish/:event")
+			Verb::shared::<EventbriteUnpublish>("eventbrite/unpublish")
 				.shows(EventbriteClient::describe_event),
 		);
 		mount.verb(
-			Verb::shared::<EventbriteCancel>("eventbrite/cancel/:event")
+			Verb::shared::<EventbriteCancel>("eventbrite/cancel")
 				.and(VerbLabel::Permanent)
 				.shows(EventbriteClient::describe_event),
 		);

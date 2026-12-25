@@ -4,7 +4,7 @@ guest wrote. Sign in once in the window `inbox.bsx` opens
 (`crates/airbnb/README.md`), then run it through this repo's binary:
 
     just cli --entry=crates/airbnb/examples/hosting.bsx vendor-threads/list
-    just cli --entry=crates/airbnb/examples/hosting.bsx vendor-threads/history --thread=<thread id>
+    just cli --entry=crates/airbnb/examples/hosting.bsx vendor-threads/history <thread id>
     just cli --entry=crates/airbnb/examples/hosting.bsx bookings/list --days=2026-12-24/2026-12-31
     just cli --entry=crates/airbnb/examples/hosting.bsx airbnb/thread-for/<booking id>
 

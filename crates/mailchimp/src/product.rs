@@ -80,11 +80,9 @@ impl ProductTag for Mailchimp {
 		mount.contract(ContactBook::new(client.clone()))?;
 		mount.own(client.clone());
 		mount.verb(
-			Verb::shared::<MailchimpSendCampaign>(
-				"mailchimp/send-campaign/:campaign",
-			)
-			.and(VerbLabel::Permanent)
-			.shows(MailchimpSendCampaign::describe),
+			Verb::shared::<MailchimpSendCampaign>("mailchimp/send-campaign")
+				.and(VerbLabel::Permanent)
+				.shows(MailchimpSendCampaign::describe),
 		);
 		mount.feed(client.changed_subscriptions());
 		mount.feed(client.changed_contacts());

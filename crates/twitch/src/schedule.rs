@@ -6,7 +6,7 @@ use serde_json::json;
 
 /// The streams a channel has to come, the first first. One that recurs is in it
 /// every week, for years.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchGetSchedule(
@@ -33,7 +33,7 @@ pub async fn TwitchGetSchedule(
 }
 
 /// Say on the user's own channel that there will be a stream.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchScheduleStream(
@@ -80,7 +80,7 @@ pub async fn TwitchScheduleStream(
 }
 
 /// Change a stream to come. A change to one that recurs is to every week of it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchRescheduleStream(
@@ -118,7 +118,7 @@ pub async fn TwitchRescheduleStream(
 }
 
 /// Say that one stream to come will not be, any other week of it staying.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchCancelStream(
@@ -136,7 +136,7 @@ pub async fn TwitchCancelStream(
 }
 
 /// Take a stream off the schedule for good, every week of one that recurs.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TwitchUnscheduleStream(

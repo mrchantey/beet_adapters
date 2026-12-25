@@ -323,16 +323,16 @@ impl Contract for FileDrive {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<FilesGet>("files/get"),
-			Verb::read::<FilesList>("files/list/:folder"),
+			Verb::read::<FilesList>("files/list"),
 			Verb::read::<FilesSearch>("files/search"),
-			Verb::read::<FilesFind>("files/find/:folder"),
-			Verb::read::<FilesRead>("files/read/:id"),
-			Verb::read::<FilesExport>("files/export/:id"),
+			Verb::read::<FilesFind>("files/find"),
+			Verb::read::<FilesRead>("files/read"),
+			Verb::read::<FilesExport>("files/export"),
 			Verb::write::<FilesCreate>("files/create"),
-			Verb::write::<FilesCreateFolder>("files/create-folder/:folder"),
+			Verb::write::<FilesCreateFolder>("files/create-folder"),
 			Verb::write::<FilesReplace>("files/replace"),
-			Verb::write::<FilesTrash>("files/trash/:id"),
-			Verb::shared::<FilesMove>("files/move/:id")
+			Verb::write::<FilesTrash>("files/trash"),
+			Verb::shared::<FilesMove>("files/move")
 				.shows(super::file_verbs::describe_move),
 		]
 	}

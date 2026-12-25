@@ -338,7 +338,7 @@ impl SmartThingsHome {
 
 /// Tell a thing what to do, ie turn on a light or lock a door, once it is known
 /// to be there and able. SmartThings answers before it is done.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsAct(cx: ActionContext<Request>) -> Result<MediaBytes> {
@@ -381,7 +381,7 @@ impl SmartThingsAct {
 }
 
 /// Run one of the home's scenes, by its id or name.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SmartThingsRun(cx: ActionContext<Request>) -> Result<MediaBytes> {

@@ -198,11 +198,11 @@ impl ProductTag for SmartThings {
 			.shows(SmartThingsRun::describe);
 		for verb in [
 			Verb::read::<SmartThingsThings>("smartthings/things"),
-			Verb::read::<SmartThingsThing>("smartthings/thing/:id"),
+			Verb::read::<SmartThingsThing>("smartthings/thing"),
 			Verb::read::<SmartThingsRooms>("smartthings/rooms"),
 			Verb::read::<SmartThingsScenes>("smartthings/scenes"),
-			Verb::read::<SmartThingsCapabilityOf>("smartthings/capability/:id"),
-			Verb::read::<SmartThingsHistoryOf>("smartthings/history/:id"),
+			Verb::read::<SmartThingsCapabilityOf>("smartthings/capability"),
+			Verb::read::<SmartThingsHistoryOf>("smartthings/history"),
 			match self.commands.is_empty() {
 				true => act.and(VerbLabel::Permanent),
 				false => act,

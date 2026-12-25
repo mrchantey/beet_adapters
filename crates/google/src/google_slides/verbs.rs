@@ -109,7 +109,7 @@ pub struct GoogleSlidesReplaced {
 }
 
 /// The presentations the account may see, those last changed first.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesList(
@@ -131,12 +131,12 @@ pub async fn GoogleSlidesList(
 
 /// What is on a presentation's slides as Markdown, and what their speaker is
 /// told, without its comments.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesRead(
 	/// Its id, the part of its address between `/d/` and `/edit`.
-	#[param]
+	#[param(path)]
 	presentation: SmolStr,
 	/// The id of the one slide to read, every one where left out.
 	#[param]
@@ -159,15 +159,15 @@ pub async fn GoogleSlidesRead(
 }
 
 /// A slide as it looks, a PNG.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesPicture(
 	/// The id of its presentation.
-	#[param]
+	#[param(path)]
 	presentation: SmolStr,
 	/// Its own id, as `google_slides/read` gives it.
-	#[param]
+	#[param(path)]
 	slide: SmolStr,
 	/// `small`, `medium` or `large`, ie 200, 800 or 1600 pixels wide, medium
 	/// where left out.
@@ -185,7 +185,7 @@ pub async fn GoogleSlidesPicture(
 
 /// Make a presentation of the slides given, in the root folder of the
 /// account's own Drive.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesCreate(
@@ -233,12 +233,12 @@ pub struct GoogleSlideInput {
 /// Copy a presentation, ie a template to fill by `google_slides/replace`,
 /// without its comments. The copy is in the same folder where the account can
 /// find that, whoever shares it seeing it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesCopy(
 	/// The id of the presentation to copy.
-	#[param]
+	#[param(path)]
 	presentation: SmolStr,
 	/// The title of the copy.
 	#[param]
@@ -257,12 +257,16 @@ pub async fn GoogleSlidesCopy(
 
 /// Put slides into a presentation, whoever can open it seeing them there. All
 /// of them are made or none is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
-pub async fn GoogleSlidesAdd(cx: ActionContext<Request>) -> Result<MediaBytes> {
-	let presentation =
-		GoogleSlidesId::parse(&Verb::argument(&cx.input, "presentation")?)?;
+pub async fn GoogleSlidesAdd(
+	/// The id of the presentation to put them in.
+	#[param(path)]
+	presentation: SmolStr,
+	cx: ActionContext<Request>,
+) -> Result<MediaBytes> {
+	let presentation = GoogleSlidesId::parse(&presentation)?;
 	let (api, receipts) = GoogleSlidesApi::with_receipts(&cx.caller).await?;
 	let input = cx.input.body.into_json::<GoogleSlidesAddInput>().await?;
 	let drafts = GoogleSlideInput::read(&input.slides, &cx.caller).await?;
@@ -298,14 +302,16 @@ pub struct GoogleSlidesAddInput {
 /// Change words of a presentation's slides where they stand, in the format
 /// they have, whoever can open it seeing them changed. All of the replacements
 /// are made or none is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesReplace(
+	/// The id of the presentation to change.
+	#[param(path)]
+	presentation: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<MediaBytes> {
-	let presentation =
-		GoogleSlidesId::parse(&Verb::argument(&cx.input, "presentation")?)?;
+	let presentation = GoogleSlidesId::parse(&presentation)?;
 	let (api, receipts) = GoogleSlidesApi::with_receipts(&cx.caller).await?;
 	let input = cx
 		.input
@@ -341,22 +347,26 @@ pub struct GoogleSlidesReplaceInput {
 
 /// Write what a slide's speaker is told in place of what they were, whoever
 /// can open the presentation being able to read it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleSlidesNotes(
+	/// The id of the presentation it is in.
+	#[param(path)]
+	presentation: SmolStr,
+	/// The slide's own id, as `google_slides/read` gives it.
+	#[param(path)]
+	slide: SmolStr,
 	cx: ActionContext<Request>,
 ) -> Result<MediaBytes> {
-	let presentation =
-		GoogleSlidesId::parse(&Verb::argument(&cx.input, "presentation")?)?;
-	let slide = Verb::argument(&cx.input, "slide")?;
+	let presentation = GoogleSlidesId::parse(&presentation)?;
 	let (api, receipts) = GoogleSlidesApi::with_receipts(&cx.caller).await?;
 	let input = cx.input.body.into_json::<GoogleSlidesNotesInput>().await?;
 	let written = api
 		.notes_once(
 			&receipts,
 			presentation,
-			slide.into(),
+			slide,
 			SlideDraft::plain(&input.notes),
 			input.revision,
 			GoogleSlidesApi::token(input.token),

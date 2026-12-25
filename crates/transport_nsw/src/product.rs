@@ -57,9 +57,7 @@ impl ProductTag for TransportNsw {
 			"transport_nsw/departures",
 		));
 		mount.verb(Verb::read::<TransportNswAlerts>("transport_nsw/alerts"));
-		mount.verb(Verb::read::<TransportNswAlert>(
-			"transport_nsw/alert/:alert",
-		));
+		mount.verb(Verb::read::<TransportNswAlert>("transport_nsw/alert"));
 		mount.feed(client.changed_alerts());
 		OK
 	}

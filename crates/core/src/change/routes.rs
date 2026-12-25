@@ -24,7 +24,7 @@ pub fn ChangeRoutes() -> impl Bundle {
 				Verb::read::<ChangesFailed>("changes/failed"),
 				Verb::write::<ChangesPoll>("changes/poll"),
 				Verb::write::<ChangesResync>("changes/resync"),
-				Verb::write::<ChangesRetry>("changes/retry/:id"),
+				Verb::write::<ChangesRetry>("changes/retry"),
 				Verb::shared::<ChangesRegister>("changes/register"),
 				Verb::shared::<ChangesUnregister>("changes/unregister"),
 			] {
@@ -33,7 +33,7 @@ pub fn ChangeRoutes() -> impl Bundle {
 			// no verb: a vendor's alone, and a stranger
 			world.spawn((
 				ChildOf(parent),
-				PathPartial::new("changes/hook/:product"),
+				PathPartial::new("changes/hook"),
 				ChangesHook::default(),
 				RefuseAgents::default(),
 			));
@@ -116,7 +116,7 @@ impl Watched {
 }
 
 /// Where each feed and webhook stands.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesState(
@@ -134,7 +134,7 @@ pub async fn ChangesState(
 }
 
 /// The changes nobody could handle, each with its error.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesFailed(
@@ -151,7 +151,7 @@ pub async fn ChangesFailed(
 ///
 /// One feed failing stops no other, and is an error once they are done. One
 /// answered goes on, whatever had [ended](WatchEnded) it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesPoll(
@@ -188,7 +188,7 @@ pub async fn ChangesPoll(
 }
 
 /// Tell of everything a feed has present, and then that it is all.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesResync(
@@ -214,12 +214,12 @@ pub async fn ChangesResync(
 }
 
 /// Send a change nobody could handle again.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesRetry(
 	/// The change's id, as `changes/failed` lists it.
-	#[param]
+	#[param(path)]
 	id: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -239,7 +239,7 @@ pub async fn ChangesRetry(
 }
 
 /// Have vendors post what changes to this scene's public address.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesRegister(
@@ -262,7 +262,7 @@ pub async fn ChangesRegister(
 }
 
 /// Have vendors post here no more. Polling goes on.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ChangesUnregister(

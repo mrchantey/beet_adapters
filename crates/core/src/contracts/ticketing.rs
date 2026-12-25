@@ -240,15 +240,13 @@ impl Contract for TicketingClient {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<TicketingEvents>("ticketing/events"),
-			Verb::read::<TicketingEvent>("ticketing/event/:event"),
-			Verb::read::<TicketingTicketTypes>("ticketing/ticket-types/:event"),
-			Verb::read::<TicketingOrders>("ticketing/orders/:event"),
-			Verb::read::<TicketingOrder>("ticketing/order/:order"),
-			Verb::read::<TicketingAttendees>("ticketing/attendees/:event"),
-			Verb::read::<TicketingAttendee>("ticketing/attendee/:attendee"),
-			Verb::read::<TicketingAttendance>(
-				"ticketing/attendance/:event/:session",
-			),
+			Verb::read::<TicketingEvent>("ticketing/event"),
+			Verb::read::<TicketingTicketTypes>("ticketing/ticket-types"),
+			Verb::read::<TicketingOrders>("ticketing/orders"),
+			Verb::read::<TicketingOrder>("ticketing/order"),
+			Verb::read::<TicketingAttendees>("ticketing/attendees"),
+			Verb::read::<TicketingAttendee>("ticketing/attendee"),
+			Verb::read::<TicketingAttendance>("ticketing/attendance"),
 		]
 	}
 	fn provider(&self) -> &dyn ProductProvider { &*self.provider }
@@ -259,7 +257,7 @@ impl Contract for TicketingClient {
 }
 
 /// The events, drafts and past ones included.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingEvents(
@@ -282,12 +280,12 @@ pub async fn TicketingEvents(
 }
 
 /// One event, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingEvent(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -299,12 +297,12 @@ pub async fn TicketingEvent(
 }
 
 /// The types of ticket an event sells or once sold.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingTicketTypes(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -316,12 +314,12 @@ pub async fn TicketingTicketTypes(
 }
 
 /// The completed purchases of an event.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingOrders(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	/// Only those changed since, ie `2026-07-01`.
 	#[param]
@@ -346,12 +344,12 @@ pub async fn TicketingOrders(
 }
 
 /// One purchase, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingOrder(
 	/// The order's id.
-	#[param]
+	#[param(path)]
 	order: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -363,12 +361,12 @@ pub async fn TicketingOrder(
 }
 
 /// Every ticket of an event and who holds it, canceled ones included.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingAttendees(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	/// Only those changed since, ie `2026-07-01`.
 	#[param]
@@ -393,12 +391,12 @@ pub async fn TicketingAttendees(
 }
 
 /// One ticket and who holds it, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingAttendee(
 	/// The attendee's id.
-	#[param]
+	#[param(path)]
 	attendee: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -410,15 +408,15 @@ pub async fn TicketingAttendee(
 }
 
 /// How many are expected at one date of an event, and how many have arrived.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketingAttendance(
 	/// The event's id.
-	#[param]
+	#[param(path)]
 	event: SmolStr,
 	/// The session's id, as the event lists it.
-	#[param]
+	#[param(path)]
 	session: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

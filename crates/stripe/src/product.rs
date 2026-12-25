@@ -99,7 +99,7 @@ impl ProductTag for Stripe {
 		mount.contract(Catalog::new(client.clone()))?;
 		mount.contract(ContactBook::new(client.clone()))?;
 		mount.own(client.clone());
-		mount.verb(Verb::read::<StripePayment>("stripe/payment/:payment"));
+		mount.verb(Verb::read::<StripePayment>("stripe/payment"));
 
 		// 3. what brings its changes
 		let account = mount.account()?.clone();

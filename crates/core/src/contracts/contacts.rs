@@ -202,7 +202,7 @@ impl Contract for ContactBook {
 		vec![
 			Verb::read::<ContactsList>("contacts/list"),
 			Verb::read::<ContactsUpdated>("contacts/updated"),
-			Verb::read::<ContactsGet>("contacts/get/:contact"),
+			Verb::read::<ContactsGet>("contacts/get"),
 			Verb::read::<ContactsFind>("contacts/find"),
 			Verb::write::<ContactsCreate>("contacts/create"),
 			Verb::write::<ContactsUpdate>("contacts/update"),
@@ -216,7 +216,7 @@ impl Contract for ContactBook {
 }
 
 /// The contacts not archived, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ContactsList(
@@ -233,7 +233,7 @@ pub async fn ContactsList(
 }
 
 /// The contacts changed since a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ContactsUpdated(
@@ -256,12 +256,12 @@ pub async fn ContactsUpdated(
 }
 
 /// One contact, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ContactsGet(
 	/// The contact's id.
-	#[param]
+	#[param(path)]
 	contact: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -273,7 +273,7 @@ pub async fn ContactsGet(
 }
 
 /// The contacts with an email address, which is in no log.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ContactsFind(
@@ -295,7 +295,7 @@ pub struct ContactsFindInput {
 }
 
 /// Add a contact.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ContactsCreate(
@@ -320,7 +320,7 @@ pub struct ContactsCreateInput {
 }
 
 /// Change a contact, a field left out kept as it is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ContactsUpdate(

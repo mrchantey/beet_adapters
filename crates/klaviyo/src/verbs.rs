@@ -8,12 +8,12 @@ use serde_json::json;
 /// Send a campaign written in Klaviyo to everyone it is addressed to, as its
 /// own schedule says, which nothing takes back. One scheduled, sending or sent
 /// already is answered as it is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn KlaviyoSendCampaign(
 	/// The campaign's id.
-	#[param]
+	#[param(path)]
 	campaign: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

@@ -114,37 +114,27 @@ impl ProductTag for GoogleSlides {
 
 		// 2. what is asked of them
 		mount.verb(Verb::read::<GoogleSlidesList>("google_slides/list"));
-		mount.verb(Verb::read::<GoogleSlidesRead>(
-			"google_slides/read/:presentation",
-		));
-		mount.verb(Verb::read::<GoogleSlidesPicture>(
-			"google_slides/picture/:presentation/:slide",
-		));
+		mount.verb(Verb::read::<GoogleSlidesRead>("google_slides/read"));
+		mount.verb(Verb::read::<GoogleSlidesPicture>("google_slides/picture"));
 		mount.verb(
 			Verb::write::<GoogleSlidesCreate>("google_slides/create")
 				.shows(GoogleSlidesCreate::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleSlidesCopy>(
-				"google_slides/copy/:presentation",
-			)
-			.shows(GoogleSlidesCopy::describe),
+			Verb::shared::<GoogleSlidesCopy>("google_slides/copy")
+				.shows(GoogleSlidesCopy::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleSlidesAdd>("google_slides/add/:presentation")
+			Verb::shared::<GoogleSlidesAdd>("google_slides/add")
 				.shows(GoogleSlidesAdd::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleSlidesReplace>(
-				"google_slides/replace/:presentation",
-			)
-			.shows(GoogleSlidesReplace::describe),
+			Verb::shared::<GoogleSlidesReplace>("google_slides/replace")
+				.shows(GoogleSlidesReplace::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleSlidesNotes>(
-				"google_slides/notes/:presentation/:slide",
-			)
-			.shows(GoogleSlidesNotes::describe),
+			Verb::shared::<GoogleSlidesNotes>("google_slides/notes")
+				.shows(GoogleSlidesNotes::describe),
 		);
 		OK
 	}

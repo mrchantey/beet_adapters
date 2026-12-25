@@ -8,7 +8,7 @@ use serde_json::Number;
 use serde_json::json;
 
 /// The classes and events on some days, one canceled too.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomenceClasses(
@@ -28,7 +28,7 @@ pub async fn MomenceClasses(
 }
 
 /// One class, how many wait for it too, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomenceGetClass(
@@ -46,7 +46,7 @@ pub async fn MomenceGetClass(
 
 /// The memberships and packs a member may book with now, and what is left of
 /// each.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomencePasses(
@@ -64,7 +64,7 @@ pub async fn MomencePasses(
 
 /// Give a member a place at a class for free, no page saying that a full one is
 /// refused.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomenceAdd(
@@ -93,7 +93,7 @@ pub async fn MomenceAdd(
 
 /// Have a member wait for a class, a pass of theirs being used should a place
 /// come free.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomenceWait(
@@ -121,7 +121,7 @@ pub async fn MomenceWait(
 }
 
 /// Say that whoever has a place at a class has come.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomenceCheckIn(
@@ -139,7 +139,7 @@ pub async fn MomenceCheckIn(
 }
 
 /// Say that whoever has a place at a class has not come after all.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn MomenceUndoCheckIn(

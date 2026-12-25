@@ -113,32 +113,30 @@ impl ProductTag for GoogleDocs {
 
 		// 2. what is asked of them
 		mount.verb(Verb::read::<GoogleDocsList>("google_docs/list"));
-		mount.verb(Verb::read::<GoogleDocsRead>("google_docs/read/:document"));
-		mount.verb(Verb::read::<GoogleDocsComments>(
-			"google_docs/comments/:document",
-		));
+		mount.verb(Verb::read::<GoogleDocsRead>("google_docs/read"));
+		mount.verb(Verb::read::<GoogleDocsComments>("google_docs/comments"));
 		mount.verb(
 			Verb::write::<GoogleDocsCreate>("google_docs/create")
 				.shows(GoogleDocsCreate::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleDocsCopy>("google_docs/copy/:document")
+			Verb::shared::<GoogleDocsCopy>("google_docs/copy")
 				.shows(GoogleDocsCopy::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleDocsAppend>("google_docs/append/:document")
+			Verb::shared::<GoogleDocsAppend>("google_docs/append")
 				.shows(GoogleDocsAppend::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleDocsReplace>("google_docs/replace/:document")
+			Verb::shared::<GoogleDocsReplace>("google_docs/replace")
 				.shows(GoogleDocsReplace::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleDocsSuggest>("google_docs/suggest/:document")
+			Verb::shared::<GoogleDocsSuggest>("google_docs/suggest")
 				.shows(GoogleDocsSuggest::describe),
 		);
 		mount.verb(
-			Verb::shared::<GoogleDocsComment>("google_docs/comment/:document")
+			Verb::shared::<GoogleDocsComment>("google_docs/comment")
 				.shows(GoogleDocsComment::describe),
 		);
 		OK

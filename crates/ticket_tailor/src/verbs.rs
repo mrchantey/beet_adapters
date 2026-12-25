@@ -6,12 +6,12 @@ use beet::prelude::*;
 use beet_adapters_core::prelude::*;
 
 /// Mark a ticket's holder as arrived. One who has already is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketTailorCheckIn(
 	/// The attendee's id, as `ticketing/attendees` lists it.
-	#[param]
+	#[param(path)]
 	attendee: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -23,12 +23,12 @@ pub async fn TicketTailorCheckIn(
 }
 
 /// Mark a ticket's holder as not arrived. One who has not is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketTailorCheckOut(
 	/// The attendee's id, as `ticketing/attendees` lists it.
-	#[param]
+	#[param(path)]
 	attendee: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -40,7 +40,7 @@ pub async fn TicketTailorCheckOut(
 }
 
 /// Give somebody a ticket nobody bought, which costs the box office a credit.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketTailorIssueTicket(
@@ -134,12 +134,12 @@ impl TicketTailorIssueTicket {
 
 /// Void a ticket for good, putting its place back on sale. Its order stands and
 /// nothing is refunded. One voided already is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TicketTailorVoidTicket(
 	/// The attendee's id, as `ticketing/attendees` lists it.
-	#[param]
+	#[param(path)]
 	attendee: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

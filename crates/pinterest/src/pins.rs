@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 
 /// The pins the account made or saved, all but the protected ones of
 /// advertisements, or those of one board or section.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestPins(
@@ -39,7 +39,7 @@ pub async fn PinterestPins(
 
 /// One pin of the account's, or of a board shared with it, `null` where there
 /// is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestGetPin(
@@ -57,7 +57,7 @@ pub async fn PinterestGetPin(
 
 /// Search the account's own pins, secret ones among them. No call searches
 /// Pinterest itself.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestSearch(
@@ -78,7 +78,7 @@ pub async fn PinterestSearch(
 
 /// Pin a picture that is on the web, with the page it leads to. One in a file
 /// is posted by `social/publish`, which takes no link.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestCreatePin(
@@ -135,7 +135,7 @@ pub async fn PinterestCreatePin(
 }
 
 /// Save a public pin, whoever made it, to a board of the account's.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestSavePin(
@@ -170,7 +170,7 @@ pub async fn PinterestSavePin(
 }
 
 /// How often a pin was seen, opened and saved.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn PinterestAnalytics(

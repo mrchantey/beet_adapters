@@ -319,15 +319,15 @@ impl Contract for ArticleSite {
 	fn verbs() -> Vec<Verb> {
 		vec![
 			Verb::read::<ArticlesList>("articles/list"),
-			Verb::read::<ArticlesGet>("articles/get/:article"),
+			Verb::read::<ArticlesGet>("articles/get"),
 			Verb::shared::<ArticlesSave>("articles/save"),
 			Verb::shared::<ArticlesSaveLive>("articles/save-live")
 				.and(VerbLabel::Permanent),
-			Verb::shared::<ArticlesPublish>("articles/publish/:article")
+			Verb::shared::<ArticlesPublish>("articles/publish")
 				.shows(describe_article),
-			Verb::shared::<ArticlesUnpublish>("articles/unpublish/:article")
+			Verb::shared::<ArticlesUnpublish>("articles/unpublish")
 				.shows(describe_article),
-			Verb::shared::<ArticlesRemove>("articles/remove/:article")
+			Verb::shared::<ArticlesRemove>("articles/remove")
 				.shows(describe_article),
 		]
 	}
@@ -339,7 +339,7 @@ impl Contract for ArticleSite {
 }
 
 /// The site's articles, published or not, a page at a time.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesList(
@@ -356,12 +356,12 @@ pub async fn ArticlesList(
 }
 
 /// One article without its body, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesGet(
 	/// The article's id.
-	#[param]
+	#[param(path)]
 	article: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -413,7 +413,7 @@ impl ArticlesSaveInput {
 
 /// Save a document as an article no reader sees yet, refusing one already
 /// published.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesSave(
@@ -424,7 +424,7 @@ pub async fn ArticlesSave(
 
 /// Save a document as an article, changing what its readers see where it is
 /// already published.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesSaveLive(
@@ -434,12 +434,12 @@ pub async fn ArticlesSaveLive(
 }
 
 /// Show an article to readers, or schedule it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesPublish(
 	/// The article's id.
-	#[param]
+	#[param(path)]
 	article: SmolStr,
 	/// When it goes out, ie `2026-07-01T09:00:00Z` (default now).
 	#[param]
@@ -454,12 +454,12 @@ pub async fn ArticlesPublish(
 }
 
 /// Take an article from readers and keep it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesUnpublish(
 	/// The article's id.
-	#[param]
+	#[param(path)]
 	article: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -471,12 +471,12 @@ pub async fn ArticlesUnpublish(
 }
 
 /// Remove an article.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn ArticlesRemove(
 	/// The article's id.
-	#[param]
+	#[param(path)]
 	article: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

@@ -6,7 +6,7 @@ use beet_adapters_core::prelude::*;
 
 /// The groups somebody is in and their part in each, by name. One whose members
 /// the account may not see is left out, and nothing says so.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsGroups(
@@ -29,12 +29,12 @@ pub async fn GoogleGroupsGroups(
 }
 
 /// One group: its name, its addresses, what it is for and its organization.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsGroup(
 	/// Its address, ie `kiln@example.com`, or its id.
-	#[param]
+	#[param(path)]
 	group: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -47,12 +47,12 @@ pub async fn GoogleGroupsGroup(
 
 /// Who is in a group, the part each has, and how its mail reaches them.
 /// Whoever is in a group that is in this one is not among them.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsMembers(
 	/// Its address, ie `kiln@example.com`, or its id.
-	#[param]
+	#[param(path)]
 	group: SmolStr,
 	/// Where the last page said to go on.
 	#[param]
@@ -68,7 +68,7 @@ pub async fn GoogleGroupsMembers(
 
 /// The groups of the organization the tag names, in them or not, every one
 /// where nothing is asked for.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsSearch(
@@ -92,15 +92,15 @@ pub async fn GoogleGroupsSearch(
 
 /// Put somebody in a group, or another group in it. They come to whatever is
 /// shared with it, and to its mail. One already in it is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsAddMember(
 	/// The group's address, ie `kiln@example.com`, or its id.
-	#[param]
+	#[param(path)]
 	group: SmolStr,
 	/// Their address.
-	#[param]
+	#[param(path)]
 	member: SmolStr,
 	/// `member` where left out, else `manager` or `owner`.
 	#[param]
@@ -116,15 +116,15 @@ pub async fn GoogleGroupsAddMember(
 
 /// Make somebody in a group its `member`, `manager` or `owner`, and nothing
 /// more.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsSetRole(
 	/// The group's address, ie `kiln@example.com`, or its id.
-	#[param]
+	#[param(path)]
 	group: SmolStr,
 	/// Their address.
-	#[param]
+	#[param(path)]
 	member: SmolStr,
 	/// `member`, `manager` or `owner`.
 	#[param]
@@ -140,15 +140,15 @@ pub async fn GoogleGroupsSetRole(
 
 /// Take somebody out of a group, and so away from whatever is shared with it.
 /// One who is not in it is a success.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn GoogleGroupsRemoveMember(
 	/// The group's address, ie `kiln@example.com`, or its id.
-	#[param]
+	#[param(path)]
 	group: SmolStr,
 	/// Their address.
-	#[param]
+	#[param(path)]
 	member: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

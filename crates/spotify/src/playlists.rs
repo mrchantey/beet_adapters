@@ -6,7 +6,7 @@ use beet_adapters_core::prelude::*;
 use serde_json::json;
 
 /// The playlists the user made or follows.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyPlaylists(
@@ -23,7 +23,7 @@ pub async fn SpotifyPlaylists(
 }
 
 /// One playlist, without what is in it, `null` where there is none.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyGetPlaylist(
@@ -41,7 +41,7 @@ pub async fn SpotifyGetPlaylist(
 
 /// Make an empty playlist, which nobody else can open unless it is said to be
 /// public.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyCreatePlaylist(
@@ -77,7 +77,7 @@ pub async fn SpotifyCreatePlaylist(
 
 /// Change what a playlist of the user's is called or who may open it. What is
 /// left out stays as it is.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyUpdatePlaylist(
@@ -110,7 +110,7 @@ pub async fn SpotifyUpdatePlaylist(
 
 /// Put up to a hundred tracks and episodes in a playlist, each though it is
 /// there already.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyAddToPlaylist(
@@ -143,7 +143,7 @@ pub async fn SpotifyAddToPlaylist(
 
 /// Take up to a hundred tracks and episodes out of a playlist, from every place
 /// each is in it, as is assumed.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyRemoveFromPlaylist(
@@ -166,7 +166,7 @@ pub async fn SpotifyRemoveFromPlaylist(
 }
 
 /// Move items of a playlist to another place in it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn SpotifyMoveInPlaylist(

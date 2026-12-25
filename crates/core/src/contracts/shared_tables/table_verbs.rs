@@ -3,7 +3,7 @@ use crate::prelude::*;
 use beet::prelude::*;
 
 /// The tables of this container.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableList(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
@@ -12,12 +12,12 @@ pub async fn TableList(cx: ActionContext<RequestParts>) -> Result<MediaBytes> {
 }
 
 /// A table's columns, what each holds and whether it may be written.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableColumns(
 	/// The table's id.
-	#[param]
+	#[param(path)]
 	table: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {
@@ -29,12 +29,12 @@ pub async fn TableColumns(
 }
 
 /// A table's rows, blank ones left out.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableRows(
 	/// The table's id.
-	#[param]
+	#[param(path)]
 	table: SmolStr,
 	/// Where to go on from, a last answer's `next`.
 	#[param]
@@ -58,7 +58,7 @@ pub struct TableFindInput {
 }
 
 /// The rows holding a value in a column.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableFind(
@@ -84,7 +84,7 @@ pub struct TableAppendInput {
 }
 
 /// Add rows at the end of a table.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableAppend(
@@ -111,7 +111,7 @@ pub struct TableUpdateInput {
 }
 
 /// Write some of a row's cells, the rest left alone.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableUpdate(
@@ -135,7 +135,7 @@ pub struct TableUpsertInput {
 }
 
 /// Write the one row a column's value names, or append it.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableUpsert(
@@ -149,15 +149,15 @@ pub async fn TableUpsert(
 }
 
 /// Remove a row.
-#[action(route)]
+#[action(exchange)]
 #[derive(Debug, Default, Clone, Component, Reflect)]
 #[reflect(Component, Default)]
 pub async fn TableRemove(
 	/// The table's id.
-	#[param]
+	#[param(path)]
 	table: SmolStr,
 	/// The row's `reference`.
-	#[param]
+	#[param(path)]
 	row: SmolStr,
 	cx: ActionContext<RequestParts>,
 ) -> Result<MediaBytes> {

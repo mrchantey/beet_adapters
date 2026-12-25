@@ -76,15 +76,15 @@ impl ProductTag for Github {
 		mount.contract(TaskTracker::new(client.clone()))?;
 		mount.own(client.clone());
 		for verb in [
-			Verb::read::<GithubReadRepository>("github/repository/:board"),
-			Verb::read::<GithubReadPull>("github/pull/:task"),
-			Verb::read::<GithubComments>("github/comments/:task"),
-			Verb::shared::<GithubCreateComment>("github/comment/:task")
+			Verb::read::<GithubReadRepository>("github/repository"),
+			Verb::read::<GithubReadPull>("github/pull"),
+			Verb::read::<GithubComments>("github/comments"),
+			Verb::shared::<GithubCreateComment>("github/comment")
 				.shows(GithubCreateComment::describe),
-			Verb::read::<GithubLabels>("github/labels/:board"),
-			Verb::shared::<GithubSetLabels>("github/set-labels/:task")
+			Verb::read::<GithubLabels>("github/labels"),
+			Verb::shared::<GithubSetLabels>("github/set-labels")
 				.shows(GithubSetLabels::describe),
-			Verb::read::<GithubReleases>("github/releases/:board"),
+			Verb::read::<GithubReleases>("github/releases"),
 			Verb::shared::<GithubCreateRelease>("github/create-release")
 				.shows(GithubCreateRelease::describe),
 		] {
