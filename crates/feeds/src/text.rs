@@ -40,7 +40,7 @@ impl FeedText {
 		let mut out = String::with_capacity(html.len());
 		let mut rest = html;
 		while let Some(start) = rest.find('<') {
-			out.push_str(&Self::decoded(&rest[..start]));
+			out.push_str(&html_ext::decode_references(&rest[..start]));
 			rest = &rest[start..];
 			// 1. a comment, whatever is within it
 			if let Some(comment) = rest.strip_prefix("<!--") {
@@ -78,7 +78,7 @@ impl FeedText {
 				rest = Self::after_closing(rest, &name);
 			}
 		}
-		out.push_str(&Self::decoded(rest));
+		out.push_str(&html_ext::decode_references(rest));
 		Self::one_line(&out)
 	}
 
@@ -119,33 +119,6 @@ impl FeedText {
 					.is_some_and(|found| found.eq_ignore_ascii_case(name))
 			})
 			.map_or("", |(index, _)| &text[index..])
-	}
-
-	/// `text` with each character reference as its character, one not known
-	/// left as written.
-	fn decoded(text: &str) -> String {
-		let mut out = String::with_capacity(text.len());
-		let mut rest = text;
-		while let Some(start) = rest.find('&') {
-			out.push_str(&rest[..start]);
-			rest = &rest[start..];
-			// once only, `&amp;lt;` being the text `&lt;`
-			// looked for no further than the next `&`, so each byte is
-			// searched once
-			let reference = rest[1..]
-				.find(['&', ';'])
-				.map(|end| &rest[..end + 2])
-				.filter(|reference| reference.ends_with(';'))
-				.unwrap_or("&");
-			let decoded = html_ext::decode_references(reference);
-			match decoded == reference {
-				true => out.push_str(&html_ext::unescape_text(reference)),
-				false => out.push_str(&decoded),
-			}
-			rest = &rest[reference.len()..];
-		}
-		out.push_str(rest);
-		out
 	}
 }
 

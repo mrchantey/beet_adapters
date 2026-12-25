@@ -25,8 +25,7 @@ type OwnElement<'a> =
 	dyn 'a + Fn(&BsxElement, &mut PostHtml<'a>) -> Result<bool>;
 
 impl PostMarkup {
-	/// What `nodes` say, as they come of `BsxNode::parse_document` with
-	/// `BsxParseConfig::html`.
+	/// What `nodes` say, as they come of [`PostHtml::parse`].
 	///
 	/// `own` reads the elements that are the vendor's own, ie whom it mentions,
 	/// answering `false` for any other.
@@ -148,6 +147,36 @@ impl<'a> PostHtml<'a> {
 	const LANGUAGE: &'static str = "language-";
 	/// Written in an empty paragraph, which shows as an empty line.
 	const NO_BREAK: char = '\u{a0}';
+	/// How many elements within one another are followed.
+	const DEEPEST: usize = 100;
+
+	/// What `html` holds, which anybody may have written.
+	///
+	/// # Errors
+	/// Errors where it does not read, and where its elements are within one
+	/// another too deep to be followed, one never closed holding all after it.
+	pub fn parse(html: &str) -> Result<Vec<BsxNode>> {
+		if Self::is_deep(html) {
+			bevybail!("its elements are over {} deep", Self::DEEPEST);
+		}
+		BsxNode::parse_document(html, &BsxParseConfig::html())?.xok()
+	}
+
+	fn is_deep(html: &str) -> bool {
+		let mut depth = 0_usize;
+		html.split('<').skip(1).any(|tag| {
+			let is_void = ["br", "hr", "img"]
+				.iter()
+				.any(|void| tag.starts_with(void))
+				|| tag.split('>').next().is_some_and(|tag| tag.ends_with('/'));
+			match tag.starts_with('/') {
+				true => depth = depth.saturating_sub(1),
+				false if is_void => {}
+				false => depth += 1,
+			}
+			depth > Self::DEEPEST
+		})
+	}
 
 	/// The text of an attribute, `None` where it has none.
 	pub fn attribute<'e>(
@@ -434,9 +463,22 @@ impl<'a> PostHtml<'a> {
 mod test {
 	use super::*;
 
+	/// What nobody closes is refused, before anything follows it down.
+	#[beet::test]
+	fn refuses_what_is_deep() {
+		let nested = |depth: usize| {
+			format!("{}x{}", "<b>".repeat(depth), "</b>".repeat(depth))
+		};
+		PostHtml::parse(&nested(100)).xpect_ok();
+		PostHtml::parse(&nested(101)).xpect_err();
+		PostHtml::parse(&"<div>".repeat(100_000)).xpect_err();
+		// what holds nothing is no deeper for it
+		PostHtml::parse(&"<br><img src='a'><hr/><p>x</p>".repeat(500))
+			.xpect_ok();
+	}
+
 	fn read(html: &str) -> String {
-		let nodes =
-			BsxNode::parse_document(html, &BsxParseConfig::html()).unwrap();
+		let nodes = PostHtml::parse(html).unwrap();
 		PostMarkup::from_html(&nodes, &|element, reader| {
 			let is_own = element.tag == "who";
 			if is_own {

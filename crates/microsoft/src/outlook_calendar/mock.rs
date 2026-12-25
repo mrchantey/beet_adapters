@@ -506,7 +506,7 @@ impl OutlookCalendarMock {
 						None => piece,
 					});
 				}
-				html_ext::unescape_text(text.trim_start())
+				html_ext::decode_references(text.trim_start())
 			}
 			// Outlook ends its lines as Windows does
 			(true, true) => format!("{}\r\n", content.replace('\n', "\r\n")),

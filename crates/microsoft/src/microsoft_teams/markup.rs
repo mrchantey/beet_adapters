@@ -155,7 +155,7 @@ impl TeamsMarkup {
 
 	/// What `html` holds, all of it one text where it does not read.
 	fn nodes(html: &str) -> Vec<BsxNode> {
-		BsxNode::parse_document(html, &BsxParseConfig::html())
+		PostHtml::parse(html)
 			.unwrap_or_else(|_| vec![BsxNode::Text(html.into())])
 	}
 

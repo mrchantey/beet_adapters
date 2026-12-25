@@ -32,9 +32,6 @@ pub(crate) struct MatrixRead {
 
 impl MatrixMarkup {
 	const FORMAT: &'static str = "org.matrix.custom.html";
-	/// How deep a client is to follow elements, from
-	/// <https://spec.matrix.org/latest/client-server-api/#mroommessage-msgtypes>.
-	const DEEPEST: usize = 100;
 	/// The schemes an `href` may have, from
 	/// <https://spec.matrix.org/latest/client-server-api/#mroommessage-msgtypes>.
 	const SCHEMES: [&'static str; 5] =
@@ -103,7 +100,6 @@ impl MatrixMarkup {
 		let markdown = content["formatted_body"]
 			.as_str()
 			.filter(|_| content["format"] == Self::FORMAT)
-			.filter(|html| !Self::is_deep(html))
 			.and_then(|html| Self::read_html(html, me, &names_me).ok())
 			.filter(|markdown| !markdown.is_empty())
 			.unwrap_or_else(|| PostMarkup::plain(body.trim()).to_markdown());
@@ -125,7 +121,9 @@ impl MatrixMarkup {
 		me: &str,
 		names_me: &Cell<bool>,
 	) -> Result<String> {
-		let nodes = BsxNode::parse_document(html, &BsxParseConfig::html())?;
+		// no deeper than a client is to follow elements, by
+		// <https://spec.matrix.org/latest/client-server-api/#mroommessage-msgtypes>
+		let nodes = PostHtml::parse(html)?;
 		let own = |element: &BsxElement, reader: &mut PostHtml| {
 			match element.tag.as_str() {
 				// what is answered, which old clients put before the answer
@@ -195,24 +193,6 @@ impl MatrixMarkup {
 			rest = rest.split_once('\n').map_or("", |(_, rest)| rest);
 		}
 		rest.trim_start()
-	}
-
-	/// Whether elements are nested past where they are followed, one never
-	/// closed holding all after it.
-	fn is_deep(html: &str) -> bool {
-		let mut depth = 0_usize;
-		html.split('<').skip(1).any(|tag| {
-			let is_void = ["br", "hr", "img"]
-				.iter()
-				.any(|void| tag.starts_with(void))
-				|| tag.split('>').next().is_some_and(|tag| tag.ends_with('/'));
-			match tag.starts_with('/') {
-				true => depth = depth.saturating_sub(1),
-				false if is_void => {}
-				false => depth += 1,
-			}
-			depth > Self::DEEPEST
-		})
 	}
 }
 

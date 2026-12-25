@@ -344,7 +344,7 @@ impl CloudbedsProperty {
 			.job;
 		for look in 0..LOOKS {
 			if look > 0 {
-				Self::wait(WAIT).await;
+				wait_ext::sleep(WAIT).await;
 			}
 			let request = Request::get("getRateJobs")
 				.with_param("jobReferenceID", &job_id.0);
@@ -387,18 +387,6 @@ impl CloudbedsProperty {
 			}
 		}
 		None.xok()
-	}
-
-	/// Sleep for `wait`, the future `Send` on every target: a js timer is
-	/// polled only on the thread that made it.
-	async fn wait(wait: Duration) {
-		cfg_if! {
-			if #[cfg(target_arch = "wasm32")] {
-				beet::exports::SendWrapper::new(time_ext::sleep(wait)).await;
-			} else {
-				time_ext::sleep(wait).await;
-			}
-		}
 	}
 
 	/// The form of a new reservation, or why Cloudbeds could not hold it.

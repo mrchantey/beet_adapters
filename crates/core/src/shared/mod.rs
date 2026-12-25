@@ -12,6 +12,7 @@ mod paged;
 mod product_provider;
 mod secret_address;
 mod unsupported;
+pub mod wait_ext;
 
 pub use call_token::*;
 pub use cell_range::*;
