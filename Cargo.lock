@@ -1687,6 +1687,7 @@ dependencies = [
  "ctrlc",
  "digest 0.11.3",
  "either",
+ "erased-serde",
  "extend",
  "foldhash 0.2.0",
  "futures-lite",
@@ -1706,7 +1707,6 @@ dependencies = [
  "pathdiff",
  "postcard",
  "rand 0.10.3",
- "raw-window-handle",
  "rust-embed",
  "semver",
  "send_wrapper",
@@ -1771,6 +1771,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "beet_fork_vte"
+version = "0.15.0-beet.1"
+dependencies = [
+ "arrayvec",
+ "memchr",
+]
+
+[[package]]
 name = "beet_infra"
 version = "0.0.9"
 dependencies = [
@@ -1781,6 +1789,7 @@ dependencies = [
  "beet_net",
  "beet_router",
  "beet_scene",
+ "beet_ui",
  "blocking",
  "brotli",
  "bytes",
@@ -1917,9 +1926,11 @@ dependencies = [
  "base64 0.22.1",
  "beet_action",
  "beet_core",
+ "beet_fork_vte",
  "beet_net",
  "beet_scene",
  "bevy",
+ "bevy_window",
  "bitflags 2.13.1",
  "blocking",
  "bytes",
@@ -1933,9 +1944,10 @@ dependencies = [
  "resvg",
  "serde",
  "thiserror 2.0.21",
+ "unicode-width",
  "variadics_please",
- "vte",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
  "zeno",
 ]
@@ -2429,7 +2441,6 @@ dependencies = [
  "bevy_a11y",
  "bevy_android",
  "bevy_app",
- "bevy_asset",
  "bevy_color",
  "bevy_curve",
  "bevy_derive",
@@ -9692,16 +9703,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.117",
-]
-
-[[package]]
-name = "vte"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5924018406ce0063cd67f8e008104968b74b563ee1b85dde3ed1f7cb87d3dbd"
-dependencies = [
- "arrayvec",
- "memchr",
 ]
 
 [[package]]
