@@ -1,8 +1,5 @@
 //! The one place MIME is built and read.
 use crate::prelude::*;
-// named, since beet's prelude holds others
-use crate::prelude::Mail;
-use crate::prelude::MailAddress;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use mail_builder::MessageBuilder;
@@ -15,8 +12,8 @@ use mail_parser::MessagePart;
 impl OutgoingMail {
 	/// To its `reply_to` else its `from`, subject and thread kept.
 	pub fn reply_to(
-		mail: &Mail,
-		from: MailAddress,
+		mail: &MailboxMessage,
+		from: MailboxAddress,
 		text: impl Into<String>,
 	) -> Self {
 		let is_reply = mail
@@ -48,7 +45,7 @@ impl OutgoingMail {
 	}
 
 	/// The `Message-ID` this is sent under for `token`, the same each time, so
-	/// a lost reply is settled by [`MailProvider::find`].
+	/// a lost reply is settled by [`MailboxProvider::find`].
 	pub fn message_id(&self, token: &CallToken) -> Result<MailMessageId> {
 		let from = Mime::address(&self.from)?;
 		let domain = from.rsplit('@').next().unwrap_or_default();
@@ -137,8 +134,8 @@ impl OutgoingMail {
 	pub fn to_smtp(
 		&self,
 		token: &CallToken,
-	) -> Result<(Vec<MailAddress>, Bytes)> {
-		let mut recipients = Vec::<MailAddress>::new();
+	) -> Result<(Vec<MailboxAddress>, Bytes)> {
+		let mut recipients = Vec::<MailboxAddress>::new();
 		for address in self.to.iter().chain(&self.cc).chain(&self.bcc) {
 			// one never written to a header is refused all the same
 			Mime::address(address)?;
@@ -188,7 +185,9 @@ impl MimeMail {
 	/// # Errors
 	/// Errors where it is from or to nobody, or to an address that is not one
 	/// alone.
-	pub fn to_smtp(&self) -> Result<(MailAddress, Vec<MailAddress>, Bytes)> {
+	pub fn to_smtp(
+		&self,
+	) -> Result<(MailboxAddress, Vec<MailboxAddress>, Bytes)> {
 		let message =
 			MessageParser::default().parse(&self.mime[..]).ok_or_else(
 				|| bevyhow!("the draft `{}` is no MIME message", self.state.id),
@@ -201,7 +200,7 @@ impl MimeMail {
 				bevyhow!("the draft `{}` is from nobody", self.state.id)
 			})?;
 		Mime::address(&from)?;
-		let mut recipients = Vec::<MailAddress>::new();
+		let mut recipients = Vec::<MailboxAddress>::new();
 		for address in [message.to(), message.cc(), message.bcc()]
 			.into_iter()
 			.flat_map(Mime::addresses)
@@ -242,7 +241,7 @@ impl MimeMail {
 	}
 }
 
-impl Mail {
+impl MailboxMessage {
 	/// Reads what the vendor holds.
 	pub(super) fn parse(mail: MimeMail) -> Result<Self> {
 		let message =
@@ -340,7 +339,7 @@ impl Mime {
 	}
 
 	/// One address and no more, since another may hide behind a comma.
-	fn address(address: &MailAddress) -> Result<&str> {
+	fn address(address: &MailboxAddress) -> Result<&str> {
 		let text = address.address.as_str();
 		let is_one = text.rsplit_once('@').is_some_and(|(name, domain)| {
 			!name.is_empty() && !domain.is_empty()
@@ -357,12 +356,12 @@ impl Mime {
 		text.xok()
 	}
 
-	fn mailbox(address: &MailAddress) -> Result<Address<'_>> {
+	fn mailbox(address: &MailboxAddress) -> Result<Address<'_>> {
 		let name = address.name.as_deref().map(Self::header).transpose()?;
 		Address::new_address(name, Self::address(address)?).xok()
 	}
 
-	fn mailboxes(addresses: &[MailAddress]) -> Result<Address<'_>> {
+	fn mailboxes(addresses: &[MailboxAddress]) -> Result<Address<'_>> {
 		addresses
 			.iter()
 			.map(Self::mailbox)
@@ -371,11 +370,11 @@ impl Mime {
 			.xok()
 	}
 
-	fn addresses(list: Option<AddressList<'_>>) -> Vec<MailAddress> {
+	fn addresses(list: Option<AddressList<'_>>) -> Vec<MailboxAddress> {
 		list.into_iter()
 			.flat_map(|list| list.mailboxes())
 			.filter_map(|mailbox| {
-				Some(MailAddress {
+				Some(MailboxAddress {
 					name: mailbox.name().map(SmolStr::new),
 					address: mailbox.address()?.into(),
 				})
@@ -432,13 +431,13 @@ mod test {
 
 	fn outgoing() -> OutgoingMail {
 		OutgoingMail {
-			from: MailAddress::new("shop@example.com"),
-			to: vec![MailAddress {
+			from: MailboxAddress::new("shop@example.com"),
+			to: vec![MailboxAddress {
 				name: Some("Ann".into()),
 				address: "ann@example.com".into(),
 			}],
 			cc: Vec::new(),
-			bcc: vec![MailAddress::new("books@example.com")],
+			bcc: vec![MailboxAddress::new("books@example.com")],
 			subject: "Your order ☕".into(),
 			text: "It is ready.".into(),
 			html: None,
@@ -462,8 +461,8 @@ mod test {
 		}
 	}
 
-	fn received(mime: Bytes) -> Mail {
-		Mail::parse(MimeMail {
+	fn received(mime: Bytes) -> MailboxMessage {
+		MailboxMessage::parse(MimeMail {
 			state: state(),
 			mime,
 		})
@@ -537,7 +536,7 @@ mod test {
 				],
 				None,
 			);
-			summary.from.xpect_eq(vec![MailAddress {
+			summary.from.xpect_eq(vec![MailboxAddress {
 				name: Some("Zoë".into()),
 				address: "zoe@example.com".into(),
 			}]);
@@ -565,10 +564,10 @@ mod test {
 		let first = received(outgoing().to_mime(&CallToken::mint()).unwrap());
 		let reply = OutgoingMail::reply_to(
 			&first,
-			MailAddress::new("ann@example.com"),
+			MailboxAddress::new("ann@example.com"),
 			"Thanks",
 		);
-		(&reply.to).xpect_eq(vec![MailAddress::new("shop@example.com")]);
+		(&reply.to).xpect_eq(vec![MailboxAddress::new("shop@example.com")]);
 		reply.subject.as_str().xpect_eq("Re: Your order ☕");
 		received(reply.to_mime(&CallToken::mint()).unwrap())
 			.references
@@ -642,7 +641,7 @@ mod test {
 		.to_mime(&token)
 		.unwrap_err();
 		OutgoingMail {
-			to: vec![MailAddress::new("ann@example.com>, <eve@example.com")],
+			to: vec![MailboxAddress::new("ann@example.com>, <eve@example.com")],
 			..outgoing()
 		}
 		.to_mime(&token)

@@ -3,9 +3,6 @@
 //! An agent is best given the reads, `mail/draft` and `mail/send-draft`, so a
 //! person consents to a text they can open.
 use crate::prelude::*;
-// named, since beet's prelude holds others
-use crate::prelude::Mail;
-use crate::prelude::MailAddress;
 use beet::prelude::*;
 
 /// The mailbox's folders, parents before children.
@@ -159,14 +156,14 @@ pub async fn MailMove(
 #[derive(Debug, Clone, PartialEq, Reflect, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct OutgoingMailArgument {
-	pub from: MailAddress,
+	pub from: MailboxAddress,
 	/// Whoever a reply answers, where left out.
 	#[serde(default)]
-	pub to: Vec<MailAddress>,
+	pub to: Vec<MailboxAddress>,
 	#[serde(default)]
-	pub cc: Vec<MailAddress>,
+	pub cc: Vec<MailboxAddress>,
 	#[serde(default)]
-	pub bcc: Vec<MailAddress>,
+	pub bcc: Vec<MailboxAddress>,
 	/// Only a reply may leave it out, keeping its thread's.
 	#[serde(default)]
 	pub subject: Option<String>,
@@ -339,16 +336,16 @@ impl OutgoingMailArgument {
 	}
 }
 
-/// A [`Mail`] as JSON, which holds no file's bytes.
+/// A [`MailboxMessage`] as JSON, which holds no file's bytes.
 #[derive(Serialize)]
 struct MailAnswer {
 	state: MailState,
 	message_id: Option<MailMessageId>,
 	references: Vec<MailMessageId>,
-	from: Vec<MailAddress>,
-	reply_to: Vec<MailAddress>,
-	to: Vec<MailAddress>,
-	cc: Vec<MailAddress>,
+	from: Vec<MailboxAddress>,
+	reply_to: Vec<MailboxAddress>,
+	to: Vec<MailboxAddress>,
+	cc: Vec<MailboxAddress>,
 	subject: String,
 	date: Option<Timestamp>,
 	text: Option<String>,
@@ -367,7 +364,7 @@ struct MailAttachmentAnswer {
 }
 
 impl MailAnswer {
-	fn new(mail: Mail, html: bool) -> Self {
+	fn new(mail: MailboxMessage, html: bool) -> Self {
 		Self {
 			state: mail.state,
 			message_id: mail.message_id,

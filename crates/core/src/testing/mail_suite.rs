@@ -1,9 +1,6 @@
 //! The suite of [`MailClient`].
 use super::*;
 use crate::prelude::*;
-// named, since beet's prelude holds others
-use crate::prelude::Mail;
-use crate::prelude::MailAddress;
 use beet::exports::futures_lite::StreamExt;
 use beet::prelude::*;
 
@@ -26,7 +23,7 @@ pub struct MailMockIds {
 	/// Its mails, at least two, all in the inbox, the oldest first.
 	pub of_thread: Vec<MailId>,
 	/// An address the account may send from.
-	pub address: MailAddress,
+	pub address: MailboxAddress,
 }
 
 impl ContractSuite for MailClient {
@@ -534,7 +531,7 @@ impl MailSuite {
 	fn outgoing(&self, subject: &str) -> OutgoingMail {
 		OutgoingMail {
 			from: self.ids.address.clone(),
-			to: vec![MailAddress {
+			to: vec![MailboxAddress {
 				name: Some("Wren Ash".into()),
 				address: "wren@example.com".into(),
 			}],
@@ -551,8 +548,8 @@ impl MailSuite {
 	/// A mail with everything one may have.
 	fn full(&self, subject: &str) -> OutgoingMail {
 		OutgoingMail {
-			cc: vec![MailAddress::new("robin@example.com")],
-			bcc: vec![MailAddress::new("finch@example.com")],
+			cc: vec![MailboxAddress::new("robin@example.com")],
+			bcc: vec![MailboxAddress::new("finch@example.com")],
 			html: Some("<p>The kettle is on.</p>".into()),
 			attachments: vec![MailAttachment {
 				filename: Some("tea.txt".into()),
@@ -570,7 +567,7 @@ impl MailSuite {
 			.await
 	}
 
-	async fn read(&self, what: &str, id: &MailId) -> Result<Mail> {
+	async fn read(&self, what: &str, id: &MailId) -> Result<MailboxMessage> {
 		match self.checks.ok(what, self.handle.read(id.clone()).await)? {
 			Some(mail) => mail.xok(),
 			None => bevybail!("`{what}` finds no mail `{id}`"),

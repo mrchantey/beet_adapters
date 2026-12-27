@@ -10,9 +10,6 @@ use crate::submission::*;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailAddress;
-use beet_adapters_core::prelude::MailProvider;
 use std::cmp::Reverse;
 
 #[derive(Clone)]
@@ -516,8 +513,8 @@ impl ImapMail {
 	async fn submit(
 		&self,
 		action: &'static str,
-		from: &MailAddress,
-		to: &[MailAddress],
+		from: &MailboxAddress,
+		to: &[MailboxAddress],
 		mime: &[u8],
 	) -> Result {
 		let client = &self.submission()?.client;
@@ -738,7 +735,7 @@ impl ProductProvider for ImapMail {
 	fn describe(&self) -> String { format!("the mail of {}", self.mailbox) }
 }
 
-impl MailProvider for ImapMail {
+impl MailboxProvider for ImapMail {
 	fn lacks(&self, ability: MailAbility) -> Option<&'static str> {
 		match (ability, &self.submission) {
 			(MailAbility::Send, None) => Some(

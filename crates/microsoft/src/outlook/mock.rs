@@ -9,8 +9,6 @@ use base64::prelude::BASE64_STANDARD;
 use beet::exports::bytes::Bytes;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailAddress;
 use serde_json::Value as Json;
 use serde_json::json;
 use std::sync::Arc;
@@ -163,7 +161,7 @@ impl StoredMail {
 	/// (<https://learn.microsoft.com/en-us/graph/query-parameters#select-parameter>).
 	fn json(&self, select: Option<&str>) -> Json {
 		let mail = self.summary();
-		let people = |people: &[MailAddress]| {
+		let people = |people: &[MailboxAddress]| {
 			people
 				.iter()
 				.map(|person| {
@@ -481,7 +479,7 @@ impl OutlookMock {
 			folder: FolderId::parse("AQMk-garden=").unwrap(),
 			thread: MailThreadId::parse(&state.mails[0].conversation).unwrap(),
 			of_thread: vec![id(0), id(4)],
-			address: MailAddress {
+			address: MailboxAddress {
 				name: Some("Ann Ash".into()),
 				address: Self::ADDRESS.into(),
 			},
@@ -1023,8 +1021,8 @@ where
 
 fn outgoing(attachments: Vec<MailAttachment>) -> OutgoingMail {
 	OutgoingMail {
-		from: MailAddress::new(OutlookMock::ADDRESS),
-		to: vec![MailAddress::new("robin@example.com")],
+		from: MailboxAddress::new(OutlookMock::ADDRESS),
+		to: vec![MailboxAddress::new("robin@example.com")],
 		cc: Vec::new(),
 		bcc: Vec::new(),
 		subject: "Seeds".into(),

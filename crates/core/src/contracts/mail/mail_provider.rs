@@ -1,4 +1,4 @@
-//! [`MailProvider`], what a mail adapter writes.
+//! [`MailboxProvider`], what a mail adapter writes.
 use crate::prelude::*;
 use beet::prelude::*;
 
@@ -6,7 +6,7 @@ use beet::prelude::*;
 ///
 /// A send is `Resend::Once` for every product, its lost reply settled by
 /// [`find`](Self::find) in Sent.
-pub trait MailProvider: ProductProvider {
+pub trait MailboxProvider: ProductProvider {
 	/// What was tried for an ability the product has not got.
 	fn lacks(&self, ability: MailAbility) -> Option<&'static str>;
 

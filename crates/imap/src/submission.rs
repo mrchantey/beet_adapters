@@ -1,8 +1,7 @@
 //! [`SmtpJob`], a mail handed to a server to send, and [`SmtpReply`], what it
 //! says to that ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321.html)).
 use beet::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailAddress;
+use beet_adapters_core::prelude::*;
 
 /// One mail: from whom, to whom, and what.
 ///
@@ -28,8 +27,8 @@ impl SmtpJob {
 	/// # Errors
 	/// Errors on an address no server would take as it is.
 	pub fn request(
-		from: &MailAddress,
-		to: &[MailAddress],
+		from: &MailboxAddress,
+		to: &[MailboxAddress],
 		mime: &[u8],
 	) -> Result<Request> {
 		let (data, size) = Self::data(mime);
@@ -104,7 +103,7 @@ impl SmtpJob {
 	}
 
 	/// An address as an envelope holds it, which is within angle brackets.
-	fn address(address: &MailAddress) -> Result<&str> {
+	fn address(address: &MailboxAddress) -> Result<&str> {
 		let text = address.address.as_str();
 		if !text.is_ascii() {
 			bevybail!(
@@ -200,7 +199,7 @@ mod test {
 	use super::*;
 
 	fn body(mime: &[u8]) -> Vec<u8> {
-		let ann = MailAddress::new("ann@example.com");
+		let ann = MailboxAddress::new("ann@example.com");
 		let request = SmtpJob::request(&ann, &[ann.clone()], mime).unwrap();
 		request.body.try_into_bytes().unwrap().to_vec()
 	}
@@ -231,14 +230,14 @@ mod test {
 
 	#[beet::test]
 	fn refuses_a_forged_address() {
-		let ann = MailAddress::new("ann@example.com");
+		let ann = MailboxAddress::new("ann@example.com");
 		for address in [
 			"ann@example.com>\r\nRCPT TO:<eve@example.com",
 			"ann@example.com eve@example.com",
 			"ann",
 			"zo\u{eb}@example.com",
 		] {
-			let address = MailAddress::new(address);
+			let address = MailboxAddress::new(address);
 			SmtpJob::request(&ann, &[address], b"x").xpect_err();
 		}
 	}

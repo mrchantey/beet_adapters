@@ -5,8 +5,6 @@ use super::search::*;
 use super::types::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailProvider;
 
 /// One mailbox.
 #[derive(Clone)]
@@ -53,7 +51,7 @@ impl ProductProvider for GmailMail {
 	fn describe(&self) -> String { "gmail".into() }
 }
 
-impl MailProvider for GmailMail {
+impl MailboxProvider for GmailMail {
 	fn lacks(&self, _: MailAbility) -> Option<&'static str> { None }
 
 	/// Every label that is a folder

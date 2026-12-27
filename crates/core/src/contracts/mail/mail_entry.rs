@@ -1,10 +1,8 @@
 //! A mail as a Beet thread takes it.
 use crate::prelude::*;
-// named, since beet's prelude holds others
-use crate::prelude::Mail;
 use beet::prelude::*;
 
-impl Mail {
+impl MailboxMessage {
 	/// Who wrote it and what it says, as a Beet thread takes them. `From` is
 	/// what the sender claims and proves nobody.
 	///
@@ -101,11 +99,10 @@ pub async fn MailEntry(
 #[cfg(test)]
 mod test {
 	use super::*;
-	use crate::prelude::MailAddress;
 
 	#[beet::test]
 	fn an_entry_is_its_senders() {
-		let mail = Mail {
+		let mail = MailboxMessage {
 			state: MailState {
 				id: MailId::parse("m1").unwrap(),
 				thread: None,
@@ -116,7 +113,7 @@ mod test {
 			},
 			message_id: Some(MailMessageId::parse("b/2@example.com").unwrap()),
 			references: vec![MailMessageId::parse("a@example.com").unwrap()],
-			from: vec![MailAddress::new("Ann@Example.com")],
+			from: vec![MailboxAddress::new("Ann@Example.com")],
 			reply_to: Vec::new(),
 			to: Vec::new(),
 			cc: Vec::new(),
@@ -137,7 +134,7 @@ mod test {
 			.xpect_eq(Some(SmolStr::new("mail/a@example.com")));
 		// a mount's path segment, though a `Message-ID` may hold a slash
 		mail.thread_name().contains('/').xpect_false();
-		Mail {
+		MailboxMessage {
 			from: Vec::new(),
 			..mail
 		}

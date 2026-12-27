@@ -573,8 +573,7 @@ mod test {
 	use super::*;
 	use crate::prelude::*;
 	use beet::exports::futures_lite::future;
-	// named, since beet's prelude holds another
-	use beet_adapters_core::prelude::MailAddress;
+	use beet_adapters_core::prelude::*;
 
 	const PASSWORD: &str = "Basic YW5uOnNlY3JldA==";
 	/// `\0ann\0secret`
@@ -773,7 +772,7 @@ mod test {
 	}
 
 	fn mail() -> Vec<u8> {
-		let ann = MailAddress::new("ann@example.com");
+		let ann = MailboxAddress::new("ann@example.com");
 		SmtpJob::request(&ann, &[ann.clone()], b"Subject: x\r\n\r\n.\r\n")
 			.unwrap()
 			.body
@@ -843,7 +842,7 @@ mod test {
 
 	#[beet::test]
 	async fn sends_no_eight_bits_unoffered() {
-		let ann = MailAddress::new("ann@example.com");
+		let ann = MailboxAddress::new("ann@example.com");
 		let body =
 			SmtpJob::request(&ann, &[ann.clone()], "caf\u{e9}".as_bytes())
 				.unwrap()

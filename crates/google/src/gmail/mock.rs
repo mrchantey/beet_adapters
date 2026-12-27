@@ -5,8 +5,6 @@ use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailAddress;
 use serde_json::Value as Json;
 use serde_json::json;
 use std::sync::Arc;
@@ -432,7 +430,7 @@ impl GmailMock {
 			folder: FolderId::parse("Label_7").unwrap(),
 			thread: MailThreadId::parse(&state.mails[0].thread).unwrap(),
 			of_thread: vec![id(0), id(4)],
-			address: MailAddress {
+			address: MailboxAddress {
 				name: Some("Ann Ash".into()),
 				address: Self::ADDRESS.into(),
 			},
@@ -913,8 +911,8 @@ async fn tells_what_arrives_and_leaves() {
 			let token = CallToken::mint();
 			mail.send(
 				OutgoingMail {
-					from: MailAddress::new(GmailMock::ADDRESS),
-					to: vec![MailAddress::new("robin@example.com")],
+					from: MailboxAddress::new(GmailMock::ADDRESS),
+					to: vec![MailboxAddress::new("robin@example.com")],
 					cc: Vec::new(),
 					bcc: Vec::new(),
 					subject: "Seeds".into(),

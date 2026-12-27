@@ -4,8 +4,6 @@
 //! have it. Only what `$select` names is answered.
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailAddress;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -145,10 +143,10 @@ impl OutlookMessage {
 
 impl OutlookRecipient {
 	/// `None` for one with no address.
-	fn address(self) -> Option<MailAddress> {
+	fn address(self) -> Option<MailboxAddress> {
 		let OutlookAddress { name, address } = self.email_address;
 		let address = address.filter(|address| !address.is_empty())?;
-		MailAddress {
+		MailboxAddress {
 			name: name.filter(|name| {
 				!name.is_empty() && !name.eq_ignore_ascii_case(&address)
 			}),
@@ -198,7 +196,7 @@ mod test {
 			.as_str()
 			.xpect_eq("a@contoso.example");
 		mail.from
-			.xpect_eq(vec![MailAddress::new("Ann@example.com")]);
+			.xpect_eq(vec![MailboxAddress::new("Ann@example.com")]);
 		mail.to.len().xpect_eq(1);
 		mail.preview.xpect_none();
 	}

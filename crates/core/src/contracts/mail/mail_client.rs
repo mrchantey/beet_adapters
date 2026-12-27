@@ -1,13 +1,10 @@
 //! [`MailClient`], the mail contract's handle.
 use crate::prelude::*;
-// named, since beet's prelude holds others
-use crate::prelude::Mail;
-use crate::prelude::MailProvider;
 use beet::prelude::*;
 
 contract_handle! {
 	/// One mailbox, whichever product keeps it.
-	pub struct MailClient(MailProvider, MailAbility);
+	pub struct MailClient(MailboxProvider, MailAbility);
 
 	fn folders() -> Vec<MailFolder>;
 	fn get_mime(id: MailId) -> Option<MimeMail>;
@@ -19,11 +16,14 @@ contract_handle! {
 
 impl MailClient {
 	/// The whole message, parsed, without marking it read.
-	pub async fn read(&self, id: MailId) -> Result<Option<Mail>> {
-		self.get_mime(id).await?.map(Mail::parse).transpose()
+	pub async fn read(&self, id: MailId) -> Result<Option<MailboxMessage>> {
+		self.get_mime(id)
+			.await?
+			.map(MailboxMessage::parse)
+			.transpose()
 	}
 
-	/// [`MailProvider::list`], a search naming no folder needing
+	/// [`MailboxProvider::list`], a search naming no folder needing
 	/// [`MailAbility::SearchEverywhere`].
 	pub fn list(
 		&self,
@@ -38,7 +38,7 @@ impl MailClient {
 		self.provider.list(search, page)
 	}
 
-	/// [`MailProvider::send`], once for each token.
+	/// [`MailboxProvider::send`], once for each token.
 	pub fn send(
 		&self,
 		mail: OutgoingMail,
@@ -59,7 +59,7 @@ impl MailClient {
 		)
 	}
 
-	/// [`MailProvider::create_draft`], once for each token.
+	/// [`MailboxProvider::create_draft`], once for each token.
 	pub fn create_draft(
 		&self,
 		mail: OutgoingMail,
@@ -86,7 +86,7 @@ impl MailClient {
 		)
 	}
 
-	/// [`MailProvider::send_draft`], once for each token, which needs
+	/// [`MailboxProvider::send_draft`], once for each token, which needs
 	/// [`MailAbility::Send`] too.
 	pub fn send_draft(
 		&self,

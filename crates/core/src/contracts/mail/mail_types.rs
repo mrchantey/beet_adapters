@@ -50,8 +50,10 @@ impl MailMessageId {
 	}
 }
 
+/// Whom a mail is from or to, as its header writes them: an address, and a name
+/// beside it that anybody may claim.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Reflect)]
-pub struct MailAddress {
+pub struct MailboxAddress {
 	#[serde(default)]
 	pub name: Option<SmolStr>,
 	pub address: SmolStr,
@@ -136,8 +138,8 @@ pub struct MailState {
 pub struct MailSummary {
 	pub state: MailState,
 	pub message_id: Option<MailMessageId>,
-	pub from: Vec<MailAddress>,
-	pub to: Vec<MailAddress>,
+	pub from: Vec<MailboxAddress>,
+	pub to: Vec<MailboxAddress>,
 	pub subject: String,
 	pub preview: Option<String>,
 }
@@ -149,17 +151,17 @@ pub struct MimeMail {
 	pub mime: Bytes,
 }
 
-/// A whole message, parsed by the core.
+/// A whole message a mailbox holds, parsed by the core.
 #[derive(Debug, Clone)]
-pub struct Mail {
+pub struct MailboxMessage {
 	pub state: MailState,
 	pub message_id: Option<MailMessageId>,
 	/// The mail thread so far, oldest first.
 	pub references: Vec<MailMessageId>,
-	pub from: Vec<MailAddress>,
-	pub reply_to: Vec<MailAddress>,
-	pub to: Vec<MailAddress>,
-	pub cc: Vec<MailAddress>,
+	pub from: Vec<MailboxAddress>,
+	pub reply_to: Vec<MailboxAddress>,
+	pub to: Vec<MailboxAddress>,
+	pub cc: Vec<MailboxAddress>,
 	pub subject: String,
 	/// The date its sender wrote, which nobody checks.
 	pub date: Option<Timestamp>,
@@ -180,10 +182,10 @@ pub struct MailAttachment {
 /// A message to send or to keep as a draft.
 #[derive(Debug, Clone)]
 pub struct OutgoingMail {
-	pub from: MailAddress,
-	pub to: Vec<MailAddress>,
-	pub cc: Vec<MailAddress>,
-	pub bcc: Vec<MailAddress>,
+	pub from: MailboxAddress,
+	pub to: Vec<MailboxAddress>,
+	pub cc: Vec<MailboxAddress>,
+	pub bcc: Vec<MailboxAddress>,
 	pub subject: String,
 	pub text: String,
 	pub html: Option<String>,
@@ -200,7 +202,7 @@ pub struct ReplyContext {
 	pub references: Vec<MailMessageId>,
 }
 
-impl MailAddress {
+impl MailboxAddress {
 	pub fn new(address: impl Into<SmolStr>) -> Self {
 		Self {
 			name: None,
@@ -209,7 +211,7 @@ impl MailAddress {
 	}
 }
 
-impl core::fmt::Display for MailAddress {
+impl core::fmt::Display for MailboxAddress {
 	fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
 		match &self.name {
 			Some(name) => write!(f, "{name} <{}>", self.address),

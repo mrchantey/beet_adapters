@@ -7,8 +7,6 @@ use crate::submission::*;
 use crate::transport::*;
 use beet::prelude::*;
 use beet_adapters_core::prelude::*;
-// named, since beet's prelude holds others
-use beet_adapters_core::prelude::MailAddress;
 use std::sync::Arc;
 use std::sync::Mutex;
 
@@ -217,7 +215,7 @@ impl ImapMock {
 			.unwrap(),
 			thread: MailThreadId::parse("0=40example.com").unwrap(),
 			of_thread,
-			address: MailAddress {
+			address: MailboxAddress {
 				name: Some("Ann Ash".into()),
 				address: Self::ADDRESS.into(),
 			},
@@ -899,10 +897,10 @@ async fn asks_as_often_as_told() {
 
 fn letter(to: &str) -> OutgoingMail {
 	OutgoingMail {
-		from: MailAddress::new(ImapMock::ADDRESS),
-		to: vec![MailAddress::new(to)],
+		from: MailboxAddress::new(ImapMock::ADDRESS),
+		to: vec![MailboxAddress::new(to)],
 		cc: Vec::new(),
-		bcc: vec![MailAddress::new("finch@example.com")],
+		bcc: vec![MailboxAddress::new("finch@example.com")],
 		subject: "Seeds".into(),
 		text: ".\r\nAny left?".into(),
 		html: None,
@@ -1081,7 +1079,9 @@ async fn keeps_hidden_names_folded() {
 		let mail = scene.handle::<MailClient>().await?;
 		let mut many = letter("robin@example.com");
 		many.bcc = (0..60)
-			.map(|index| MailAddress::new(format!("finch{index}@example.com")))
+			.map(|index| {
+				MailboxAddress::new(format!("finch{index}@example.com"))
+			})
 			.collect();
 		let draft = mail.create_draft(many, CallToken::mint()).await?;
 		mail.send_draft(draft, CallToken::mint()).await?;
