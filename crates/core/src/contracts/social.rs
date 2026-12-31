@@ -504,23 +504,27 @@ impl SocialPost {
 				AncestorQuery<&RouteTree>,
 				Query<(Option<&DocMeta>, Option<&RouteMeta>)>,
 				Res<RuntimeConfig>,
-			), _>(move |entity, (trees, metas, config)| -> Result<Self> {
-				let node = find_route(trees.get(entity)?, &route)?;
-				let (meta, route_meta) = metas.get(node.entity)?;
-				let is_prod = BootstrapConfig::get().is_prod();
-				if !node.is_public_page(route_meta, is_prod) {
-					bevybail!("`{route}` is no page anyone could open");
-				}
-				if !route_meta.is_none_or(RouteMeta::is_listed) {
-					bevybail!(
-						"page `{route}` is a draft or unlisted, so it is not \
+				Res<DraftPolicy>,
+			), _>(
+				move |entity, (trees, metas, config, drafts)| -> Result<Self> {
+					let node = find_route(trees.get(entity)?, &route)?;
+					let (meta, route_meta) = metas.get(node.entity)?;
+					if !node
+						.is_public_page(meta, PageFilter::of_process(*drafts))
+					{
+						bevybail!("`{route}` is no page anyone could open");
+					}
+					if !RouteMeta::is_listed(route_meta, meta) {
+						bevybail!(
+							"page `{route}` is a draft or unlisted, so it is not \
 						 announced"
-					);
-				}
-				let url =
-					config.absolute_url(node.path.annotated_path().as_str())?;
-				Self::announcing(&meta.cloned().unwrap_or_default(), url)
-			})
+						);
+					}
+					let url = config
+						.absolute_url(node.path.annotated_path().as_str())?;
+					Self::announcing(&meta.cloned().unwrap_or_default(), url)
+				},
+			)
 			.await?
 	}
 }
@@ -1073,19 +1077,19 @@ mod test {
 			description: Some("Come and see the garden".into()),
 			..default()
 		};
-		let page = |path: &str| {
+		let page = |path: &str, draft: bool| {
 			(
 				ChildOf(router),
 				render_action::fixed_func_route(path, || Element::new("p")),
 				PageRoute,
-				meta.clone(),
+				DocMeta {
+					draft,
+					..meta.clone()
+				},
 			)
 		};
-		world.spawn(page("open-day"));
-		world.spawn((page("plans"), RouteMeta {
-			visibility: RouteVisibility::Draft,
-			..default()
-		}));
+		world.spawn(page("open-day", false));
+		world.spawn(page("plans", true));
 		for id in ["one", "two", "quiet"] {
 			let tag = world
 				.spawn((
