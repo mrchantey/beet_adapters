@@ -239,7 +239,7 @@ impl VendorWindow {
 				match text {
 					// told twice, or a caption taken away, is no edit
 					Some(text)
-						if post.kind() == &PostKind::Text
+						if post.is::<PostText>()
 							&& !text.trim().is_empty()
 							&& post.text() != Some(text.trim()) =>
 					{
@@ -267,7 +267,7 @@ impl VendorWindow {
 	async fn read_back_to(
 		window: &AsyncEntity,
 		origin: &SmolStr,
-	) -> Result<Vec<Post>> {
+	) -> Result<Vec<LoadedPost>> {
 		loop {
 			let origin = origin.clone();
 			let posts = window
@@ -276,7 +276,7 @@ impl VendorWindow {
 						.posts()
 						.iter()
 						.filter(|post| post.origin() == Some(&origin))
-						.map(|post| Post::clone(post))
+						.map(|post| LoadedPost::clone(post))
 						.collect::<Vec<_>>()
 				})
 				.await?;
@@ -347,7 +347,7 @@ impl VendorWindow {
 			Some(link) => link.sent,
 			None => match (resolved.store(), resolved.thread()) {
 				(Some(store), Some(thread)) => {
-					store.posts(thread.id()).await?.last().map(Post::id)
+					store.posts(thread.id()).await?.last().map(LoadedPost::id)
 				}
 				_ => None,
 			},

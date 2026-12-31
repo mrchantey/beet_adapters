@@ -5,14 +5,14 @@ conversation, and says each message in it. A turn ends once the agent answers
 without calling a function, and the next waits for a message.
 -->
 <Thread {Sequence}>
-	<CreateActor name="System" kind="System">
-		<CreatePost text="You are a friendly helper on Matrix. Answer the people in it briefly, in plain markdown."/>
-	</CreateActor>
+	<Participant role="System">
+		<PostText text="You are a friendly helper on Matrix. Answer the people in it briefly, in plain markdown."/>
+	</Participant>
 	<Repeat>
 		<Sequence>
 			<Entity {UserInput}/>
 			<RepeatWhileFunctionCallOutput>
-				<CreateActor name="Bot" kind="Agent" {ModelStreamer{provider:OpenAi}}/>
+				<Actor kind="Agent" {(DocMeta{title:"Bot"}, ModelStreamer{provider:OpenAi})}/>
 			</RepeatWhileFunctionCallOutput>
 		</Sequence>
 	</Repeat>

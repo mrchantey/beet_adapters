@@ -293,7 +293,7 @@ impl VendorThreadOutbox {
 	}
 
 	/// What the vendor is sent for `post`.
-	async fn content(&self, post: &Post) -> Result<IntoPost> {
+	async fn content(&self, post: &LoadedPost) -> Result<IntoPost> {
 		match post.as_agent_post() {
 			Some(AgentPost::Url(view)) => IntoPost::Url {
 				url: view.url().into(),
@@ -413,7 +413,7 @@ impl VendorThreadOutbox {
 		let (is_open, newest) = self
 			.window
 			.get::<ThreadRecords, _>(|records| {
-				let newest = records.last_post().map(Post::created);
+				let newest = records.last_post().map(LoadedPost::created);
 				(OutgoingPost::is_turn_open(records), newest)
 			})
 			.await?;
@@ -497,7 +497,7 @@ impl VendorThreadOutbox {
 /// What one post of a thread asks of its vendor.
 #[derive(Debug, Clone, PartialEq)]
 enum OutgoingPost {
-	Say(Post),
+	Say(LoadedPost),
 	/// A model failed, which nobody there is told more of, its error parked.
 	Failed {
 		error: String,
@@ -537,7 +537,7 @@ impl OutgoingPost {
 		due
 	}
 
-	fn of(records: &ThreadRecords, post: &Post) -> Option<Self> {
+	fn of(records: &ThreadRecords, post: &LoadedPost) -> Option<Self> {
 		if post.status() != PostStatus::Completed {
 			return None;
 		}
@@ -547,36 +547,32 @@ impl OutgoingPost {
 				.post(post.subject()?)
 				.filter(|subject| subject.origin().is_none())
 		};
-		match post.kind() {
-			PostKind::Error => Some(Self::Failed {
+		if post.is::<ResponseError>() {
+			Some(Self::Failed {
 				error: post.text().unwrap_or_default().to_string(),
-			}),
-			PostKind::Edited => {
-				let subject = subject().filter(|post| !post.is_deleted())?;
-				Some(Self::Edit {
-					post: subject.id(),
-					text: subject.text()?.to_string(),
-				})
-			}
-			PostKind::Deleted => Some(Self::Delete {
+			})
+		} else if post.is::<PostEdited>() {
+			let subject = subject().filter(|post| !post.is_deleted())?;
+			Some(Self::Edit {
+				post: subject.id(),
+				text: subject.text()?.to_string(),
+			})
+		} else if post.is::<PostDeleted>() {
+			Some(Self::Delete {
 				post: subject()?.id(),
-			}),
-			PostKind::Text | PostKind::Refusal => post
-				.text()
-				.is_some_and(|text| !text.trim().is_empty())
-				.then(|| Self::Say(post.clone())),
-			_ => Self::is_said(post).then(|| Self::Say(post.clone())),
+			})
+		} else {
+			let is_blank =
+				post.text().is_some_and(|text| text.trim().is_empty());
+			(Self::is_said(post) && !is_blank).then(|| Self::Say(post.clone()))
 		}
 	}
 
-	fn is_said(post: &Post) -> bool {
-		matches!(
-			post.kind(),
-			PostKind::Text
-				| PostKind::Refusal
-				| PostKind::Url
-				| PostKind::Media
-		)
+	fn is_said(post: &LoadedPost) -> bool {
+		post.is::<PostText>()
+			|| post.is::<Refusal>()
+			|| post.is::<PostLink>()
+			|| post.is::<Attachments>()
 	}
 
 	/// Whether an agent is still at work: something is being written, or its
@@ -584,13 +580,9 @@ impl OutgoingPost {
 	fn is_turn_open(records: &ThreadRecords) -> bool {
 		records.in_progress().next().is_some()
 			|| records.last_word().is_some_and(|post| {
-				matches!(
-					post.kind(),
-					PostKind::ToolCall
-						| PostKind::ToolOutput
-						| PostKind::Reasoning
-						| PostKind::ReasoningSummary
-				)
+				post.is::<ToolCall>()
+					|| post.is::<ToolOutput>()
+					|| post.is_reasoning()
 			})
 	}
 }
@@ -635,7 +627,7 @@ mod test {
 			self.push(post)
 		}
 
-		fn push(&mut self, post: Post) -> PostId {
+		fn push(&mut self, post: LoadedPost) -> PostId {
 			let id = post.id();
 			self.records.upsert_post(post);
 			id

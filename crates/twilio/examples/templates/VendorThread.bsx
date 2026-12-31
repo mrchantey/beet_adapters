@@ -5,14 +5,14 @@ says each text in it. A turn ends once the agent answers without calling a
 function, and the next waits for a text.
 -->
 <Thread {Sequence}>
-	<CreateActor name="System" kind="System">
-		<CreatePost text="You answer a shop's text messages. Be friendly, say it in a sentence or two of plain words, and never use markdown."/>
-	</CreateActor>
+	<Participant role="System">
+		<PostText text="You answer a shop's text messages. Be friendly, say it in a sentence or two of plain words, and never use markdown."/>
+	</Participant>
 	<Repeat>
 		<Sequence>
 			<Entity {UserInput}/>
 			<RepeatWhileFunctionCallOutput>
-				<CreateActor name="Shop" kind="Agent" {ModelStreamer{provider:OpenAi}}/>
+				<Actor kind="Agent" {(DocMeta{title:"Shop"}, ModelStreamer{provider:OpenAi})}/>
 			</RepeatWhileFunctionCallOutput>
 		</Sequence>
 	</Repeat>
