@@ -138,14 +138,14 @@ impl VendorThreadProvider for LineThreads {
 
 	fn text_limit(&self) -> TextLimit { LineWords::LIMIT }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let link = self.link.clone();
 		Box::pin(async move {
 			let me = link.me().await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				VendorActor::id(Line::ID, &me.user_id)?,
 				me.display_name.as_str(),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})
@@ -223,7 +223,7 @@ impl VendorThreadProvider for LineThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let chat = LineChat::of(&thread)?;

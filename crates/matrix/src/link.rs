@@ -393,13 +393,14 @@ impl MatrixLink {
 		name.xok()
 	}
 
-	pub async fn actor(&self, room: &str, user: &str) -> Result<Actor> {
+	pub async fn actor(&self, room: &str, user: &str) -> Result<ThreadActor> {
 		let kind = match user == self.me().await? {
-			true => ActorKind::Agent,
-			false => ActorKind::User,
+			true => ThreadActorKind::Agent,
+			false => ThreadActorKind::User,
 		};
 		let name = self.name(room, user).await?;
-		Actor::new_with_id(MatrixIds::actor(user)?, name.as_str(), kind).xok()
+		ThreadActor::new_with_id(MatrixIds::actor(user)?, name.as_str(), kind)
+			.xok()
 	}
 
 	// ---- direct rooms ----
@@ -473,10 +474,10 @@ impl MatrixLink {
 		};
 		let mut author = self.actor(room, &event.sender).await?;
 		if said.is_notice {
-			author = Actor::new_with_id(
+			author = ThreadActor::new_with_id(
 				author.id().clone(),
 				author.name(),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			);
 		}
 		VendorPost {

@@ -474,7 +474,7 @@ async fn lands_what_is_said() {
 			.as_str()
 			.xpect_eq("Does it come in another color?");
 		post.author.name().xpect_eq("Sheena Nelson");
-		post.author.kind().xpect_eq(ActorKind::User);
+		post.author.kind().xpect_eq(ThreadActorKind::User);
 		post.sent.xpect_eq(Timestamp::from_secs(1_744_344_496));
 		// 2. told twice
 		for _ in 0..2 {

@@ -136,7 +136,7 @@ impl LettingThreads {
 					id => id.to_string(),
 				};
 				let id = VendorActor::id(self.id(), &id)?;
-				Actor::new_with_id(id, name, ActorKind::User)
+				ThreadActor::new_with_id(id, name, ThreadActorKind::User)
 			}
 		};
 		VendorPost {
@@ -153,11 +153,11 @@ impl LettingThreads {
 		.xok()
 	}
 
-	fn host(&self) -> Result<Actor> {
-		Actor::new_with_id(
+	fn host(&self) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(
 			VendorActor::id(self.id(), Self::HOST)?,
 			"Host",
-			ActorKind::Agent,
+			ThreadActorKind::Agent,
 		)
 		.xok()
 	}
@@ -529,7 +529,7 @@ impl VendorThreadProvider for LettingThreads {
 
 	fn text_limit(&self) -> TextLimit { self.0.pages.thread.limit }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let host = self.host();
 		Box::pin(async move { host })
 	}

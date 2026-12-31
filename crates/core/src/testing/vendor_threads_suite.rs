@@ -137,7 +137,7 @@ impl VendorThreadSuite {
 		} = self;
 		// 1. the account itself
 		let me = checks.ok("me", handle.me().await)?;
-		self.expect("me", "kind `Agent`", me.kind() == ActorKind::Agent)?;
+		self.expect("me", "kind `Agent`", me.kind() == ThreadActorKind::Agent)?;
 		VendorActor::vendor_id(handle.provider().id(), me.id())?;
 
 		// 2. the threads it is in
@@ -706,12 +706,13 @@ mod test {
 			api.send("ask", request, resend).await?.json::<T>()
 		}
 
-		fn actor(id: &str) -> Result<Actor> {
+		fn actor(id: &str) -> Result<ThreadActor> {
 			let kind = match id {
-				"mole" => ActorKind::Agent,
-				_ => ActorKind::User,
+				"mole" => ThreadActorKind::Agent,
+				_ => ThreadActorKind::User,
 			};
-			Actor::new_with_id(VendorActor::id("burrow", id)?, id, kind).xok()
+			ThreadActor::new_with_id(VendorActor::id("burrow", id)?, id, kind)
+				.xok()
 		}
 
 		fn post(thread: &VendorThreadId, said: Said) -> Result<VendorPost> {
@@ -762,7 +763,9 @@ mod test {
 				..default()
 			}
 		}
-		fn me(&self) -> Reply<Actor> { Box::pin(async { Self::actor("mole") }) }
+		fn me(&self) -> Reply<ThreadActor> {
+			Box::pin(async { Self::actor("mole") })
+		}
 		fn send(
 			&self,
 			thread: VendorThreadId,
@@ -881,7 +884,7 @@ mod test {
 			&self,
 			thread: VendorThreadId,
 			_: Option<PageCursor>,
-		) -> Reply<Paged<Actor>> {
+		) -> Reply<Paged<ThreadActor>> {
 			let api = self.api.clone();
 			Box::pin(async move {
 				let request = Request::get(format!("rooms/{thread}/people"));

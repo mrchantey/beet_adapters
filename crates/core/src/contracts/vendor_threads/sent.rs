@@ -610,11 +610,11 @@ mod test {
 	impl Talk {
 		fn new() -> Self {
 			let mut records = ThreadRecords::new();
-			let agent = records.insert_actor(Actor::agent());
-			let ann = records.insert_actor(Actor::new_with_id(
+			let agent = records.insert_actor(ThreadActor::agent());
+			let ann = records.insert_actor(ThreadActor::new_with_id(
 				VendorActor::id("slack", "U1").unwrap(),
 				"Ann",
-				ActorKind::User,
+				ThreadActorKind::User,
 			));
 			Self {
 				records,

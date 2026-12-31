@@ -228,7 +228,7 @@ impl VendorThreadProvider for TeamsThreads {
 
 	fn text_limit(&self) -> TextLimit { Self::limit() }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let link = self.link.clone();
 		Box::pin(async move {
 			let me = link.me().await?;
@@ -393,7 +393,7 @@ impl VendorThreadProvider for TeamsThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let place = TeamsPlace::parse(&thread)?;

@@ -14,13 +14,13 @@ impl MailboxMessage {
 		})?;
 		// one person however their client writes the address
 		let address = sender.address.to_lowercase();
-		let author = Actor::new_with_id(
+		let author = ThreadActor::new_with_id(
 			VendorActor::id("mail", &address)?,
 			sender
 				.name
 				.clone()
 				.unwrap_or_else(|| address.clone().into()),
-			ActorKind::User,
+			ThreadActorKind::User,
 		);
 		let text = self
 			.text

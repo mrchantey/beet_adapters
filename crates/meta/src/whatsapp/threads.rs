@@ -357,7 +357,7 @@ impl VendorThreadProvider for WhatsAppThreads {
 
 	fn text_limit(&self) -> TextLimit { WhatsAppSend::TEXT }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let number = self.0.clone();
 		Box::pin(async move { number.me().await })
 	}

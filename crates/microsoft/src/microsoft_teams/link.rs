@@ -53,13 +53,13 @@ impl TeamsLink {
 		id: &str,
 		name: Option<&SmolStr>,
 		is_app: bool,
-	) -> Result<Actor> {
-		Actor::new_with_id(
+	) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(
 			TeamsIds::actor(id)?,
 			name.map_or(id, SmolStr::as_str),
 			match is_app || me.id == id {
-				true => ActorKind::Agent,
-				false => ActorKind::User,
+				true => ThreadActorKind::Agent,
+				false => ThreadActorKind::User,
 			},
 		)
 		.xok()

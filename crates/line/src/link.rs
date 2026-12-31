@@ -148,7 +148,11 @@ impl LineLink {
 	/// Errors with [`ApiFailureKind::NotFound`] for one it will not name, for
 	/// the reasons of
 	/// [Consent](https://developers.line.biz/en/docs/messaging-api/user-consent/).
-	pub async fn profile(&self, chat: &LineChat, user: &str) -> Result<Actor> {
+	pub async fn profile(
+		&self,
+		chat: &LineChat,
+		user: &str,
+	) -> Result<ThreadActor> {
 		#[derive(Deserialize)]
 		#[serde(rename_all = "camelCase")]
 		struct Profile {
@@ -166,7 +170,11 @@ impl LineLink {
 
 	/// Somebody in `chat`, asked for where they were not lately, one LINE will
 	/// not name having an empty name.
-	pub async fn person(&self, chat: &LineChat, user: &str) -> Result<Actor> {
+	pub async fn person(
+		&self,
+		chat: &LineChat,
+		user: &str,
+	) -> Result<ThreadActor> {
 		if let Some(name) = self.name(user) {
 			return Self::actor(user, &name);
 		}
@@ -248,11 +256,11 @@ impl LineLink {
 		}
 	}
 
-	fn actor(user: &str, name: &str) -> Result<Actor> {
-		Actor::new_with_id(
+	fn actor(user: &str, name: &str) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(
 			VendorActor::id(Line::ID, user)?,
 			name,
-			ActorKind::User,
+			ThreadActorKind::User,
 		)
 		.xok()
 	}
@@ -457,7 +465,7 @@ impl LineLink {
 
 	fn post(
 		message: LineMessage,
-		author: Actor,
+		author: ThreadActor,
 		sent: Timestamp,
 	) -> Result<VendorPost> {
 		let LineMessage {

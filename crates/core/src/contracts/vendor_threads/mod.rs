@@ -2,14 +2,14 @@
 //! a Beet [`Thread`](beet::prelude::Thread), as a browser tab and a terminal
 //! are.
 //!
-//! Its people are [`Actor`](beet::prelude::Actor)s, what they say are
+//! Its people are [`ThreadActor`](beet::prelude::ThreadActor)s, what they say are
 //! [`Post`](beet::prelude::Post)s, and an agent answers there as it does
 //! anywhere. What is written here is only what a thread cannot know: where a
 //! post is sent, and what the vendor calls it.
 //!
 //! | At the vendor | Is |
 //! |---|---|
-//! | a person, a bot | an `Actor`, its id `slack:U123` |
+//! | a person, a bot | a `ThreadActor`, its id `slack:U123` |
 //! | what is said, in or out | `Post`s, a text with a picture being two sharing an `origin` |
 //! | an edit, a deletion | an `EditPost`, a `DeletePost` |
 //! | a channel, a group, a direct line | a `Thread` |

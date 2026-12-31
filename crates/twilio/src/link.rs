@@ -173,12 +173,16 @@ impl TwilioLink {
 		.xok()
 	}
 
-	pub fn actor(&self, author: &str, kind: ActorKind) -> Result<Actor> {
-		Actor::new_with_id(
+	pub fn actor(
+		&self,
+		author: &str,
+		kind: ThreadActorKind,
+	) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(
 			VendorActor::id(Twilio::ID, author)?,
 			author,
 			match author == self.author {
-				true => ActorKind::Agent,
+				true => ThreadActorKind::Agent,
 				false => kind,
 			},
 		)
@@ -189,8 +193,8 @@ impl TwilioLink {
 		let author = message.author.unwrap_or(Self::SYSTEM.into());
 		// a program posts as whoever it likes, and is nobody there
 		let kind = match message.participant_sid {
-			Some(_) => ActorKind::User,
-			None => ActorKind::Agent,
+			Some(_) => ThreadActorKind::User,
+			None => ThreadActorKind::Agent,
 		};
 		VendorPost {
 			id: VendorPostId::parse(&message.sid)?,
@@ -227,7 +231,7 @@ impl TwilioLink {
 		thread: &VendorThread,
 		post: VendorPost,
 	) -> Option<Change> {
-		if post.author.kind() == ActorKind::Agent {
+		if post.author.kind() == ThreadActorKind::Agent {
 			return None;
 		}
 		let id = post.id.as_str().into();

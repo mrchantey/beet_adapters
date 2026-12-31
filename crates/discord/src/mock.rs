@@ -872,7 +872,7 @@ async fn a_thread_has_its_own_people() {
 			people
 				.items
 				.iter()
-				.map(Actor::name)
+				.map(ThreadActor::name)
 				.collect::<Vec<_>>()
 				.xpect_eq(vec!["beetbot", "billy"]);
 			OK

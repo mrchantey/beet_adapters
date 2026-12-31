@@ -288,14 +288,14 @@ impl VendorThreadProvider for SlackThreads {
 
 	fn text_limit(&self) -> TextLimit { Self::limit() }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let this = self.clone();
 		Box::pin(async move {
 			let me = this.link.me().await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				SlackIds::actor(&me.user_id)?,
 				me.user.as_str(),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})
@@ -415,7 +415,7 @@ impl VendorThreadProvider for SlackThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let (channel, _) = SlackIds::place(&thread)?;

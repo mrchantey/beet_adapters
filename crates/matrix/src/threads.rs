@@ -518,15 +518,15 @@ impl VendorThreadProvider for MatrixThreads {
 
 	fn text_limit(&self) -> TextLimit { MatrixSend::TEXT }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let link = self.link.clone();
 		Box::pin(async move {
 			let me = link.me().await?;
 			let name = link.client().display_name(&me).await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				MatrixIds::actor(&me)?,
 				name.as_deref().unwrap_or(&me),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})
@@ -688,7 +688,7 @@ impl VendorThreadProvider for MatrixThreads {
 		&self,
 		thread: VendorThreadId,
 		_: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let MatrixPlace { room, .. } = MatrixIds::place(&thread)?;

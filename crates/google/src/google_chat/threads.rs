@@ -124,14 +124,14 @@ impl VendorThreadProvider for ChatThreads {
 
 	fn text_limit(&self) -> TextLimit { Self::limit() }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let this = self.clone();
 		Box::pin(async move {
 			let me = this.api.me().await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				ChatIds::actor(&me.id)?,
 				me.email.as_ref().unwrap_or(&me.id).as_str(),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})
@@ -267,7 +267,7 @@ impl VendorThreadProvider for ChatThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let (space, _) = ChatIds::place(&thread)?;

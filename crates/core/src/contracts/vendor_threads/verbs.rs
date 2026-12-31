@@ -59,7 +59,7 @@ pub async fn VendorThreadsActors(
 	/// An actor with the id its own serde leaves out.
 	#[derive(Serialize)]
 	#[serde(transparent)]
-	struct Listed(#[serde(with = "super::types::actor_serde")] Actor);
+	struct Listed(#[serde(with = "super::types::actor_serde")] ThreadActor);
 
 	let actors = VendorThreads::of(&cx.caller)
 		.await?

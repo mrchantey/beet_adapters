@@ -185,8 +185,9 @@ impl TwitchThreads {
 		VendorActor::id(Twitch::ID, user)
 	}
 
-	fn person(id: &str, name: &str) -> Result<Actor> {
-		Actor::new_with_id(Self::actor(id)?, name, ActorKind::User).xok()
+	fn person(id: &str, name: &str) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(Self::actor(id)?, name, ThreadActorKind::User)
+			.xok()
 	}
 
 	fn thread(id: &str, name: &str) -> Result<VendorThread> {
@@ -449,14 +450,14 @@ impl VendorThreadProvider for TwitchThreads {
 
 	fn text_limit(&self) -> TextLimit { Self::LIMIT }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let this = self.clone();
 		Box::pin(async move {
 			let me = this.client.me().await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				Self::actor(&me.id)?,
 				me.login.as_str(),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})
@@ -496,7 +497,7 @@ impl VendorThreadProvider for TwitchThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let me = this.client.me().await?.id;
@@ -525,10 +526,10 @@ impl VendorThreadProvider for TwitchThreads {
 			found.try_map(|person| {
 				let person = TwitchUser::from(person);
 				match person.id == me {
-					true => Actor::new_with_id(
+					true => ThreadActor::new_with_id(
 						Self::actor(&person.id)?,
 						person.name.as_str(),
-						ActorKind::Agent,
+						ThreadActorKind::Agent,
 					)
 					.xok(),
 					false => Self::person(&person.id, &person.name),

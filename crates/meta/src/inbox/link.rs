@@ -273,14 +273,14 @@ impl MetaInbox {
 		}
 	}
 
-	pub async fn actor(&self, person: &InboxPerson) -> Result<Actor> {
+	pub async fn actor(&self, person: &InboxPerson) -> Result<ThreadActor> {
 		let is_owner = self.owner().await?.id == person.id;
-		Actor::new_with_id(
+		ThreadActor::new_with_id(
 			VendorActor::id(self.platform.product, &person.id)?,
 			person.name.as_ref().unwrap_or(&person.id).as_str(),
 			match is_owner {
-				true => ActorKind::Agent,
-				false => ActorKind::User,
+				true => ThreadActorKind::Agent,
+				false => ThreadActorKind::User,
 			},
 		)
 		.xok()
@@ -370,7 +370,7 @@ impl MetaInbox {
 		thread: &VendorThread,
 		post: VendorPost,
 	) -> Result<Option<Change>> {
-		if post.author.kind() == ActorKind::Agent {
+		if post.author.kind() == ThreadActorKind::Agent {
 			return None.xok();
 		}
 		let id = post.id.as_str().into();

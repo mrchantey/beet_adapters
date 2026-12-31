@@ -128,15 +128,15 @@ impl ChatApi {
 	}
 
 	/// `user`, the account itself being an agent to whoever reads it.
-	pub async fn actor(&self, user: &ChatUser) -> Result<Actor> {
+	pub async fn actor(&self, user: &ChatUser) -> Result<ThreadActor> {
 		let me = self.me().await?;
 		let name = user.display_name.as_deref().unwrap_or(user.id());
-		Actor::new_with_id(
+		ThreadActor::new_with_id(
 			ChatIds::actor(user.id())?,
 			name,
 			match user.is_bot() || user.id() == me.id {
-				true => ActorKind::Agent,
-				false => ActorKind::User,
+				true => ThreadActorKind::Agent,
+				false => ThreadActorKind::User,
 			},
 		)
 		.xok()

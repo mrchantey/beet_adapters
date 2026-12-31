@@ -11,7 +11,7 @@ pub trait VendorThreadProvider: ProductProvider {
 	fn text_limit(&self) -> TextLimit;
 	/// The account as the others in a thread see it, of kind `Agent`. Asked
 	/// once.
-	fn me(&self) -> Reply<Actor>;
+	fn me(&self) -> Reply<ThreadActor>;
 	/// Send, answering once accepted, which may be before delivery.
 	///
 	/// A text, a url or a file, any other kind refused. A text is Markdown,
@@ -48,7 +48,7 @@ pub trait VendorThreadProvider: ProductProvider {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let _ = (thread, page);
 		Unsupported::reply(self, VendorThreadAbility::Actors)
 	}
@@ -111,11 +111,11 @@ contract_handle! {
 	/// A vendor's threads, landed by its product, ie `<Slack/>`.
 	pub struct VendorThreads(VendorThreadProvider, VendorThreadAbility);
 
-	fn me() -> Actor;
+	fn me() -> ThreadActor;
 	fn read_file(file: VendorFile) -> MediaBytes;
 	fn list(page: Option<PageCursor>) -> Paged<VendorThread>, needs List;
 	fn history(thread: VendorThreadId, page: Option<PageCursor>) -> Paged<VendorPost>, needs History;
-	fn actors(thread: VendorThreadId, page: Option<PageCursor>) -> Paged<Actor>, needs Actors;
+	fn actors(thread: VendorThreadId, page: Option<PageCursor>) -> Paged<ThreadActor>, needs Actors;
 	fn open(actor: ActorId) -> VendorThread, needs Open;
 	fn edit(thread: VendorThreadId, post: VendorPostId, text: String) -> (), needs Revise;
 	fn delete(thread: VendorThreadId, post: VendorPostId) -> (), needs Revise;
@@ -487,8 +487,8 @@ mod test {
 			}
 		}
 		fn text_limit(&self) -> TextLimit { chars(20) }
-		fn me(&self) -> Reply<Actor> {
-			Box::pin(async { Actor::agent().xok() })
+		fn me(&self) -> Reply<ThreadActor> {
+			Box::pin(async { ThreadActor::agent().xok() })
 		}
 		fn send(
 			&self,

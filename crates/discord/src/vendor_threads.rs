@@ -142,7 +142,7 @@ impl DiscordThreads {
 		guild: Id<GuildMarker>,
 		channel: &Channel,
 		after: Option<Id<UserMarker>>,
-	) -> Result<Paged<Actor>> {
+	) -> Result<Paged<ThreadActor>> {
 		let http = self.link.http();
 		let held = http.send(GetGuild::new(guild)).await?;
 		let mut request = GetGuildMembers::new(guild).limit(Self::GUILD_PAGE);
@@ -221,7 +221,7 @@ impl DiscordThreads {
 		&self,
 		thread: Id<ChannelMarker>,
 		after: Option<Id<UserMarker>>,
-	) -> Result<Paged<Actor>> {
+	) -> Result<Paged<ThreadActor>> {
 		let mut request = GetThreadMembers::new(thread)
 			.with_member(true)
 			.limit(Self::THREAD_PAGE);
@@ -279,14 +279,14 @@ impl VendorThreadProvider for DiscordThreads {
 
 	fn text_limit(&self) -> TextLimit { Self::limit() }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let http = self.link.http().clone();
 		Box::pin(async move {
 			let me = http.send(GetCurrentUser).await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				DiscordIds::actor(me.id)?,
 				me.global_name.as_deref().unwrap_or(&me.name),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})
@@ -466,7 +466,7 @@ impl VendorThreadProvider for DiscordThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let this = self.clone();
 		Box::pin(async move {
 			let id = DiscordIds::channel(&thread)?;

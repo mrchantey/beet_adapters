@@ -429,13 +429,13 @@ impl DiscordLink {
 	}
 
 	/// A person, by the name they go by where it is known.
-	pub fn actor(user: &User, nick: Option<&str>) -> Result<Actor> {
-		Actor::new_with_id(
+	pub fn actor(user: &User, nick: Option<&str>) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(
 			DiscordIds::actor(user.id)?,
 			nick.unwrap_or_else(|| Self::user_name(user)),
 			match user.bot {
-				true => ActorKind::Agent,
-				false => ActorKind::User,
+				true => ThreadActorKind::Agent,
+				false => ThreadActorKind::User,
 			},
 		)
 		.xok()

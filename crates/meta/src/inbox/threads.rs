@@ -234,7 +234,7 @@ impl VendorThreadProvider for InboxThreads {
 
 	fn text_limit(&self) -> TextLimit { self.inbox.platform().text_limit }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let inbox = self.inbox.clone();
 		Box::pin(async move { inbox.actor(&inbox.owner().await?).await })
 	}
@@ -341,7 +341,7 @@ impl VendorThreadProvider for InboxThreads {
 		&self,
 		thread: VendorThreadId,
 		_: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let inbox = self.inbox.clone();
 		Box::pin(async move {
 			let person = MetaInbox::person_of(&thread)?;

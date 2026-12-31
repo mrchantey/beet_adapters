@@ -154,7 +154,7 @@ impl TelegramLink {
 	) -> Result<VendorPost> {
 		// by a person, or for a chat by somebody who may sign it
 		let author = match (&message.sender_chat, &message.from) {
-			(Some(chat), _) => Actor::new_with_id(
+			(Some(chat), _) => ThreadActor::new_with_id(
 				TelegramIds::actor(chat.id)?,
 				message
 					.author_signature
@@ -162,14 +162,14 @@ impl TelegramLink {
 					.or_else(|| chat.name())
 					.unwrap_or_default()
 					.as_str(),
-				ActorKind::User,
+				ThreadActorKind::User,
 			),
-			(None, Some(user)) => Actor::new_with_id(
+			(None, Some(user)) => ThreadActor::new_with_id(
 				TelegramIds::actor(user.id)?,
 				user.name(),
 				match user.is_bot {
-					true => ActorKind::Agent,
-					false => ActorKind::User,
+					true => ThreadActorKind::Agent,
+					false => ThreadActorKind::User,
 				},
 			),
 			(None, None) => bevybail!("Telegram named nobody as its author"),

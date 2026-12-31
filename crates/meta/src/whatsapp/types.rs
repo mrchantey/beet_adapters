@@ -313,7 +313,7 @@ impl WhatsAppMessage {
 
 	/// What it says, `None` where that is nothing: a reaction, or a notice that
 	/// somebody's number changed.
-	pub fn post(&self, author: Actor) -> Result<Option<VendorPost>> {
+	pub fn post(&self, author: ThreadActor) -> Result<Option<VendorPost>> {
 		if matches!(self.kind.as_str(), "reaction" | "system") {
 			return None.xok();
 		}

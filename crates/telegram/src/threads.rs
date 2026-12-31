@@ -309,14 +309,14 @@ impl VendorThreadProvider for TelegramThreads {
 
 	fn text_limit(&self) -> TextLimit { TelegramSend::TEXT }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let link = self.link.clone();
 		Box::pin(async move {
 			let me = link.me().await?;
-			Actor::new_with_id(
+			ThreadActor::new_with_id(
 				TelegramIds::actor(me.id)?,
 				me.first_name.as_str(),
-				ActorKind::Agent,
+				ThreadActorKind::Agent,
 			)
 			.xok()
 		})

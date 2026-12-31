@@ -78,18 +78,18 @@ impl SlackLink {
 		person.xok()
 	}
 
-	pub async fn actor(&self, user: &str) -> Result<Actor> {
+	pub async fn actor(&self, user: &str) -> Result<ThreadActor> {
 		let person = self.person(user).await?;
 		Self::named(user, &person)
 	}
 
-	fn named(id: &str, person: &SlackPerson) -> Result<Actor> {
-		Actor::new_with_id(
+	fn named(id: &str, person: &SlackPerson) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(
 			SlackIds::actor(id)?,
 			person.name.as_str(),
 			match person.is_bot {
-				true => ActorKind::Agent,
-				false => ActorKind::User,
+				true => ThreadActorKind::Agent,
+				false => ThreadActorKind::User,
 			},
 		)
 		.xok()

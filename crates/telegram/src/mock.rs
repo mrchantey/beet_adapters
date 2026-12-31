@@ -634,7 +634,7 @@ async fn reads_each_kind() {
 		let start = post(arrival);
 		start.id.as_str().xpect_eq("1365");
 		start.author.name().xpect_eq("Test Firstname Test Lastname");
-		start.author.kind().xpect_eq(ActorKind::User);
+		start.author.kind().xpect_eq(ThreadActorKind::User);
 		start.sent.xpect_eq(Timestamp::from_secs(1_441_645_532));
 		// 2. a reply
 		let reply = said(json!({

@@ -340,9 +340,11 @@ impl VendorThreadProvider for TwilioThreads {
 
 	fn text_limit(&self) -> TextLimit { TwilioSend::TEXT }
 
-	fn me(&self) -> Reply<Actor> {
+	fn me(&self) -> Reply<ThreadActor> {
 		let link = self.link.clone();
-		Box::pin(async move { link.actor(&link.author, ActorKind::Agent) })
+		Box::pin(
+			async move { link.actor(&link.author, ThreadActorKind::Agent) },
+		)
 	}
 
 	fn send(
@@ -464,13 +466,15 @@ impl VendorThreadProvider for TwilioThreads {
 		&self,
 		thread: VendorThreadId,
 		page: Option<PageCursor>,
-	) -> Reply<Paged<Actor>> {
+	) -> Reply<Paged<ThreadActor>> {
 		let link = self.link.clone();
 		Box::pin(async move {
 			let conversation = TwilioLink::conversation_of(&thread)?;
 			link.participants(&conversation, page)
 				.await?
-				.try_map(|person| link.actor(person.author(), ActorKind::User))
+				.try_map(|person| {
+					link.actor(person.author(), ThreadActorKind::User)
+				})
 		})
 	}
 

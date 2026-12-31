@@ -69,7 +69,7 @@ impl WhatsAppNumber {
 
 	/// The number itself
 	/// ([Phone numbers](https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers)).
-	pub async fn me(&self) -> Result<Actor> {
+	pub async fn me(&self) -> Result<ThreadActor> {
 		#[derive(Deserialize)]
 		struct Answer {
 			id: SmolStr,
@@ -85,12 +85,17 @@ impl WhatsAppNumber {
 		Self::actor(
 			&answer.id,
 			answer.verified_name.as_deref().unwrap_or_default(),
-			ActorKind::Agent,
+			ThreadActorKind::Agent,
 		)
 	}
 
-	fn actor(id: &str, name: &str, kind: ActorKind) -> Result<Actor> {
-		Actor::new_with_id(VendorActor::id(WhatsApp::ID, id)?, name, kind).xok()
+	fn actor(
+		id: &str,
+		name: &str,
+		kind: ThreadActorKind,
+	) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(VendorActor::id(WhatsApp::ID, id)?, name, kind)
+			.xok()
 	}
 
 	// ---- threads ----
@@ -183,7 +188,7 @@ impl WhatsAppNumber {
 		}
 		let person = message.person()?;
 		let name = told.name_of(&message);
-		let author = Self::actor(person, name, ActorKind::User)?;
+		let author = Self::actor(person, name, ThreadActorKind::User)?;
 		let thread = Self::thread(&message, name)?;
 		let event = match message.kind.as_str() {
 			"edit" => message.edited()?.post(author)?.map(PostEvent::Edited),

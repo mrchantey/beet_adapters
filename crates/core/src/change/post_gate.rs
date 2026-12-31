@@ -162,10 +162,10 @@ mod test {
 			},
 			event: PostEvent::Posted(VendorPost {
 				id: VendorPostId::parse(post).unwrap(),
-				author: Actor::new_with_id(
+				author: ThreadActor::new_with_id(
 					VendorActor::id("shop", author).unwrap(),
 					author,
-					ActorKind::User,
+					ThreadActorKind::User,
 				),
 				text: "hello".into(),
 				files: Vec::new(),

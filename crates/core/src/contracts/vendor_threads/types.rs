@@ -66,7 +66,7 @@ pub struct VendorPost {
 	/// A person is of kind `User` and any other bot `Agent`, its id by
 	/// [`VendorActor`].
 	#[serde(with = "actor_serde")]
-	pub author: Actor,
+	pub author: ThreadActor,
 	/// Markdown, by [`PostMarkup`].
 	pub text: String,
 	pub files: Vec<VendorFile>,
@@ -255,7 +255,7 @@ impl VendorText {
 	}
 }
 
-/// An [`Actor`] with its id, which its own serde leaves to its row's key.
+/// A [`ThreadActor`] with its id, which its own serde leaves to its row's key.
 pub(crate) mod actor_serde {
 	use beet::prelude::*;
 	use serde::Deserializer;
@@ -265,11 +265,11 @@ pub(crate) mod actor_serde {
 	struct Written<'a> {
 		id: &'a ActorId,
 		name: &'a str,
-		kind: ActorKind,
+		kind: ThreadActorKind,
 	}
 
 	pub fn serialize<S: Serializer>(
-		actor: &Actor,
+		actor: &ThreadActor,
 		serializer: S,
 	) -> Result<S::Ok, S::Error> {
 		Written {
@@ -282,8 +282,8 @@ pub(crate) mod actor_serde {
 
 	pub fn deserialize<'de, D: Deserializer<'de>>(
 		deserializer: D,
-	) -> Result<Actor, D::Error> {
-		Actor::deserialize(deserializer)
+	) -> Result<ThreadActor, D::Error> {
+		ThreadActor::deserialize(deserializer)
 	}
 }
 
@@ -329,10 +329,10 @@ mod test {
 	pub(crate) fn said(text: &str) -> VendorPost {
 		VendorPost {
 			id: VendorPostId::parse("1700.1").unwrap(),
-			author: Actor::new_with_id(
+			author: ThreadActor::new_with_id(
 				VendorActor::id("slack", "U1").unwrap(),
 				"Ann",
-				ActorKind::User,
+				ThreadActorKind::User,
 			),
 			text: text.into(),
 			files: Vec::new(),
@@ -371,7 +371,7 @@ mod test {
 			.xpect_eq(1);
 	}
 
-	/// The author's id is written, which an `Actor` alone leaves out.
+	/// The author's id is written, which a `ThreadActor` alone leaves out.
 	#[beet::test]
 	fn json_keeps_the_author() {
 		let post = said("hi");
