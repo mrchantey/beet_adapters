@@ -11,7 +11,8 @@ this was not running is read when it next does.
 -->
 <ChangeServer {CallOnReady}>
 <WebDriverBrowser bx:ref="browser" profile="airbnb"/>
-<FsStore path="target/airbnb" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/airbnb" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<Airbnb browser=$entity:browser watch=["posts"] {PostArrivals{answer:Nobody}}/>
 		<Route path="changes/posts/:product/:account/:thread" {(

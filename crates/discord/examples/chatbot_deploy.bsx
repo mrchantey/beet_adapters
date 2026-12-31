@@ -46,7 +46,8 @@ A live deploy needs AWS credentials in the environment, plus `tofu` and
 		<!-- the bot, the box's boot route -->
 		<Route path="serve" {ChangeServer}>
 			<DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
-			<FsStore path="target/discord" {(JsonTableStore, PackageTableStore)}>
+			<FsStore bx:ref="tables" path="target/discord" {(JsonTableStore, PackageTableStore)}>
+				<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 				<Router>
 					<Discord account=$entity:bot watch=["posts"] {PostArrivals}/>
 					<Route path="changes/posts/:product/:account/:thread" {(

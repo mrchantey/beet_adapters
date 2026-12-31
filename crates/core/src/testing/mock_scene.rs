@@ -124,6 +124,16 @@ impl MockScene {
 				),
 			)
 			.await?;
+		// its threads kept in the scene's tables, as an entry would declare
+		self.world
+			.spawn((ChildOf(self.root), DocFolder {
+				path: fwd_path!("threads"),
+				store: Some(self.root),
+				partition: DocPartition::Child,
+				backup: Duration::ZERO,
+				..default()
+			}))
+			.await;
 		let router = self.world.entity(router);
 		router
 			.insert(

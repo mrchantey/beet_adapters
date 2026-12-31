@@ -8,9 +8,11 @@ use beet::prelude::*;
 /// Takes each arrival into the thread its route mounts and holds, answering
 /// `202` once the posts are stored. Refuses a request that is no arrival.
 ///
-/// Spread on a route naming the thread, beside its mount and its hold:
+/// Spread on a route naming the thread, beside its mount and its hold, in a
+/// package keeping its folder `threads` in a store of its own:
 ///
 /// ```bsx
+/// <DocFolder path="threads" store=$entity:tables partition="Child"/>
 /// <Route path="changes/posts/:product/:account/:thread" {(
 /// 	VendorThreadRoute,
 /// 	MountThreadStore{path:"threads/{product}/{account}/{thread}"},

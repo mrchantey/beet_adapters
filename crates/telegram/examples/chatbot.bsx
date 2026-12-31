@@ -18,7 +18,8 @@ The token @BotFather gave the bot is `GARDEN_TELEGRAM` and the model's
 <ChangeServer {CallOnReady}>
 <Secrets/>
 <TelegramAccount bx:ref="garden" name="garden" secret="GARDEN_TELEGRAM"/>
-<FsStore path="target/telegram" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/telegram" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<Telegram account=$entity:garden watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(

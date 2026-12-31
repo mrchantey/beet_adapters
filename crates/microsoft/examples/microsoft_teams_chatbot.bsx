@@ -24,7 +24,8 @@ the secrets document `<Secrets/>` loads.
 <MicrosoftAccount bx:ref="office" name="office"
 	client_id="00001111-aaaa-2222-bbbb-3333cccc4444"
 	secret="OFFICE_MICROSOFT"/>
-<FsStore path="target/microsoft_teams" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/microsoft_teams" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<MicrosoftTeams account=$entity:office watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(

@@ -20,7 +20,8 @@ beside this entry), which holds the sign-in too.
 <ChangeServer {CallOnReady}>
 <Secrets/>
 <TwitchAccount bx:ref="stage" name="stage" client_id="your-client-id" secret="TWITCH_STAGE"/>
-<FsStore path="target/twitch" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/twitch" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<Twitch account=$entity:stage watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(

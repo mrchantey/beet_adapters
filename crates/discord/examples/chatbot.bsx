@@ -20,7 +20,8 @@ from the launch's environment or the secrets document `<Secrets/>` loads
 <ChangeServer {CallOnReady}>
 <Secrets/>
 <DiscordAccount bx:ref="bot" name="bot" secret="DISCORD_TOKEN"/>
-<FsStore path="target/discord" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/discord" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<Discord account=$entity:bot watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(

@@ -26,7 +26,8 @@ own, in place of the one here.
 <ChangeServer {CallOnReady}>
 <Secrets/>
 <LineAccount bx:ref="garden" name="garden" channel_id="1234567890" secret="GARDEN_LINE"/>
-<FsStore path="target/line" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/line" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<Line account=$entity:garden watch=["posts"] free_replies=true {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(

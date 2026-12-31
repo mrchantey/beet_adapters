@@ -22,7 +22,8 @@ beside this entry).
 <ChangeServer {CallOnReady}>
 <Secrets/>
 <SlackAccount bx:ref="work" name="work" secret="SLACK_BOT_TOKEN" app_token="SLACK_APP_TOKEN"/>
-<FsStore path="target/slack" {(JsonTableStore, PackageTableStore)}>
+<FsStore bx:ref="tables" path="target/slack" {(JsonTableStore, PackageTableStore)}>
+	<DocFolder path="threads" store=$entity:tables partition="Child" backup="0s"/>
 	<Router {HelpHandler}>
 		<Slack account=$entity:work watch=["posts"] {PostArrivals}/>
 		<Route path="changes/posts/:product/:account/:thread" {(
