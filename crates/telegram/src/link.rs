@@ -162,14 +162,14 @@ impl TelegramLink {
 					.or_else(|| chat.name())
 					.unwrap_or_default()
 					.as_str(),
-				ThreadActorKind::User,
+				ActorRole::User,
 			),
 			(None, Some(user)) => ThreadActor::new_with_id(
 				TelegramIds::actor(user.id)?,
 				user.name(),
 				match user.is_bot {
-					true => ThreadActorKind::Agent,
-					false => ThreadActorKind::User,
+					true => ActorRole::Agent,
+					false => ActorRole::User,
 				},
 			),
 			(None, None) => bevybail!("Telegram named nobody as its author"),

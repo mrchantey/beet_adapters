@@ -794,7 +794,7 @@ checksum = "d86b93f97252c47b41663388e6d155714a9d0c398b99f1005cbc5f978b29f445"
 
 [[package]]
 name = "beet"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_action",
  "beet_av",
@@ -815,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "beet_action"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "async-channel",
  "beet_core",
@@ -1619,7 +1619,7 @@ dependencies = [
 
 [[package]]
 name = "beet_async"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "bevy",
  "keyed_concurrent_queue",
@@ -1629,7 +1629,7 @@ dependencies = [
 
 [[package]]
 name = "beet_av"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_core",
  "concurrent-queue",
@@ -1643,7 +1643,7 @@ dependencies = [
 
 [[package]]
 name = "beet_browser"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_action",
  "beet_core",
@@ -1663,7 +1663,7 @@ dependencies = [
 
 [[package]]
 name = "beet_core"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "age",
  "async-channel",
@@ -1730,7 +1730,7 @@ dependencies = [
 
 [[package]]
 name = "beet_core_macros"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_core_shared",
  "heck",
@@ -1743,7 +1743,7 @@ dependencies = [
 
 [[package]]
 name = "beet_core_shared"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -1754,7 +1754,7 @@ dependencies = [
 
 [[package]]
 name = "beet_extra"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_action",
  "beet_av",
@@ -1791,7 +1791,7 @@ dependencies = [
 
 [[package]]
 name = "beet_infra"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "async-process",
  "base64 0.22.1",
@@ -1813,7 +1813,7 @@ dependencies = [
 
 [[package]]
 name = "beet_net"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "async-channel",
  "async-io",
@@ -1860,7 +1860,7 @@ dependencies = [
 
 [[package]]
 name = "beet_router"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "async-lock",
  "beet_action",
@@ -1880,7 +1880,7 @@ dependencies = [
 
 [[package]]
 name = "beet_scene"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "async-channel",
  "beet_core",
@@ -1895,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "beet_spatial"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_action",
  "beet_core",
@@ -1905,7 +1905,7 @@ dependencies = [
 
 [[package]]
 name = "beet_thread"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "agent-client-protocol-schema",
  "anthropic",
@@ -1933,7 +1933,7 @@ dependencies = [
 
 [[package]]
 name = "beet_ui"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "base64 0.22.1",
  "beet_action",
@@ -1966,7 +1966,7 @@ dependencies = [
 
 [[package]]
 name = "beet_vector"
-version = "0.0.9"
+version = "0.0.9-rc.2"
 dependencies = [
  "beet_action",
  "beet_av",

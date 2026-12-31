@@ -395,8 +395,8 @@ impl MatrixLink {
 
 	pub async fn actor(&self, room: &str, user: &str) -> Result<ThreadActor> {
 		let kind = match user == self.me().await? {
-			true => ThreadActorKind::Agent,
-			false => ThreadActorKind::User,
+			true => ActorRole::Agent,
+			false => ActorRole::User,
 		};
 		let name = self.name(room, user).await?;
 		ThreadActor::new_with_id(MatrixIds::actor(user)?, name.as_str(), kind)
@@ -477,7 +477,7 @@ impl MatrixLink {
 			author = ThreadActor::new_with_id(
 				author.id().clone(),
 				author.name(),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			);
 		}
 		VendorPost {

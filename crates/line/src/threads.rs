@@ -145,7 +145,7 @@ impl VendorThreadProvider for LineThreads {
 			ThreadActor::new_with_id(
 				VendorActor::id(Line::ID, &me.user_id)?,
 				me.display_name.as_str(),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})

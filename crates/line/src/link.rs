@@ -260,7 +260,7 @@ impl LineLink {
 		ThreadActor::new_with_id(
 			VendorActor::id(Line::ID, user)?,
 			name,
-			ThreadActorKind::User,
+			ActorRole::User,
 		)
 		.xok()
 	}

@@ -186,8 +186,7 @@ impl TwitchThreads {
 	}
 
 	fn person(id: &str, name: &str) -> Result<ThreadActor> {
-		ThreadActor::new_with_id(Self::actor(id)?, name, ThreadActorKind::User)
-			.xok()
+		ThreadActor::new_with_id(Self::actor(id)?, name, ActorRole::User).xok()
 	}
 
 	fn thread(id: &str, name: &str) -> Result<VendorThread> {
@@ -457,7 +456,7 @@ impl VendorThreadProvider for TwitchThreads {
 			ThreadActor::new_with_id(
 				Self::actor(&me.id)?,
 				me.login.as_str(),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})
@@ -529,7 +528,7 @@ impl VendorThreadProvider for TwitchThreads {
 					true => ThreadActor::new_with_id(
 						Self::actor(&person.id)?,
 						person.name.as_str(),
-						ThreadActorKind::Agent,
+						ActorRole::Agent,
 					)
 					.xok(),
 					false => Self::person(&person.id, &person.name),

@@ -123,9 +123,10 @@ impl ChangeFeedProvider for TwilioPosts {
 						.map(|message| link.post(message))
 						.collect::<Result<Vec<_>>>()?;
 					// who is there is only asked where somebody spoke
-					if posts.iter().all(|post| {
-						post.author.kind() == ThreadActorKind::Agent
-					}) {
+					if posts
+						.iter()
+						.all(|post| post.author.role() == ActorRole::Agent)
+					{
 						continue;
 					}
 					let thread = match link

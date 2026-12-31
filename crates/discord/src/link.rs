@@ -434,8 +434,8 @@ impl DiscordLink {
 			DiscordIds::actor(user.id)?,
 			nick.unwrap_or_else(|| Self::user_name(user)),
 			match user.bot {
-				true => ThreadActorKind::Agent,
-				false => ThreadActorKind::User,
+				true => ActorRole::Agent,
+				false => ActorRole::User,
 			},
 		)
 		.xok()

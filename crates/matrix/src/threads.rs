@@ -526,7 +526,7 @@ impl VendorThreadProvider for MatrixThreads {
 			ThreadActor::new_with_id(
 				MatrixIds::actor(&me)?,
 				name.as_deref().unwrap_or(&me),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})

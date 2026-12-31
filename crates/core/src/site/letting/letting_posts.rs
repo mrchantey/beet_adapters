@@ -231,9 +231,9 @@ impl LettingPosts {
 			.rev()
 			// what the host's own side said is no arrival
 			.filter(|post| {
-				!post.as_ref().is_ok_and(|post| {
-					post.author.kind() == ThreadActorKind::Agent
-				})
+				!post
+					.as_ref()
+					.is_ok_and(|post| post.author.role() == ActorRole::Agent)
 			})
 			.map(|post| match post {
 				Ok(post) => {

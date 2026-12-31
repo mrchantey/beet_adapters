@@ -295,13 +295,13 @@ impl VendorThreadOutbox {
 	/// What the vendor is sent for `post`.
 	async fn content(&self, post: &LoadedPost) -> Result<IntoPost> {
 		match post.as_agent_post() {
-			Some(AgentPost::Url(view)) => IntoPost::Url {
+			Some(AgentPost::Link(view)) => IntoPost::Url {
 				url: view.url().into(),
 				media_type: view.media_type(),
 				file_stem: view.file_stem().map(str::to_string),
 			}
 			.xok(),
-			Some(AgentPost::Media(view)) => {
+			Some(AgentPost::Attachments(view)) => {
 				let file = view.file().ok_or_else(|| {
 					bevyhow!("the post {} holds no file", post.id())
 				})?;
@@ -527,7 +527,7 @@ impl OutgoingPost {
 			let is_sent = post.origin().is_none()
 				&& records
 					.actor(post.author())
-					.is_ok_and(|author| answer.sends(author.kind()));
+					.is_ok_and(|author| answer.sends(author.role()));
 			if is_sent && Self::is_said(post) && post.in_progress() {
 				break;
 			}
@@ -606,7 +606,7 @@ mod test {
 			let ann = records.insert_actor(ThreadActor::new_with_id(
 				VendorActor::id("slack", "U1").unwrap(),
 				"Ann",
-				ThreadActorKind::User,
+				ActorRole::User,
 			));
 			Self {
 				records,

@@ -279,13 +279,13 @@ pub enum AnswerFor {
 }
 
 impl AnswerFor {
-	/// Whether what an actor of `kind` says is sent.
-	pub fn sends(&self, kind: ThreadActorKind) -> bool {
+	/// Whether what an actor of `role` says is sent.
+	pub fn sends(&self, role: ActorRole) -> bool {
 		match self {
 			Self::Nobody => false,
-			Self::Agents => kind == ThreadActorKind::Agent,
+			Self::Agents => role == ActorRole::Agent,
 			Self::Everyone => {
-				matches!(kind, ThreadActorKind::Agent | ThreadActorKind::User)
+				matches!(role, ActorRole::Agent | ActorRole::User)
 			}
 		}
 	}
@@ -315,7 +315,7 @@ mod test {
 			author: ThreadActor::new_with_id(
 				VendorActor::id("slack", "U1").unwrap(),
 				"Ann",
-				ThreadActorKind::User,
+				ActorRole::User,
 			),
 			text: "when do you open?".into(),
 			files: Vec::new(),
@@ -410,16 +410,10 @@ mod test {
 
 	#[beet::test]
 	fn answers_for_whom_it_says() {
-		AnswerFor::Nobody
-			.sends(ThreadActorKind::Agent)
-			.xpect_false();
-		AnswerFor::Agents.sends(ThreadActorKind::Agent).xpect_true();
-		AnswerFor::Agents.sends(ThreadActorKind::User).xpect_false();
-		AnswerFor::Everyone
-			.sends(ThreadActorKind::User)
-			.xpect_true();
-		AnswerFor::Everyone
-			.sends(ThreadActorKind::System)
-			.xpect_false();
+		AnswerFor::Nobody.sends(ActorRole::Agent).xpect_false();
+		AnswerFor::Agents.sends(ActorRole::Agent).xpect_true();
+		AnswerFor::Agents.sends(ActorRole::User).xpect_false();
+		AnswerFor::Everyone.sends(ActorRole::User).xpect_true();
+		AnswerFor::Everyone.sends(ActorRole::System).xpect_false();
 	}
 }

@@ -173,7 +173,7 @@ impl ChangeFeed {
 			.await
 			.unwrap_or_default()
 			.answer;
-		if text.trim().is_empty() || !answer.sends(ThreadActorKind::Agent) {
+		if text.trim().is_empty() || !answer.sends(ActorRole::Agent) {
 			return OK;
 		}
 		let token = CallToken::new(format!("{}/{}", rows.key(), change.id));

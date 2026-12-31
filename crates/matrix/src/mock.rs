@@ -1032,7 +1032,7 @@ async fn reads_each_kind() {
 		let said = post(arrival);
 		said.id.xpect_eq(MatrixIds::post(&id)?);
 		said.author.name().xpect_eq("Ann");
-		said.author.kind().xpect_eq(ThreadActorKind::User);
+		said.author.role().xpect_eq(ActorRole::User);
 		said.text.as_str().xpect_eq("a < b");
 		// 2. each other kind
 		let file = |kind: &str| {

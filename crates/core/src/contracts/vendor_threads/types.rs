@@ -265,7 +265,7 @@ pub(crate) mod actor_serde {
 	struct Written<'a> {
 		id: &'a ActorId,
 		name: &'a str,
-		kind: ThreadActorKind,
+		role: ActorRole,
 	}
 
 	pub fn serialize<S: Serializer>(
@@ -275,7 +275,7 @@ pub(crate) mod actor_serde {
 		Written {
 			id: actor.id(),
 			name: actor.name(),
-			kind: actor.kind(),
+			role: actor.role(),
 		}
 		.serialize(serializer)
 	}
@@ -332,7 +332,7 @@ mod test {
 			author: ThreadActor::new_with_id(
 				VendorActor::id("slack", "U1").unwrap(),
 				"Ann",
-				ThreadActorKind::User,
+				ActorRole::User,
 			),
 			text: text.into(),
 			files: Vec::new(),

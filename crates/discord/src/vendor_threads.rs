@@ -286,7 +286,7 @@ impl VendorThreadProvider for DiscordThreads {
 			ThreadActor::new_with_id(
 				DiscordIds::actor(me.id)?,
 				me.global_name.as_deref().unwrap_or(&me.name),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})

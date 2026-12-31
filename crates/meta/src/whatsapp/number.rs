@@ -85,16 +85,12 @@ impl WhatsAppNumber {
 		Self::actor(
 			&answer.id,
 			answer.verified_name.as_deref().unwrap_or_default(),
-			ThreadActorKind::Agent,
+			ActorRole::Agent,
 		)
 	}
 
-	fn actor(
-		id: &str,
-		name: &str,
-		kind: ThreadActorKind,
-	) -> Result<ThreadActor> {
-		ThreadActor::new_with_id(VendorActor::id(WhatsApp::ID, id)?, name, kind)
+	fn actor(id: &str, name: &str, role: ActorRole) -> Result<ThreadActor> {
+		ThreadActor::new_with_id(VendorActor::id(WhatsApp::ID, id)?, name, role)
 			.xok()
 	}
 
@@ -188,7 +184,7 @@ impl WhatsAppNumber {
 		}
 		let person = message.person()?;
 		let name = told.name_of(&message);
-		let author = Self::actor(person, name, ThreadActorKind::User)?;
+		let author = Self::actor(person, name, ActorRole::User)?;
 		let thread = Self::thread(&message, name)?;
 		let event = match message.kind.as_str() {
 			"edit" => message.edited()?.post(author)?.map(PostEvent::Edited),

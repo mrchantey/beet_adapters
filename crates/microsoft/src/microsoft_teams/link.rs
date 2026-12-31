@@ -46,7 +46,7 @@ impl TeamsLink {
 		self.me.get_or_init(|| me).clone().xok()
 	}
 
-	/// The person signed in is the account, of kind `Agent` as an app is, and
+	/// The person signed in is the account, of role `Agent` as an app is, and
 	/// anybody else a user.
 	pub fn actor(
 		me: &TeamsMe,
@@ -58,8 +58,8 @@ impl TeamsLink {
 			TeamsIds::actor(id)?,
 			name.map_or(id, SmolStr::as_str),
 			match is_app || me.id == id {
-				true => ThreadActorKind::Agent,
-				false => ThreadActorKind::User,
+				true => ActorRole::Agent,
+				false => ActorRole::User,
 			},
 		)
 		.xok()

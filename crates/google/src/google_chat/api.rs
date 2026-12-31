@@ -135,8 +135,8 @@ impl ChatApi {
 			ChatIds::actor(user.id())?,
 			name,
 			match user.is_bot() || user.id() == me.id {
-				true => ThreadActorKind::Agent,
-				false => ThreadActorKind::User,
+				true => ActorRole::Agent,
+				false => ActorRole::User,
 			},
 		)
 		.xok()

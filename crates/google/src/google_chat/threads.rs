@@ -131,7 +131,7 @@ impl VendorThreadProvider for ChatThreads {
 			ThreadActor::new_with_id(
 				ChatIds::actor(&me.id)?,
 				me.email.as_ref().unwrap_or(&me.id).as_str(),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})

@@ -136,7 +136,7 @@ impl LettingThreads {
 					id => id.to_string(),
 				};
 				let id = VendorActor::id(self.id(), &id)?;
-				ThreadActor::new_with_id(id, name, ThreadActorKind::User)
+				ThreadActor::new_with_id(id, name, ActorRole::User)
 			}
 		};
 		VendorPost {
@@ -157,7 +157,7 @@ impl LettingThreads {
 		ThreadActor::new_with_id(
 			VendorActor::id(self.id(), Self::HOST)?,
 			"Host",
-			ThreadActorKind::Agent,
+			ActorRole::Agent,
 		)
 		.xok()
 	}

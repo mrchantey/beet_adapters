@@ -809,7 +809,7 @@ async fn lands_what_is_said() {
 		post.id.xpect_eq(LineMock::heard());
 		post.text.as_str().xpect_eq("Hello, world");
 		post.author.name().xpect_eq("LINE taro");
-		post.author.kind().xpect_eq(ThreadActorKind::User);
+		post.author.role().xpect_eq(ActorRole::User);
 		post.sent
 			.xpect_eq(Timestamp::from_millis(1_462_629_479_859));
 		// 2. told twice

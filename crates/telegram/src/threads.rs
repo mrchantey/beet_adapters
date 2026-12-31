@@ -316,7 +316,7 @@ impl VendorThreadProvider for TelegramThreads {
 			ThreadActor::new_with_id(
 				TelegramIds::actor(me.id)?,
 				me.first_name.as_str(),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})

@@ -342,9 +342,7 @@ impl VendorThreadProvider for TwilioThreads {
 
 	fn me(&self) -> Reply<ThreadActor> {
 		let link = self.link.clone();
-		Box::pin(
-			async move { link.actor(&link.author, ThreadActorKind::Agent) },
-		)
+		Box::pin(async move { link.actor(&link.author, ActorRole::Agent) })
 	}
 
 	fn send(
@@ -472,9 +470,7 @@ impl VendorThreadProvider for TwilioThreads {
 			let conversation = TwilioLink::conversation_of(&thread)?;
 			link.participants(&conversation, page)
 				.await?
-				.try_map(|person| {
-					link.actor(person.author(), ThreadActorKind::User)
-				})
+				.try_map(|person| link.actor(person.author(), ActorRole::User))
 		})
 	}
 

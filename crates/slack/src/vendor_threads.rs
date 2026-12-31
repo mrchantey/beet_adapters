@@ -295,7 +295,7 @@ impl VendorThreadProvider for SlackThreads {
 			ThreadActor::new_with_id(
 				SlackIds::actor(&me.user_id)?,
 				me.user.as_str(),
-				ThreadActorKind::Agent,
+				ActorRole::Agent,
 			)
 			.xok()
 		})

@@ -279,8 +279,8 @@ impl MetaInbox {
 			VendorActor::id(self.platform.product, &person.id)?,
 			person.name.as_ref().unwrap_or(&person.id).as_str(),
 			match is_owner {
-				true => ThreadActorKind::Agent,
-				false => ThreadActorKind::User,
+				true => ActorRole::Agent,
+				false => ActorRole::User,
 			},
 		)
 		.xok()
@@ -370,7 +370,7 @@ impl MetaInbox {
 		thread: &VendorThread,
 		post: VendorPost,
 	) -> Result<Option<Change>> {
-		if post.author.kind() == ThreadActorKind::Agent {
+		if post.author.role() == ActorRole::Agent {
 			return None.xok();
 		}
 		let id = post.id.as_str().into();

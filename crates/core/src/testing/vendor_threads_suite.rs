@@ -137,7 +137,7 @@ impl VendorThreadSuite {
 		} = self;
 		// 1. the account itself
 		let me = checks.ok("me", handle.me().await)?;
-		self.expect("me", "kind `Agent`", me.kind() == ThreadActorKind::Agent)?;
+		self.expect("me", "role `Agent`", me.role() == ActorRole::Agent)?;
 		VendorActor::vendor_id(handle.provider().id(), me.id())?;
 
 		// 2. the threads it is in
@@ -708,8 +708,8 @@ mod test {
 
 		fn actor(id: &str) -> Result<ThreadActor> {
 			let kind = match id {
-				"mole" => ThreadActorKind::Agent,
-				_ => ThreadActorKind::User,
+				"mole" => ActorRole::Agent,
+				_ => ActorRole::User,
 			};
 			ThreadActor::new_with_id(VendorActor::id("burrow", id)?, id, kind)
 				.xok()

@@ -9,7 +9,7 @@ pub trait VendorThreadProvider: ProductProvider {
 	fn lacks(&self, ability: VendorThreadAbility) -> Option<&'static str>;
 	/// Counted after conversion, by the provider.
 	fn text_limit(&self) -> TextLimit;
-	/// The account as the others in a thread see it, of kind `Agent`. Asked
+	/// The account as the others in a thread see it, of role `Agent`. Asked
 	/// once.
 	fn me(&self) -> Reply<ThreadActor>;
 	/// Send, answering once accepted, which may be before delivery.

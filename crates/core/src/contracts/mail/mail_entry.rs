@@ -20,7 +20,7 @@ impl MailboxMessage {
 				.name
 				.clone()
 				.unwrap_or_else(|| address.clone().into()),
-			ThreadActorKind::User,
+			ActorRole::User,
 		);
 		let text = self
 			.text

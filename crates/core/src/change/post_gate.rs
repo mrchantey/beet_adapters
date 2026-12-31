@@ -165,7 +165,7 @@ mod test {
 				author: ThreadActor::new_with_id(
 					VendorActor::id("shop", author).unwrap(),
 					author,
-					ThreadActorKind::User,
+					ActorRole::User,
 				),
 				text: "hello".into(),
 				files: Vec::new(),

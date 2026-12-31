@@ -88,8 +88,8 @@ impl SlackLink {
 			SlackIds::actor(id)?,
 			person.name.as_str(),
 			match person.is_bot {
-				true => ThreadActorKind::Agent,
-				false => ThreadActorKind::User,
+				true => ActorRole::Agent,
+				false => ActorRole::User,
 			},
 		)
 		.xok()
