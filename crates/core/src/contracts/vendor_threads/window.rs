@@ -192,7 +192,7 @@ impl VendorWindow {
 			let Some(post) = posts.first() else {
 				bevybail!("`{origin}` was not posted");
 			};
-			let post = PostRef::new(post.thread(), post.id());
+			let post = SentPost::path_of(&window.window, post.id()).await?;
 			SentPost::record(&route, &address, post, sent).await
 		}
 		.await;
@@ -292,7 +292,7 @@ impl VendorWindow {
 	async fn spawned_by(
 		route: &AsyncEntity,
 		arrival: &PostArrival,
-	) -> Result<Option<PostRef>> {
+	) -> Result<Option<DocPath>> {
 		let VendorThreadKind::Subthread {
 			parent,
 			beneath: Some(beneath),
@@ -321,13 +321,16 @@ impl VendorWindow {
 		let (Some(link), Some(store)) = (link, resolved.store()) else {
 			return Ok(None);
 		};
+		let Some(thread) = store.thread(link.thread).await? else {
+			return Ok(None);
+		};
 		store
 			.posts(link.thread)
 			.await?
 			.iter()
 			.find(|post| post.origin() == Some(&origin))
-			.map(|post| PostRef::new(link.thread, post.id()))
-			.xok()
+			.map(|post| thread.post_path(post.id()))
+			.transpose()
 	}
 
 	/// Open the window onto `address` through its route's hold, and send what
@@ -335,7 +338,7 @@ impl VendorWindow {
 	async fn start(
 		route: &AsyncEntity,
 		address: &VendorThreadAddress,
-		spawned_by: Option<PostRef>,
+		spawned_by: Option<DocPath>,
 		idle: Duration,
 	) -> Result<AsyncEntity> {
 		let tables = VendorThreadLink::tables(route).await?;
@@ -401,7 +404,7 @@ impl VendorWindow {
 	async fn resolve(
 		route: &AsyncEntity,
 		address: &VendorThreadAddress,
-		spawned_by: Option<PostRef>,
+		spawned_by: Option<DocPath>,
 	) -> Result<ResolvedThread> {
 		let mount =
 			route.get_cloned::<MountThreadStore>().await.map_err(|_| {

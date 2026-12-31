@@ -10,7 +10,8 @@ use beet::prelude::*;
 pub struct SentPost {
 	pub address: VendorThreadAddress,
 	pub sent_as: VendorPostId,
-	pub post: PostRef,
+	/// The path of the post's document.
+	pub post: DocPath,
 	/// Which of the ids the post went under this is.
 	pub part: u32,
 }
@@ -24,11 +25,21 @@ impl TableStoreRow for SentPost {
 }
 
 impl SentPost {
+	/// What a row names `post` of the thread `window` shows by.
+	pub(super) async fn path_of(
+		window: &AsyncEntity,
+		post: PostId,
+	) -> Result<DocPath> {
+		window
+			.get::<Thread, _>(move |thread| thread.post_path(post))
+			.await?
+	}
+
 	/// Remember that `post` went under each of `sent`.
 	pub(super) async fn record(
 		entity: &AsyncEntity,
 		address: &VendorThreadAddress,
-		post: PostRef,
+		post: DocPath,
 		sent: &[VendorPostId],
 	) -> Result {
 		let tables = VendorThreadLink::tables(entity).await?;
@@ -38,7 +49,7 @@ impl SentPost {
 				.put(Self {
 					address: address.clone(),
 					sent_as: sent_as.clone(),
-					post,
+					post: post.clone(),
 					part: part as u32,
 				})
 				.await?;
@@ -282,7 +293,7 @@ impl VendorThreadOutbox {
 		SentPost::record(
 			&self.window,
 			&self.link.address,
-			PostRef::new(self.link.thread, id),
+			SentPost::path_of(&self.window, id).await?,
 			&sent,
 		)
 		.await?;
@@ -311,7 +322,7 @@ impl VendorThreadOutbox {
 						self.window
 							.get_cloned::<ThreadStore>()
 							.await?
-							.read_blob(file.blob())
+							.read_file(&file)
 							.await?
 					}
 				};
@@ -351,7 +362,7 @@ impl VendorThreadOutbox {
 		if !threads.supports(VendorThreadAbility::Revise) {
 			return Ok(None);
 		}
-		let post = PostRef::new(self.link.thread, post);
+		let post = SentPost::path_of(&self.window, post).await?;
 		let mut sent = self
 			.tables
 			.table::<SentPost>()
@@ -378,7 +389,7 @@ impl VendorThreadOutbox {
 		if let Some(origin) = origin {
 			return self.link.address.post_of(&origin).xok();
 		}
-		let post = PostRef::new(self.link.thread, post);
+		let post = SentPost::path_of(&self.window, post).await?;
 		self.tables
 			.table::<SentPost>()
 			.scan_index("by_post", IndexScan::default().eq([post.to_string()]))
@@ -716,7 +727,7 @@ mod test {
 		let sent = SentPost {
 			address: address.clone(),
 			sent_as: VendorPostId::parse("1700.1").unwrap(),
-			post: PostRef::new(ThreadId::now(), PostId::now()),
+			post: Thread::new("Sent").post_path(PostId::now()).unwrap(),
 			part: 0,
 		};
 		sent.key().to_string().xpect_eq("slack/work/C123/1700.1");
