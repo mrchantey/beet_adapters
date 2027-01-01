@@ -327,10 +327,9 @@ impl VendorWindow {
 			return Ok(None);
 		};
 		store
-			.posts(link.thread)
+			.posts_of_origin(&thread, &origin)
 			.await?
-			.iter()
-			.find(|post| post.origin() == Some(&origin))
+			.first()
 			.map(|post| thread.post_path(post.id()))
 			.transpose()
 	}
